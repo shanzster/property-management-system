@@ -8,13 +8,14 @@
  *   POST /api/media/sign {folder}   -> { cloudName, apiKey, timestamp, signature, folder }
  */
 import { useCallback, useEffect, useState } from 'react';
+import { apiUrl, apiOfflineHint } from './apiBase';
 
 async function call(path, init) {
   let r;
   try {
-    r = await fetch(path, { ...init, signal: AbortSignal.timeout(30000) });
+    r = await fetch(apiUrl(path), { ...init, signal: AbortSignal.timeout(30000) });
   } catch (err) {
-    throw Object.assign(new Error('The API is not running. Start it with `npm run api`.'), { offline: true, cause: err });
+    throw Object.assign(new Error(apiOfflineHint), { offline: true, cause: err });
   }
   const body = await r.json().catch(() => ({}));
   if (!r.ok) {

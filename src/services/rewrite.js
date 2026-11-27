@@ -3,17 +3,18 @@
  * Same offline detection as summarize.js: the calendar shows a hint instead
  * of failing when `npm run api` is not running.
  */
+import { apiUrl, apiOfflineHint } from './apiBase';
 export async function rewriteCaption(input) {
   let r;
   try {
-    r = await fetch('/api/rewrite', {
+    r = await fetch(apiUrl('/api/rewrite'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
       signal: AbortSignal.timeout(60000),
     });
   } catch (err) {
-    throw Object.assign(new Error('The API is not running. Start it with `npm run api`.'), { offline: true, cause: err });
+    throw Object.assign(new Error(apiOfflineHint), { offline: true, cause: err });
   }
   const body = await r.json().catch(() => ({}));
   if (!r.ok) {

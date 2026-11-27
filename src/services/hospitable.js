@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { stateFor as sampleStateFor, nextArrival as sampleNextArrival } from '../data/live';
 import { PROPERTIES } from '../data/pms';
+import { apiUrl, apiOfflineHint } from './apiBase';
 
 const REFRESH_MS = 300000;
 
@@ -27,7 +28,7 @@ export async function loadHospitable(force = false) {
   if (state.status === 'idle') set({ status: 'loading' });
   loading = (async () => {
     try {
-      const r = await fetch(`/api/hospitable/snapshot${force ? '?force=1' : ''}`, { signal: AbortSignal.timeout(45000) });
+      const r = await fetch(apiUrl(`/api/hospitable/snapshot${force ? '?force=1' : ''}`), { signal: AbortSignal.timeout(45000) });
       const body = await r.json().catch(() => ({}));
       if (r.status === 503 && body.enabled === false) {
         set({ status: 'off', note: body.error, enabled: false });
@@ -39,7 +40,7 @@ export async function loadHospitable(force = false) {
       }
       set({ status: 'live', note: body.stale ? `Showing the last good snapshot: ${body.stale}` : '', data: body, fetchedAt: new Date(body.fetchedAt), enabled: true });
     } catch (err) {
-      set({ status: state.data ? 'live' : 'error', note: err.name === 'TimeoutError' ? 'Hospitable is slow to answer.' : 'The API is not running. Start it with `npm run api`.', enabled: state.enabled });
+      set({ status: state.data ? 'live' : 'error', note: err.name === 'TimeoutError' ? 'Hospitable is slow to answer.' : apiOfflineHint, enabled: state.enabled });
     } finally {
       loading = null;
     }

@@ -5,6 +5,7 @@
  * when the API is down or the key is not set.
  */
 import { useMemo, useSyncExternalStore } from 'react';
+import { apiUrl, apiOfflineHint } from './apiBase';
 
 const REFRESH_MS = 15 * 60 * 1000;
 
@@ -24,7 +25,7 @@ export async function loadKlaviyo(force = false) {
   if (state.status === 'idle') set({ status: 'loading' });
   loading = (async () => {
     try {
-      const r = await fetch(`/api/klaviyo/snapshot${force ? '?force=1' : ''}`, { signal: AbortSignal.timeout(90000) });
+      const r = await fetch(apiUrl(`/api/klaviyo/snapshot${force ? '?force=1' : ''}`), { signal: AbortSignal.timeout(90000) });
       const body = await r.json().catch(() => ({}));
       if (r.status === 503 && body.enabled === false) {
         set({ status: 'off', note: body.error, enabled: false });
@@ -36,7 +37,7 @@ export async function loadKlaviyo(force = false) {
       }
       set({ status: 'live', note: body.stale ? `Showing the last good snapshot: ${body.stale}` : '', data: body, fetchedAt: new Date(body.fetchedAt), enabled: true });
     } catch (err) {
-      set({ status: state.data ? 'live' : 'error', note: err.name === 'TimeoutError' ? 'Klaviyo is slow to answer.' : 'The API is not running. Start it with `npm run api`.', enabled: state.enabled });
+      set({ status: state.data ? 'live' : 'error', note: err.name === 'TimeoutError' ? 'Klaviyo is slow to answer.' : apiOfflineHint, enabled: state.enabled });
     } finally {
       loading = null;
     }

@@ -3,10 +3,11 @@
  * When the API is not running, `summarizeArticle` throws with `offline: true`
  * so the page can offer a sample digest instead.
  */
+import { apiUrl, apiOfflineHint } from './apiBase';
 
 export async function apiHealth() {
   try {
-    const r = await fetch('/api/health', { signal: AbortSignal.timeout(1500) });
+    const r = await fetch(apiUrl('/api/health'), { signal: AbortSignal.timeout(1500) });
     if (!r.ok) return { ok: false };
     return await r.json();
   } catch {
@@ -21,14 +22,14 @@ export async function apiHealth() {
 export async function summarizeArticle(input) {
   let r;
   try {
-    r = await fetch('/api/summarize', {
+    r = await fetch(apiUrl('/api/summarize'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
       signal: AbortSignal.timeout(120000),
     });
   } catch (err) {
-    throw Object.assign(new Error('The summarizer API is not running. Start it with `npm run api`.'), { offline: true, cause: err });
+    throw Object.assign(new Error(apiOfflineHint), { offline: true, cause: err });
   }
   const body = await r.json().catch(() => ({}));
   if (!r.ok) {

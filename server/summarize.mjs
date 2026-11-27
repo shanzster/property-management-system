@@ -28,7 +28,7 @@ import { handleChat, startDigest } from './chatdigest.mjs';
 import { z } from 'zod';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 
-const PORT = Number(process.env.API_PORT || 8787);
+const PORT = Number(process.env.API_PORT || process.env.PORT || 8787); // hosts like Railway and Render set PORT
 const MODEL = 'claude-opus-5-5';
 
 const TOPICS = ['instagram', 'tiktok', 'pinterest', 'threads', 'facebook', 'seo', 'direct', 'email', 'ads', 'pricing', 'brand', 'ugc', 'other'];
@@ -131,7 +131,7 @@ function json(res, status, body) {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'Content-Type',
-    'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
+    'Access-Control-Allow-Methods': 'POST, GET, DELETE, OPTIONS',
   });
   res.end(JSON.stringify(body));
 }
