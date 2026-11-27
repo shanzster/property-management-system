@@ -608,7 +608,9 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
             {confirm ? 'Click again to delete' : 'Delete'}
           </button>
           <button type="button" className="btn btn--light btn--sm" onClick={() => setDupOpen((v) => !v)}><Icon name="copy" size={13} /> Duplicate</button>
-          <button type="button" className="btn btn--light btn--sm" onClick={() => onEdit(post)} title="Full view: edit, mockups per platform, comments"><Icon name="edit" size={13} /> {ceo ? 'Mockups & comment' : 'Edit & preview'}</button>
+          {ceo
+            ? <Link to={`/pms/review/${encodeURIComponent(post.id)}`} className="btn btn--light btn--sm" title="Mockups and the comment thread, nothing else"><Icon name="image" size={13} /> Mockups & comment</Link>
+            : <button type="button" className="btn btn--light btn--sm" onClick={() => onEdit(post)} title="Full view: edit, mockups per platform, comments"><Icon name="edit" size={13} /> Edit & preview</button>}
           {(post.status === 'idea' || post.status === 'draft' || post.status === 'declined') && <button type="button" className="btn" onClick={() => onReview(post.id)}>Send for review</button>}
           {post.status === 'review' && !ceo && <span className="chip chip--pink">Waiting for approval</span>}
           {post.status === 'review' && ceo && <button type="button" className="btn" onClick={() => onDecide(post.id, 'approved', decision)}>Approve</button>}

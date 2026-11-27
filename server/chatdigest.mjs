@@ -155,6 +155,9 @@ export async function digestAll(date, { force = false, channels = CHANNELS } = {
 
 let lastRunDate = null;
 
+/** Run today's digest if it is past the hour and not done yet. Safe to call often. */
+export async function digestIfDue() { return tick(); }
+
 async function tick() {
   if (!db || state.running) return;
   const w = wall();

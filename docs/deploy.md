@@ -1,86 +1,64 @@
-# Deploying: Vercel for the app, Railway for the API
+# Deploying on Vercel
 
-The project is two pieces that must be hosted separately.
+Everything runs on Vercel: the React app as static files and the Node API as one serverless function at `api/[[...path]].mjs`, which wraps the same router the laptop runs (`server/app.mjs`). Nothing else to host.
 
-| Piece | What it is | Where it runs | Why |
-|---|---|---|---|
-| **App** | React + Vite build in `dist/` | **Vercel** | Static files, free, fast. |
-| **API** | `server/summarize.mjs` and friends, started by `npm run api` | **Railway** (or Render) | Holds every secret, talks to Hospitable, Klaviyo, Cloudinary, Claude and Meta, and runs the auto-poster every minute and the chat digest daily. It must stay on when nobody has a tab open, which a static host cannot do. |
+## What is different from the laptop
 
-In development Vite proxies `/api` to the API on port 8787, so nothing extra is needed. On Vercel there is no proxy. The app reads `VITE_API_BASE` at build time and sends every API call there instead.
+On the laptop `npm run api` keeps two loops alive: the auto-poster checks every minute for scheduled posts, and the chat digest runs at 5 PM. A serverless function only wakes when a request arrives, so on Vercel:
 
----
+- **Scheduled posts publish when someone has the PMS open.** The content calendar polls publish status every minute, and that poll publishes anything due first. If nobody opens the PMS all day, a 10 AM post goes out when the first person opens it.
+- **The daily chat digest** runs when someone opens Team chat after 5 PM New York time, or when anyone clicks "Summarise today".
+- Hospitable and Klaviyo numbers refresh when a page asks and are cached for a while on a warm function. The first load after a quiet spell takes a few seconds longer.
 
-## Part A: put the API on Railway (15 minutes)
+That matches "open the website and it loads". No 24-hour processes.
 
-1. Go to https://railway.app and sign in with GitHub.
-2. **New Project** → **Deploy from GitHub repo** → pick `shanzster/property-management-system`.
-3. When the service appears, open it → **Settings**:
-   - **Start Command:** `npm run api`
-   - **Build Command:** leave empty (Railway runs `npm install` on its own).
-   - **Root Directory:** leave `/`.
-4. **Variables** tab → **Raw Editor** → paste the server-side keys from your local `.env`, one per line:
+## One-time setup
 
+1. **Push to GitHub** (done) and import the repo in Vercel. Framework preset: Vite. Build `npm run build`, output `dist`. Both are already in `vercel.json`.
+2. **Environment variables.** Vercel → Project → Settings → Environment Variables. Add for Production and Preview. Copy the values from your local `.env`:
+
+   Browser (Firebase):
    ```
-   HOSPITABLE_TOKEN=
-   KLAVIYO_API_KEY=
-   CLOUDINARY_CLOUD_NAME=
-   CLOUDINARY_API_KEY=
-   CLOUDINARY_API_SECRET=
+   VITE_FIREBASE_API_KEY
+   VITE_FIREBASE_AUTH_DOMAIN
+   VITE_FIREBASE_PROJECT_ID
+   VITE_FIREBASE_STORAGE_BUCKET
+   VITE_FIREBASE_MESSAGING_SENDER_ID
+   VITE_FIREBASE_APP_ID
+   ```
+   Server side (the function reads these; they never reach the browser):
+   ```
+   HOSPITABLE_TOKEN
+   KLAVIYO_API_KEY
+   CLOUDINARY_CLOUD_NAME
+   CLOUDINARY_API_KEY
+   CLOUDINARY_API_SECRET
    CLOUDINARY_FOLDER=nirvana
-   ANTHROPIC_API_KEY=
-   VITE_FIREBASE_API_KEY=
-   VITE_FIREBASE_PROJECT_ID=
-   VITE_FIREBASE_APP_ID=
+   ANTHROPIC_API_KEY
    CHAT_DIGEST_HOUR=17
    CHAT_DIGEST_TZ=America/New_York
    ```
+   Add `THREADS_*`, `IG_USER_ID`, `FB_PAGE_ID`, `META_PAGE_ACCESS_TOKEN` when you have them. Leave `VITE_API_BASE` unset: the API is on the same domain.
+3. **Redeploy.** Deployments → ⋯ → Redeploy. `VITE_*` values are baked in at build time, so every change to them needs a redeploy. Server-side values take effect on the next request.
+4. **Check** `https://<your-site>/api/health`. Expect `hospitable`, `klaviyo` and `media` to be `true`.
 
-   The three `VITE_FIREBASE_*` lines are what the scheduler and the chat digest use to reach Firestore. Add the Threads and Meta lines too when you have them. Do **not** set `API_PORT`; Railway provides `PORT` and the server picks it up.
-5. **Settings → Networking → Generate Domain.** You get something like `https://property-management-system-production.up.railway.app`. Copy it; that is your API address.
-6. Check it: open `https://<your-api-domain>/api/health` in a browser. You should see `{"ok":true,...,"hospitable":true,"klaviyo":true,"media":true}`.
+## Function limits
 
-Render works the same way: **New Web Service** → repo → Start Command `npm run api` → Environment variables → copy the `onrender.com` URL. Render's free tier sleeps after 15 minutes idle, which breaks the auto-poster and the daily digest, so use a paid instance there or prefer Railway.
-
----
-
-## Part B: point Vercel at it (5 minutes)
-
-1. Vercel → your project → **Settings → Environment Variables**. Add, for **Production** and **Preview**:
-
-   ```
-   VITE_API_BASE=https://<your-api-domain>        (no trailing slash)
-   VITE_FIREBASE_API_KEY=
-   VITE_FIREBASE_AUTH_DOMAIN=
-   VITE_FIREBASE_PROJECT_ID=
-   VITE_FIREBASE_STORAGE_BUCKET=
-   VITE_FIREBASE_MESSAGING_SENDER_ID=
-   VITE_FIREBASE_APP_ID=
-   ```
-
-   Values come from your local `.env`. Without the Firebase ones the hosted app runs on this-device-only data, which is why posts and chat would not be shared.
-2. **Deployments → ⋯ on the latest → Redeploy.** Vite bakes `VITE_*` values in at build time, so a redeploy is required after changing them.
-3. Open the site. On the marketing home the Hospitable and Klaviyo chips should read **Live**. Open the content calendar, add a post, drop a photo: the upload box should say "saved to a22".
-
----
-
-## What still needs the API on your laptop
-
-Nothing, once Part A is done. The Railway instance is the API. You can stop running `npm run api` locally except when developing.
+`vercel.json` gives the API function 60 seconds, the most the Hobby plan allows. The slowest route is the Klaviyo snapshot at about 15 seconds (Klaviyo rate-limits profile counts to one per second). Everything else is under five.
 
 ## Troubleshooting
 
-| Symptom on the hosted site | Cause | Fix |
+| Symptom | Cause | Fix |
 |---|---|---|
-| Chips say Sample, upload box says "API is not answering" | `VITE_API_BASE` missing or wrong, or no redeploy after setting it | Check the value has `https://` and no trailing slash, then Redeploy. |
-| `/api/health` works in the browser but the app still fails | Browser blocked the cross-origin call | The API answers every request with `Access-Control-Allow-Origin: *`. Make sure you are hitting the Railway domain, not `localhost`. |
-| `hospitable: false` or `klaviyo: false` on `/api/health` | Variable not set on Railway | Variables tab, add it, Railway restarts on save. |
-| Posts, tasks, chat not shared between people | `VITE_FIREBASE_*` missing on Vercel | Add them, Redeploy. |
-| Auto-poster or digest did nothing overnight | Host asleep (Render free) or Firebase variables missing on the API host | Use Railway or a paid Render instance; add the three Firebase lines to the API host. |
-| Klaviyo snapshot slow the first time | It makes ten calls, one per second, then caches 15 minutes | Normal. The second load is instant. |
+| Chips say Sample, upload box says "API is not answering" | `/api/health` fails | Open it directly. A 500 means a server-side variable is missing; the error text names it. |
+| `hospitable: false` on `/api/health` | `HOSPITABLE_TOKEN` not set in Vercel | Add it under Environment Variables. No redeploy needed for server values, just reload. |
+| Posts, tasks, chat not shared between people | `VITE_FIREBASE_*` missing | Add them, then Redeploy. |
+| Scheduled post did not go out | Nobody had the PMS open at that time | Open the calendar; it publishes on the next status poll. |
+| Klaviyo page times out | Function duration | Reload once; the second call is served from the warm cache. |
+| Everything worked, then `permission-denied` in Firestore | Rules changed | Firebase console → Firestore → Rules. |
 
 ## Security notes for a public URL
 
-- Login is still four dev accounts with a shared password. Turn on **Vercel Deployment Protection** (Settings → Deployment Protection → Vercel Authentication or Password) until Firebase Auth replaces the stub.
-- Firestore rules are open so the scheduler can write with the web SDK. Move the API to a service account and lock the rules before giving the URL to anyone outside the team.
+- Login is still four dev accounts with a shared password. Turn on **Vercel Deployment Protection** (Settings → Deployment Protection) until Firebase Auth replaces the stub.
+- The function writes Firestore with the web SDK, which relies on open rules. Move it to a service account before locking the rules.
 - Rotate any key that has ever been pasted into a chat.

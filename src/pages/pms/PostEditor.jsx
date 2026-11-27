@@ -399,7 +399,7 @@ function PinterestMock({ home, handle, frames, caption, hashtags, title }) {
 
 const MOCKS = { instagram: InstagramMock, facebook: FacebookMock, tiktok: TikTokMock, threads: ThreadsMock, pinterest: PinterestMock };
 
-function Mockups({ platforms, formats, property, media, caption, hashtags, title }) {
+export function Mockups({ platforms, formats, property, media, caption, hashtags, title }) {
   const [active, setActive] = useState(platforms[0]);
   const current = platforms.includes(active) ? active : platforms[0];
   const home = PROPS[property] ?? PROPS.brand;
@@ -431,7 +431,7 @@ const fmtWhen = (d) => (d ? `${d.toLocaleDateString([], { weekday: 'short', mont
  * The thread on an existing post. Sean sends for review here; Yash and Khush
  * approve or decline with a note; anyone comments. Same records as the drawer.
  */
-function Thread({ post, me, ceo, onComment, onUncomment, onDecide, onReview }) {
+export function Thread({ post, me, ceo, onComment, onUncomment, onDecide, onReview }) {
   const [text, setText] = useState('');
   const [note, setNote] = useState('');
   const comments = post.comments ?? [];

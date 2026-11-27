@@ -8,7 +8,7 @@ import {
   markRead, useUnread, useTeamPresence, onlineCount, setMyChannel, setTyping, setMyStatus, useMyStatus, STATUS_OPTIONS,
   PRESENCE_LABEL, postSystem,
 } from '../../data/chatStore';
-import { summarizeChannel } from '../../services/chat';
+import { summarizeChannel, digestStatus } from '../../services/chat';
 import { PLATFORM } from '../../data/social';
 import { fmtTime12, isToday, isSameDay, addDays } from '../../utils/dates';
 import './TeamChat.css';
@@ -67,7 +67,7 @@ function ApprovalCard({ m, me }) {
       <div className="chat-card__text"><Rich text={m.text} me={me} /></div>
       {meta.note && <div className="chat-card__note">“{meta.note}”</div>}
       <div className="chat-card__actions">
-        {meta.postId && <Link to={`/pms/social?post=${encodeURIComponent(meta.postId)}`} className="btn btn--sm">{meta.status === 'review' && ceo ? 'Review the mockups' : 'Open the post'}</Link>}
+        {meta.postId && <Link to={`/pms/review/${encodeURIComponent(meta.postId)}`} className="btn btn--sm">{meta.status === 'review' && ceo ? 'Review the mockups' : 'Open the post'}</Link>}
         {meta.status === 'review' && <Link to="/pms/approvals" className="btn btn--sm btn--ghost">Approvals queue</Link>}
         {meta.permalink && <a href={meta.permalink} target="_blank" rel="noreferrer" className="btn btn--sm btn--ghost">Live post</a>}
       </div>
@@ -253,6 +253,8 @@ function TeamChat() {
     return () => setMyChannel(null);
   }, [channel, me?.id]);
   useEffect(() => { markRead(channel, me?.id); }, [list, channel, me?.id]);
+  // On Vercel there is no clock: asking for digest status runs today's digest when it is due.
+  useEffect(() => { digestStatus().catch(() => {}); }, []);
   useEffect(() => {
     if (!confirmId) return undefined;
     const t = setTimeout(() => setConfirmId(null), 4000);

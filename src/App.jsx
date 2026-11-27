@@ -27,6 +27,7 @@ import HomeDetail from './pages/pms/HomeDetail';
 import TeamChat from './pages/pms/TeamChat';
 import Bookings from './pages/pms/Bookings';
 import PmsNotFound from './pages/pms/PmsNotFound';
+import PostReview from './pages/pms/PostReview';
 
 /**
  * Nirvana Stays PMS. This is an internal management system, not a customer
@@ -71,6 +72,7 @@ function App() {
         <Route path="homes" element={<Navigate to="/pms/homes/a22" replace />} />
         <Route path="homes/:id" element={<HomeDetail />} />
         <Route path="bookings" element={<Bookings />} />
+        <Route path="review/:id" element={<PostReview />} />
         <Route path="chat" element={<TeamChat />} />
         <Route path="chat/:channel" element={<TeamChat />} />
         <Route path="*" element={<PmsNotFound />} />
