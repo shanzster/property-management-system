@@ -1,0 +1,97 @@
+.mcal {
+  width: 100%;
+}
+
+.mcal__nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.6rem;
+}
+
+.mcal__arrow {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--cc-text);
+}
+
+.mcal__arrow:hover { background: color-mix(in srgb, var(--cc-text) 6%, transparent); }
+
+.mcal__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px 0;
+  align-items: center;
+  justify-items: center;
+}
+
+.mcal__grid--weeks {
+  grid-template-columns: repeat(7, 1fr) 34px;
+}
+
+.mcal__wd {
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--cc-muted);
+  padding-bottom: 0.3rem;
+}
+
+.mcal__day {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--cc-text);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.12s ease;
+}
+
+.mcal__day:hover { background: color-mix(in srgb, var(--cc-text) 7%, transparent); }
+.mcal__day.is-outside { color: var(--cc-muted); opacity: 0.5; }
+.mcal__day.is-today { background: var(--cc-pink); color: var(--cc-on-pastel); }
+.mcal__day.is-selected { background: var(--cc-ink); color: var(--cc-on-ink); }
+
+.mcal__dot {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--cc-ink);
+}
+
+.mcal__day.is-selected .mcal__dot { background: var(--cc-on-ink); }
+.mcal__dot--yellow { background: var(--cc-yellow); color: var(--cc-on-pastel); }
+.mcal__dot--pink { background: var(--cc-pink-deep); }
+.mcal__dot--green { background: var(--cc-green); color: var(--cc-on-pastel); }
+.mcal__dot--blue { background: var(--cc-blue-deep); }
+.mcal__dot--coral { background: var(--cc-coral-deep); }
+
+.mcal__week {
+  font-size: 0.58rem;
+  font-weight: 600;
+  color: var(--cc-text-2);
+  background: var(--cc-beige);
+  border-radius: 6px;
+  padding: 0.15rem 0.3rem;
+  justify-self: end;
+}
+
+.mcal--compact .mcal__day { width: 26px; height: 26px; font-size: 0.7rem; }

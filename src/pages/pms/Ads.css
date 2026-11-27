@@ -1,0 +1,29 @@
+.ads-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.ads-creative {
+  background: var(--cc-beige);
+  border-radius: var(--cc-r-tile);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.ads-creative__media {
+  height: 72px;
+  background: var(--cc-beige-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cc-text-2);
+}
+
+.ads-creative__body { padding: 0.55rem 0.65rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.ads-creative__headline { font-size: 0.78rem; font-weight: 600; line-height: 1.25; }
+
+@media (max-width: 860px) {
+  .ads-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

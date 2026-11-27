@@ -1,0 +1,7 @@
+.crm-hygiene .check + .check { border-top-color: color-mix(in srgb, var(--cc-text) 8%, transparent); }
+
+.crm-store { display: inline-flex; align-items: center; gap: 0.3rem; }
+.crm-store .link { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.kcard--btn { display: block; width: 100%; text-align: left; border: 0; font: inherit; color: inherit; cursor: grab; }
+.kcard--btn:active { cursor: grabbing; }
+.kanban__col.is-droppable { outline: 1px dashed color-mix(in srgb, var(--cc-text) 25%, transparent); outline-offset: -4px; }

@@ -1,0 +1,30 @@
+.fin-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.fin-baselane .panel__shape { color: var(--cc-yellow); opacity: 0.25; }
+
+.fin-cards { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+
+.fin-card {
+  flex: 1;
+  min-width: 150px;
+  border-radius: var(--cc-r-tile);
+  padding: 0.8rem 0.9rem;
+  background: var(--cc-paper);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.fin-card--yellow { background: var(--cc-yellow); color: var(--cc-on-pastel); }
+.fin-card__num { font-weight: 600; letter-spacing: 0.08em; font-size: 0.95rem; }
+.fin-card__use { font-size: 0.7rem; color: var(--cc-text-2); }
+
+.fin-filename { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.7rem; background: var(--cc-beige); padding: 0.15rem 0.4rem; border-radius: 6px; }
+
+@media (max-width: 860px) {
+  .fin-top { grid-template-columns: minmax(0, 1fr); }
+}

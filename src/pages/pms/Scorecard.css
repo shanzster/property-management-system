@@ -1,0 +1,84 @@
+/* Weekly scorecard for Sean and Kimberly, with CEO comments. */
+
+.sc-team {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.sc-team__card {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  text-align: left;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.sc-team__card:hover { transform: translateY(-1px); }
+.sc-team__card.is-active { border-color: var(--cc-text); }
+.sc-team__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.sc-team__name { font-weight: 600; font-size: 0.95rem; }
+.sc-team__comment { font-size: 0.76rem; color: var(--cc-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-team__score { display: flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; }
+.sc-team__score strong { font-size: 1.8rem; font-weight: 500; letter-spacing: -0.03em; line-height: 1; }
+
+.sc-top {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 1rem;
+  align-items: stretch;
+}
+
+.sc-score { display: flex; flex-direction: column; }
+.sc-score__big { display: flex; align-items: baseline; gap: 0.3rem; margin: 0.2rem 0 0.4rem; }
+.sc-score__num { font-size: 3.4rem; font-weight: 500; letter-spacing: -0.04em; line-height: 1; }
+.sc-score__of { font-size: 0.9rem; color: var(--cc-text-2); }
+.sc-spark { width: 100%; height: 44px; margin-top: auto; display: block; }
+.sc-spark__axis { display: flex; justify-content: space-between; font-size: 0.62rem; color: var(--cc-text-2); margin-top: 0.25rem; }
+
+.sc-metrics { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+.sc-metric { display: flex; flex-direction: column; gap: 0.35rem; }
+.sc-metric__head { display: flex; align-items: center; gap: 0.7rem; }
+.sc-metric__mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--cc-beige);
+}
+.sc-metric__mark.is-met { background: var(--cc-green); color: var(--cc-on-pastel); }
+.sc-metric__mark.is-close { background: var(--cc-yellow); color: var(--cc-on-pastel); }
+.sc-metric__mark.is-miss { background: var(--cc-coral); color: var(--cc-on-pastel); }
+.sc-metric__main { flex: 1; min-width: 0; }
+.sc-metric__label { font-weight: 600; font-size: 0.84rem; }
+.sc-metric__meta { font-size: 0.7rem; color: var(--cc-muted); }
+.sc-metric__value { display: flex; flex-direction: column; align-items: flex-end; font-size: 0.8rem; line-height: 1.2; }
+.sc-metric__value .muted { font-size: 0.68rem; }
+
+.sc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.8rem; }
+.sc-list li { display: flex; align-items: flex-start; gap: 0.4rem; }
+.sc-list svg { flex-shrink: 0; margin-top: 3px; }
+.sc-list--muted { color: var(--cc-text-2); font-size: 0.76rem; }
+.sc-list--muted li::before { content: '·'; font-weight: 700; }
+
+.sc-thread { list-style: none; margin: 0 0 0.75rem; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.sc-comment { display: flex; gap: 0.6rem; align-items: flex-start; }
+.sc-comment__body { flex: 1; background: var(--cc-paper); border-radius: var(--cc-r-tile); padding: 0.55rem 0.7rem; font-size: 0.8rem; }
+.sc-comment--reply .sc-comment__body { background: color-mix(in srgb, var(--cc-raise) 55%, transparent); }
+.sc-comment__head { font-size: 0.74rem; margin-bottom: 0.15rem; }
+.sc-comment__text { line-height: 1.45; }
+.sc-compose { display: flex; flex-direction: column; gap: 0.5rem; }
+.sc-textarea { border-radius: var(--cc-r-tile); resize: vertical; line-height: 1.45; }
+
+@media (max-width: 1180px) {
+  .sc-top { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 860px) {
+  .sc-team { grid-template-columns: minmax(0, 1fr); }
+}

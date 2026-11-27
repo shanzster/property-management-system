@@ -1,0 +1,66 @@
+.website__publish-count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 0.2rem;
+  border-radius: 9px;
+  background: var(--cc-yellow);
+  color: var(--cc-on-pastel);
+  font-size: 0.64rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.website__note { margin: 0.55rem 0 0; font-size: 0.72rem; color: var(--cc-text-2); position: relative; }
+
+.website__spark {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 34px;
+  margin-top: 0.7rem;
+  position: relative;
+}
+
+.website__spark span {
+  flex: 1;
+  border-radius: 3px 3px 0 0;
+  background: color-mix(in srgb, var(--cc-text) 70%, transparent);
+  min-height: 3px;
+}
+
+.website__spark span:last-child { background: var(--cc-ink); }
+
+.website__page { display: flex; flex-direction: column; line-height: 1.25; }
+.website__page-title { font-weight: 600; }
+.website__path { font-size: 0.7rem; }
+.website__seo-note { font-size: 0.68rem; color: var(--cc-red-text); }
+
+.website__checks .check + .check { border-top-color: color-mix(in srgb, var(--cc-text) 8%, transparent); }
+.website__check-detail {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--cc-coral);
+  font-size: 0.64rem;
+  font-weight: 600; color: var(--cc-on-pastel); }
+
+.website__inq--new { background: var(--cc-paper); border: 1px solid var(--cc-line); }
+.website__inq-side { display: flex; align-items: center; gap: 0.35rem; }
+
+.website__sources { display: flex; flex-direction: column; gap: 0.5rem; position: relative; }
+.website__source { display: grid; grid-template-columns: 110px 1fr 38px; align-items: center; gap: 0.6rem; font-size: 0.76rem; }
+.website__source-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.website__source .bar { background: color-mix(in srgb, var(--cc-raise) 55%, transparent); }
+.website__source-pct { text-align: right; font-weight: 600; font-size: 0.72rem; }
+
+@media (max-width: 760px) {
+  .website__inq-side { flex-wrap: wrap; justify-content: flex-end; }
+}
+
+/* let the first column wrap so the table fits a 1.4fr panel */
+.website__page { white-space: normal; min-width: 195px; }
+.website__page-title { line-height: 1.2; }

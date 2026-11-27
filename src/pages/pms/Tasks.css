@@ -1,0 +1,13 @@
+.tsk-check {
+  cursor: pointer;
+  background: transparent;
+  padding: 0;
+}
+
+.tsk-check.is-on { background: var(--cc-ink); }
+.tsk-strike { text-decoration: line-through; color: var(--cc-muted); }
+.tsk-field { display: flex; flex-direction: column; gap: 0.3rem; }
+.tsk-field .input[type='date'] { font-family: inherit; }
+
+.tsk-store { font-size: 0.72rem; display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; margin-top: 0.6rem; }
+.tsk-store .link { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }

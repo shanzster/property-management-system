@@ -1,0 +1,6 @@
+/* Flush panel: give the header its own padding and let the toolbar wrap in a narrow column. */
+.lb .panel__head { padding: 0.9rem 1.1rem 0; margin-bottom: 0.6rem; flex-wrap: wrap; }
+.lb .panel__head > div:first-child { min-width: 0; flex: 1 1 220px; }
+.lb .panel__action { flex: 0 1 auto; }
+.lb .panel__action .hstack { justify-content: flex-end; }
+.lb .table-wrap { min-width: 0; }

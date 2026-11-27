@@ -1,0 +1,44 @@
+.eml-labels { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+
+.eml-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 0.76rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.eml-label:hover { background: var(--cc-bg); }
+.eml-label.is-active { background: var(--cc-ink); color: var(--cc-on-ink); }
+.eml-label__name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eml-label__count { font-size: 0.66rem; font-weight: 600; opacity: 0.7; }
+
+.eml-rules { margin: 0; padding-left: 1rem; font-size: 0.76rem; color: var(--cc-on-ink-2); display: flex; flex-direction: column; gap: 0.25rem; }
+
+.eml-pick { width: auto; padding: 0.25rem 1.8rem 0.25rem 0.6rem; font-size: 0.7rem; }
+
+.eml-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.78rem; }
+.eml-steps li { display: flex; gap: 0.55rem; align-items: flex-start; }
+.eml-steps__num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--cc-ink);
+  color: var(--cc-on-ink);
+  font-size: 0.66rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.eml-open { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; font-size: 0.78rem; }
+.eml-open li { display: flex; align-items: center; gap: 0.4rem; }
+.eml-open li span:first-of-type { flex: 1; }

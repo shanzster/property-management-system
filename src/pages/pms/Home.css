@@ -1,0 +1,66 @@
+/* Shared bits for the role home pages (MarketingHome, OpsHome, CEO dashboard extras). */
+
+.home-platforms { display: flex; gap: 0.3rem; flex-wrap: wrap; margin-top: auto; }
+
+.home-score__row { display: flex; align-items: center; gap: 0.6rem; margin: 0.2rem 0 0.5rem; }
+.home-score__num { font-size: 2.4rem; font-weight: 500; letter-spacing: -0.04em; line-height: 1; }
+.home-score__comment {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  background: color-mix(in srgb, var(--cc-raise) 55%, transparent);
+  border-radius: var(--cc-r-tile);
+  padding: 0.55rem 0.65rem;
+}
+
+.home-links { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+
+/* "Your homes" tiles on the marketing home */
+.home-homes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.home-home { display: flex; flex-direction: column; gap: 0.15rem; transition: transform 0.12s ease; }
+.home-home:hover { transform: translateY(-2px); }
+.home-home__top { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.home-home__name { font-size: 1.05rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem; flex-shrink: 0; }
+.home-home__live { font-size: 0.7rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.home-home__sub { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
+.home-home__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem 0.6rem; margin: 0.75rem 0 0.55rem; }
+.home-home__stats > div { display: flex; flex-direction: column; }
+.home-home__stats .stat__value { font-size: 1.2rem; }
+.home-home__foot { display: flex; align-items: center; gap: 0.5rem; font-size: 0.7rem; flex-wrap: wrap; }
+
+.home-team { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.home-team__card { display: flex; align-items: center; gap: 0.8rem; }
+.home-team__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.home-team__name { font-weight: 600; }
+.home-team__comment { font-size: 0.74rem; color: var(--cc-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-team__score { font-size: 1.7rem; font-weight: 500; letter-spacing: -0.03em; line-height: 1; }
+
+@media (max-width: 1180px) {
+  .home-homes { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 860px) {
+  .home-team { grid-template-columns: minmax(0, 1fr); }
+}
+
+.home-home__src { margin-left: auto; font-size: 0.62rem; }
+.home-home__src .dot { width: 6px; height: 6px; }
+
+/* Open dates to market (from Hospitable) */
+.home-gaps__list { display: flex; flex-direction: column; }
+.home-gap {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.2rem;
+  border-top: 1px solid color-mix(in srgb, var(--cc-text) 10%, transparent);
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.8rem;
+}
+.home-gap:first-child { border-top: 0; }
+.home-gap:hover .home-gap__dates { text-decoration: underline; text-underline-offset: 3px; }
+.home-gap__dates { font-weight: 600; flex: 1; min-width: 0; }
+.home-gap__meta { color: var(--cc-text-2); font-size: 0.72rem; white-space: nowrap; }

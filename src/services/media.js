@@ -1,0 +1,94 @@
+/**
+ * Media library client. The browser never sees the Cloudinary secret: the Node
+ * API (server/media.mjs) lists a home's folder and signs uploads; the upload
+ * itself goes straight from the browser to Cloudinary.
+ *
+ *   GET  /api/media/config          -> { enabled, cloudName, folder }
+ *   GET  /api/media?folder=a22      -> { items: [...] }
+ *   POST /api/media/sign {folder}   -> { cloudName, apiKey, timestamp, signature, folder }
+ */
+import { useCallback, useEffect, useState } from 'react';
+
+async function call(path, init) {
+  let r;
+  try {
+    r = await fetch(path, { ...init, signal: AbortSignal.timeout(30000) });
+  } catch (err) {
+    throw Object.assign(new Error('The API is not running. Start it with `npm run api`.'), { offline: true, cause: err });
+  }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const offline = r.status === 502 || r.status === 504 || (r.status === 500 && !body.error);
+    throw Object.assign(new Error(body.error ?? `Request failed (${r.status}).`), { offline, status: r.status, code: body.code });
+  }
+  return body;
+}
+
+export const mediaConfig = () => call('/api/media/config');
+export const listMedia = (folder) => call(`/api/media?folder=${encodeURIComponent(folder)}`);
+
+/** Delete one Cloudinary asset by public id. Resolves false (never throws) when the API or Cloudinary is off. */
+export async function deleteMedia(publicId) {
+  if (!publicId) return false;
+  try {
+    await call(`/api/media?id=${encodeURIComponent(publicId)}`, { method: 'DELETE' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Upload one file into a home's folder. Returns the Cloudinary resource. */
+export async function uploadMedia(file, folder, { caption } = {}) {
+  const sig = await call('/api/media/sign', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder, caption }) });
+  const form = new FormData();
+  form.append('file', file);
+  form.append('api_key', sig.apiKey);
+  form.append('timestamp', String(sig.timestamp));
+  form.append('signature', sig.signature);
+  form.append('folder', sig.folder);
+  if (sig.context) form.append('context', sig.context);
+  const r = await fetch(`https://api.cloudinary.com/v1_1/${sig.cloudName}/auto/upload`, { method: 'POST', body: form });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error?.message ?? `Upload failed (${r.status}).`);
+  return body;
+}
+
+/** A sized, optimised delivery URL for a Cloudinary item. */
+export function thumbUrl(item, w = 600, h = 450) {
+  if (!item?.url) return '';
+  return item.url.replace('/upload/', `/upload/c_fill,w_${w},h_${h},q_auto,f_auto/`);
+}
+
+/**
+ * A home's media folder. status: 'loading' | 'live' | 'off' (API or Cloudinary not configured) | 'error'.
+ */
+export function useMedia(folder) {
+  const [state, setState] = useState({ items: [], status: 'loading', note: '', enabled: false });
+
+  const load = useCallback(async () => {
+    if (!folder) return;
+    try {
+      const cfg = await mediaConfig();
+      if (!cfg.enabled) {
+        setState({ items: [], status: 'off', note: 'Cloudinary keys are not set. Add CLOUDINARY_* to .env and restart `npm run api`.', enabled: false });
+        return;
+      }
+      const { items } = await listMedia(folder);
+      setState({ items, status: 'live', note: '', enabled: true });
+    } catch (err) {
+      setState({ items: [], status: err.offline ? 'off' : 'error', note: err.offline ? 'Media library needs the API. Run `npm run api`.' : err.message, enabled: false });
+    }
+  }, [folder]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const upload = useCallback(async (files, opts) => {
+    const list = Array.from(files ?? []);
+    for (const f of list) await uploadMedia(f, folder, opts); // sequential keeps the order of a multi-select
+    await load();
+    return list.length;
+  }, [folder, load]);
+
+  return { ...state, reload: load, upload };
+}

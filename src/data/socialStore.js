@@ -1,0 +1,330 @@
+/**
+ * Content calendar store.
+ *
+ * With Firebase configured (VITE_FIREBASE_* in .env) posts live in the
+ * Firestore collection `socialPosts`, shared by everyone and updated live.
+ * Without it, or while Firestore is unreachable, posts live in localStorage
+ * (`nirvana:social-posts`). The calendar starts empty; the sample POSTS can be
+ * loaded on purpose from the dev-only link under the Pipeline panel. Every page
+ * reads the same store through useSocialPosts().
+ *
+ * Approval flow: Sean sends a post for review (status "review"); Yash or Khush
+ * approve it (status "scheduled", with an `approval` record) or decline it
+ * (status "declined", with their comment). Approved posts either auto-post
+ * through the Node API scheduler or Sean posts them by hand and marks them
+ * published with the live link. Each post carries a comment thread and a list
+ * of file links (Drive, Canva…). Review requests and decisions also land in the
+ * #marketing chat channel.
+ */
+import { useSyncExternalStore } from 'react';
+import { collection, deleteDoc, doc, onSnapshot, setDoc, writeBatch } from 'firebase/firestore';
+import { POSTS, PROPS, PLATFORM, PLATFORM_FORMATS } from './social';
+import { db, describeFirestoreError, projectId } from '../services/firebase';
+import { postSystem } from './chatStore';
+
+const KEY = 'nirvana:social-posts';
+const VERSION = 2; // v1 carried the sample set; bumping it starts everyone empty
+const COL = 'socialPosts';
+
+/** Firestore rejects undefined values, so drop them. */
+const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+const iso = (d) => (d instanceof Date ? d.toISOString() : d ?? null);
+const date = (v) => (v ? new Date(v) : null);
+
+const serialize = (p) => clean({
+  ...p,
+  start: p.start.toISOString(),
+  property: p.property.id,
+  media: p.media ?? [],
+  links: p.links ?? [],
+  comments: (p.comments ?? []).map((c) => ({ ...c, at: iso(c.at) })),
+  approval: p.approval ? { ...p.approval, at: iso(p.approval.at) } : null,
+  publishedAt: iso(p.publishedAt),
+  reviewAt: iso(p.reviewAt),
+  permalink: p.permalink ?? null,
+});
+const hydrate = (p) => ({
+  ...p,
+  start: new Date(p.start),
+  property: PROPS[p.property] ?? PROPS.brand,
+  media: p.media ?? [],
+  hashtags: p.hashtags ?? '',
+  links: p.links ?? [],
+  comments: (p.comments ?? []).map((c) => ({ ...c, at: new Date(c.at) })),
+  approval: p.approval ? { ...p.approval, at: new Date(p.approval.at) } : null,
+  publishedAt: date(p.publishedAt),
+  reviewAt: date(p.reviewAt),
+  permalink: p.permalink ?? null,
+  checks: p.checks ?? {},
+});
+
+function loadLocal() {
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    if (raw) {
+      const data = JSON.parse(raw);
+      if (data && data.v === VERSION && Array.isArray(data.posts)) return data.posts.map(hydrate);
+    }
+  } catch {
+    /* storage unavailable: start empty */
+  }
+  return [];
+}
+
+function saveLocal(posts) {
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify({ v: VERSION, posts: posts.map(serialize) }));
+  } catch {
+    /* private mode or quota: keep the in-memory copy */
+  }
+}
+
+let state = loadLocal();
+let sync = db
+  ? { mode: 'firebase', status: 'connecting', note: '', project: projectId }
+  : { mode: 'local', status: 'off', note: 'Firebase is not configured (VITE_FIREBASE_* in .env).', project: null };
+const listeners = new Set();
+const emit = () => listeners.forEach((l) => l());
+
+function setSync(patch) {
+  sync = { ...sync, ...patch };
+  emit();
+}
+
+function commitLocal(next) {
+  state = next;
+  saveLocal(next);
+  emit();
+}
+
+function remoteError(err) {
+  setSync({ status: 'error', note: describeFirestoreError(err) });
+}
+
+const remoteSet = (post) => (db ? setDoc(doc(db, COL, post.id), serialize(post)).catch(remoteError) : Promise.resolve());
+const remoteDelete = (id) => (db ? deleteDoc(doc(db, COL, id)).catch(remoteError) : Promise.resolve());
+
+if (db) {
+  onSnapshot(
+    collection(db, COL),
+    { includeMetadataChanges: true },
+    (snap) => {
+      if (snap.empty && snap.metadata.fromCache && state.length) return; // nothing cached yet, keep the local copy until the server answers
+      state = snap.docs.map((d) => hydrate(d.data()));
+      saveLocal(state);
+      setSync({
+        status: 'live',
+        note: snap.metadata.fromCache ? 'Showing the local copy, syncing when Firestore answers.' : snap.metadata.hasPendingWrites ? 'Saving…' : '',
+      });
+    },
+    remoteError
+  );
+  // The SDK retries quietly when the Firestore API is off or the database does not exist yet,
+  // so say so instead of showing "connecting" forever. The listener stays on and recovers by itself.
+  setTimeout(() => {
+    if (sync.status === 'connecting') {
+      setSync({ status: 'error', note: 'Firestore is not answering. Create the database in the Firebase console (Build > Firestore Database) and check the API key; the local copy syncs once it connects.' });
+    }
+  }, 8000);
+}
+if (typeof window !== 'undefined') {
+  // Another tab saved: pick it up.
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY && (!db || sync.status !== 'live')) {
+      state = loadLocal();
+      emit();
+    }
+  });
+}
+
+function subscribe(l) {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+const getPostsSnapshot = () => state;
+const getSyncSnapshot = () => sync;
+
+/** All posts, live. Re-renders when any post changes, here or in Firestore. */
+export function useSocialPosts() {
+  return useSyncExternalStore(subscribe, getPostsSnapshot, getPostsSnapshot);
+}
+
+/** { mode: 'firebase' | 'local', status: 'connecting' | 'live' | 'error' | 'off', note, project } */
+export function useSocialSync() {
+  return useSyncExternalStore(subscribe, getSyncSnapshot, getSyncSnapshot);
+}
+
+export function getPosts() {
+  return state;
+}
+
+const newId = (prefix = 's') => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/** A format the platform accepts; falls back to the platform's first format. */
+export function formatFor(platform, format) {
+  const ok = PLATFORM_FORMATS[platform] ?? [];
+  return ok.includes(format) ? format : ok[0] ?? format;
+}
+
+export function addPost({ id: givenId, ...fields }) {
+  const post = {
+    id: givenId ?? newId(),
+    platform: 'instagram',
+    format: 'reel',
+    title: 'Untitled post',
+    status: 'draft',
+    start: new Date(),
+    duration: 60,
+    caption: '',
+    hashtags: '',
+    groupId: undefined,
+    campaign: undefined,
+    owner: 'Sean',
+    ugc: false,
+    error: undefined,
+    assets: 1,
+    checks: {},
+    media: [],
+    links: [],
+    comments: [],
+    approval: null,
+    publishedAt: null,
+    permalink: null,
+    ...fields,
+    property: typeof fields.property === 'string' ? PROPS[fields.property] ?? PROPS.brand : fields.property ?? PROPS.brand,
+  };
+  post.format = formatFor(post.platform, post.format);
+  commitLocal([...state, post]);
+  remoteSet(post);
+  return post;
+}
+
+export function updatePost(id, patch) {
+  let changed = null;
+  commitLocal(state.map((p) => {
+    if (p.id !== id) return p;
+    const next = { ...p, ...(typeof patch === 'function' ? patch(p) : patch) };
+    if (typeof next.property === 'string') next.property = PROPS[next.property] ?? PROPS.brand;
+    next.format = formatFor(next.platform, next.format);
+    changed = next;
+    return next;
+  }));
+  if (changed) remoteSet(changed);
+  return changed;
+}
+
+export function setStatus(id, status) {
+  updatePost(id, { status, error: status === 'failed' ? state.find((p) => p.id === id)?.error : undefined });
+}
+
+export function movePost(id, start) {
+  updatePost(id, { start });
+}
+
+export function removePost(id) {
+  commitLocal(state.filter((p) => p.id !== id));
+  remoteDelete(id);
+}
+
+/** Copy a post to another platform as a draft at the same time. */
+export function duplicatePost(id, platform) {
+  const src = state.find((p) => p.id === id);
+  if (!src) return null;
+  return addPost({ ...src, id: undefined, platform, format: formatFor(platform, src.format), status: 'draft', error: undefined, checks: {}, comments: [], approval: null, publishedAt: null, permalink: null });
+}
+
+/* ---------- Review, approval, comments, files ---------- */
+
+const who = (member) => (member ? { id: member.id, name: member.name } : { id: 'unknown', name: 'Someone' });
+const label = (p) => `${PLATFORM[p.platform]?.label ?? p.platform} · “${p.title}”`;
+
+/** Sean asks Yash or Khush to look at a post. */
+export function sendForReview(id, member) {
+  const post = updatePost(id, { status: 'review', approval: null, error: undefined, reviewAt: new Date() });
+  if (post) postSystem('marketing', `${who(member).name} sent ${label(post)} for approval.`, member, { kind: 'approval', meta: { postId: post.id, status: 'review', title: post.title, platform: post.platform } });
+  return post;
+}
+
+/** A CEO approves (-> scheduled) or declines (-> declined) a post, with an optional note. */
+export function decidePost(id, decision, note, member) {
+  const by = who(member);
+  const at = new Date();
+  const text = (note ?? '').trim();
+  const post = updatePost(id, (p) => ({
+    status: decision === 'approved' ? 'scheduled' : 'declined',
+    approval: { decision, by: by.name, byId: by.id, at, note: text },
+    error: undefined,
+    comments: text ? [...(p.comments ?? []), { id: newId('c'), text, author: by.name, authorId: by.id, at, kind: decision }] : p.comments ?? [],
+  }));
+  if (post) postSystem('marketing', `${by.name} ${decision} ${label(post)}${text ? `: “${text}”` : '.'}`, member, { kind: 'approval', meta: { postId: post.id, status: decision, title: post.title, platform: post.platform, note: text || null } });
+  return post;
+}
+
+export function addComment(id, text, member) {
+  const body = (text ?? '').trim();
+  if (!body) return null;
+  const by = who(member);
+  return updatePost(id, (p) => ({ comments: [...(p.comments ?? []), { id: newId('c'), text: body, author: by.name, authorId: by.id, at: new Date(), kind: 'comment' }] }));
+}
+
+export function removeComment(id, commentId) {
+  return updatePost(id, (p) => ({ comments: (p.comments ?? []).filter((c) => c.id !== commentId) }));
+}
+
+/** Attach a Drive / Canva / Dropbox link (anything with a URL). */
+export function addLink(id, url, title) {
+  const href = (url ?? '').trim();
+  if (!/^https?:\/\//i.test(href)) return null;
+  let host = '';
+  try { host = new URL(href).hostname.replace(/^www\./, ''); } catch { host = ''; }
+  const kind = /drive\.google|docs\.google/.test(host) ? 'Google Drive' : /canva/.test(host) ? 'Canva' : /dropbox/.test(host) ? 'Dropbox' : /notion/.test(host) ? 'Notion' : /figma/.test(host) ? 'Figma' : host;
+  return updatePost(id, (p) => ({ links: [...(p.links ?? []).filter((l) => l.url !== href), { url: href, title: (title ?? '').trim() || kind, kind, addedAt: new Date().toISOString() }] }));
+}
+
+export function removeLink(id, url) {
+  return updatePost(id, (p) => ({ links: (p.links ?? []).filter((l) => l.url !== url) }));
+}
+
+/** Sean posted it by hand (or the scheduler did): record when and where. */
+export function markPublished(id, permalink, member) {
+  const post = updatePost(id, { status: 'published', publishedAt: new Date(), permalink: (permalink ?? '').trim() || null, error: undefined });
+  if (post) postSystem('marketing', `${who(member).name} published ${label(post)}${post.permalink ? ` ${post.permalink}` : '.'}`, member, { kind: 'approval', meta: { postId: post.id, status: 'published', title: post.title, platform: post.platform, permalink: post.permalink ?? null } });
+  return post;
+}
+
+/** Everything waiting on a CEO, oldest request first. */
+export function awaitingApproval(posts = state) {
+  return posts.filter((p) => p.status === 'review').sort((a, b) => a.start - b.start);
+}
+
+/** For undo: take a snapshot before a destructive change, restore it after. */
+export function snapshot() {
+  return state;
+}
+
+export function restore(posts) {
+  const before = state;
+  commitLocal(posts);
+  if (!db) return;
+  const keep = new Set(posts.map((p) => p.id));
+  const batch = writeBatch(db);
+  posts.forEach((p) => batch.set(doc(db, COL, p.id), serialize(p)));
+  before.filter((p) => !keep.has(p.id)).forEach((p) => batch.delete(doc(db, COL, p.id)));
+  batch.commit().catch(remoteError);
+}
+
+/** Dev helper: load the sample set on top of what is there. */
+export function loadSamplePosts() {
+  const have = new Set(state.map((p) => p.id));
+  restore([...state, ...POSTS.filter((p) => !have.has(p.id)).map((p) => ({ ...p, media: [], links: [], comments: [], approval: null, publishedAt: null, permalink: null }))]);
+}
+
+/** Empty the calendar (undo through the snapshot the caller took). */
+export function clearPosts() {
+  restore([]);
+}
+
+/** Distinct campaign names, for the editor's suggestions. */
+export function campaignsOf(posts) {
+  return [...new Set(posts.map((p) => p.campaign).filter(Boolean))].sort();
+}

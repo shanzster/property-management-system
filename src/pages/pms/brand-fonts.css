@@ -1,0 +1,17 @@
+/* Real brand fonts, served from public/brand/<home>/fonts. Loaded by the Homes page only. */
+
+@font-face {
+  font-family: 'Higed';
+  src: url('/brand/a22/fonts/Higed.woff') format('woff'), url('/brand/a22/fonts/Higed.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Antic';
+  src: url('/brand/a22/fonts/Antic-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}

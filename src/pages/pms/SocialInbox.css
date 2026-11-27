@@ -1,0 +1,34 @@
+.inb-detail__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; margin-bottom: 0.8rem; }
+.inb-detail__author { font-weight: 600; font-size: 0.95rem; }
+
+.inb-thread { display: flex; flex-direction: column; gap: 0.4rem; }
+.inb-msg {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  background: color-mix(in srgb, var(--cc-raise) 60%, transparent);
+  border-radius: var(--cc-r-tile);
+  padding: 0.6rem 0.75rem;
+  font-size: 0.82rem;
+}
+.inb-msg--ours { background: var(--cc-ink); color: var(--cc-on-ink); margin-left: 1.5rem; }
+.inb-msg__icon { flex-shrink: 0; margin-top: 2px; }
+
+.inb-reply { border-radius: var(--cc-r-tile); resize: vertical; }
+.inb-detail__actions { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: flex-end; margin-top: 0.6rem; }
+
+.inb-toast { align-self: flex-start; }
+
+.inb-report { display: flex; flex-direction: column; gap: 0.35rem; }
+.inb-report__row {
+  display: grid;
+  grid-template-columns: 24px repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  align-items: center;
+  background: color-mix(in srgb, var(--cc-raise) 60%, transparent);
+  border-radius: 10px;
+  padding: 0.4rem 0.6rem;
+}
+.inb-report__cell { display: flex; flex-direction: column; line-height: 1.15; }
+.inb-report__cell strong { font-size: 0.82rem; font-weight: 600; }
+.inb-report__cell small { font-size: 0.62rem; color: var(--cc-text-2); }
