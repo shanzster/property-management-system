@@ -1,7 +1,7 @@
 /**
  * The Nirvana API router. `handle(req, res)` serves every route below; it is
  * started locally by server/summarize.mjs (npm run api) and on Vercel by
- * api/[[...path]].mjs as one serverless function.
+ * api/[...path].mjs as one serverless function.
  *
  *   POST /api/summarize  { url?: string, text?: string, source?: string }
  *   POST /api/rewrite    { caption, title?, platform?, format?, voice }   caption in a home's brand voice
