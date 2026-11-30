@@ -25,6 +25,9 @@
 }
 
 .status__time { font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.status__zone { font-weight: 700; font-size: 0.62rem; letter-spacing: 0.06em; color: var(--cc-text-2); text-transform: uppercase; }
+.status__clock--a22 .status__zone { color: var(--cc-yellow); }
+.status__clock--samaya .status__zone { color: var(--cc-pink); }
 .status__date { color: var(--cc-muted); font-weight: 500; }
 
 .status__live {

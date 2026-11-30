@@ -12,9 +12,10 @@ import { memberFor } from '../../data/team';
 import { PLATFORM, STATUS } from '../../data/social';
 import { useSocialPosts, addComment, removeComment, decidePost, sendForReview } from '../../data/socialStore';
 import { Mockups, Thread } from './PostEditor';
+import PostBrief from './PostBrief';
+import { fmtPostWhen } from '../../utils/zones';
 import './PostReview.css';
 
-const fmtWhen = (d) => `${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })} · ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
 
 function PostReview() {
   const { id } = useParams();
@@ -54,7 +55,7 @@ function PostReview() {
           <div className="eyebrow">Review</div>
           <h1 className="review__title">{post.title}</h1>
           <div className="review__meta muted">
-            {post.property.name} · {fmtWhen(post.start)} · by {post.owner}
+            {post.property.name} · {fmtPostWhen(post)} · by {post.owner}
             {siblings.length > 1 && ` · ${siblings.length} platforms`}
           </div>
         </div>
@@ -74,6 +75,7 @@ function PostReview() {
             {post.hashtags?.trim() && <p className="review__tags">{post.hashtags}</p>}
             <div className="muted review__paths">{siblings.map((p) => `${PLATFORM[p.platform].label}: ${PLATFORM[p.platform].publish}`).join(' · ')}</div>
           </div>
+          <PostBrief brief={post.brief} />
         </div>
         <aside className="review__thread">
           <Thread

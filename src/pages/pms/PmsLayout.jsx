@@ -9,6 +9,7 @@ import { personFor, scorecard } from '../../data/scorecards';
 import { memberFor } from '../../data/team';
 import { startPresence, useUnread } from '../../data/chatStore';
 import { useSocialPosts, awaitingApproval } from '../../data/socialStore';
+import { useAlerts, useAlertWatcher } from '../../services/alerts';
 import { APPROVAL_QUEUE } from '../../data/ops';
 import './pms-theme.css';
 import './PmsLayout.css';
@@ -46,6 +47,8 @@ function PmsLayout() {
 
   // Slack-style presence: a heartbeat while the PMS is open, so the team sees who is active.
   useEffect(() => startPresence(memberFor(user)), [user?.username]); // eslint-disable-line react-hooks/exhaustive-deps
+  useAlertWatcher(me, navigate);
+  const alerts = useAlerts();
 
   useEffect(() => {
     setDrawer(false);
@@ -68,6 +71,10 @@ function PmsLayout() {
   }
 
   const accountTo = isCeo(user) ? '/pms/settings' : '/pms/scorecard';
+  const alertTitle = !alerts.supported ? 'This browser cannot show desktop notifications'
+    : alerts.permission === 'denied' ? 'Notifications are blocked for this site. Allow them in the browser site settings.'
+      : alerts.on ? 'Desktop alerts on: new chat messages and approvals pop up while the PMS is open in any tab. Click to turn off.'
+        : 'Turn on desktop alerts for chat messages and approvals. No Firebase Cloud Messaging needed; works while a PMS tab is open.';
   const quick = QUICK_BY_ROLE[role] ?? QUICK_BY_ROLE.ceo;
   const personId = personFor(user);
   const week = personId ? scorecard(personId, 0) : null;
@@ -180,9 +187,9 @@ function PmsLayout() {
               <Link to={accountTo} className="top__icon" aria-label="Account" title={`${user?.name} · ${user?.roleLabel}`}>
                 <span className="top__initials">{initials(user?.name)}</span>
               </Link>
-              <button type="button" className="top__icon" aria-label="Notifications">
+              <button type="button" className={`top__icon ${alerts.on ? 'is-on' : ''}`} aria-label={alerts.on ? 'Turn desktop alerts off' : 'Turn desktop alerts on'} aria-pressed={alerts.on} title={alertTitle} onClick={alerts.toggle} disabled={!alerts.supported || alerts.permission === 'denied'}>
                 <Icon name="bell" size={17} />
-                <span className="top__badge" />
+                {(unread.total > 0 || waitingPosts > 0) && <span className="top__badge" />}
               </button>
               {isCeo(user) && (
                 <Link to="/pms/settings" className="top__icon" aria-label="Settings">

@@ -4,9 +4,9 @@
  * With Firebase configured (VITE_FIREBASE_* in .env) posts live in the
  * Firestore collection `socialPosts`, shared by everyone and updated live.
  * Without it, or while Firestore is unreachable, posts live in localStorage
- * (`nirvana:social-posts`). The calendar starts empty; the sample POSTS can be
- * loaded on purpose from the dev-only link under the Pipeline panel. Every page
- * reads the same store through useSocialPosts().
+ * (`nirvana:social-posts`). The calendar starts empty and only holds posts
+ * someone made in the app. Every page reads the same store through
+ * useSocialPosts().
  *
  * Approval flow: Sean sends a post for review (status "review"); Yash or Khush
  * approve it (status "scheduled", with an `approval` record) or decline it
@@ -18,13 +18,22 @@
  */
 import { useSyncExternalStore } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, setDoc, writeBatch } from 'firebase/firestore';
-import { POSTS, PROPS, PLATFORM, PLATFORM_FORMATS } from './social';
+import { PROPS, PLATFORM, PLATFORM_FORMATS } from './social';
 import { db, describeFirestoreError, projectId } from '../services/firebase';
 import { postSystem } from './chatStore';
+import { mergeImported } from './calendarImport.js';
 
 const KEY = 'nirvana:social-posts';
 const VERSION = 2; // v1 carried the sample set; bumping it starts everyone empty
 const COL = 'socialPosts';
+
+/**
+ * The generated sample set that used to ship with the app had ids like p-1, p3,
+ * p+2. Real posts are s-<base36>, so anything matching this is sample data
+ * and gets dropped wherever it is still saved (localStorage or Firestore).
+ */
+const SAMPLE_ID = /^p[-+]?\d+$/;
+const isSample = (p) => SAMPLE_ID.test(p.id);
 
 /** Firestore rejects undefined values, so drop them. */
 const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
@@ -63,7 +72,7 @@ function loadLocal() {
     const raw = window.localStorage.getItem(KEY);
     if (raw) {
       const data = JSON.parse(raw);
-      if (data && data.v === VERSION && Array.isArray(data.posts)) return data.posts.map(hydrate);
+      if (data && data.v === VERSION && Array.isArray(data.posts)) return data.posts.filter((p) => !isSample(p)).map(hydrate);
     }
   } catch {
     /* storage unavailable: start empty */
@@ -110,7 +119,15 @@ if (db) {
     { includeMetadataChanges: true },
     (snap) => {
       if (snap.empty && snap.metadata.fromCache && state.length) return; // nothing cached yet, keep the local copy until the server answers
-      state = snap.docs.map((d) => hydrate(d.data()));
+      const docs = snap.docs.map((d) => hydrate(d.data()));
+      const samples = docs.filter(isSample);
+      if (samples.length && !snap.metadata.fromCache) {
+        // Sample posts left over from the old build: remove them for everyone, once.
+        const batch = writeBatch(db);
+        samples.forEach((p) => batch.delete(doc(db, COL, p.id)));
+        batch.commit().catch(remoteError);
+      }
+      state = docs.filter((p) => !isSample(p));
       saveLocal(state);
       setSync({
         status: 'live',
@@ -313,12 +330,6 @@ export function restore(posts) {
   batch.commit().catch(remoteError);
 }
 
-/** Dev helper: load the sample set on top of what is there. */
-export function loadSamplePosts() {
-  const have = new Set(state.map((p) => p.id));
-  restore([...state, ...POSTS.filter((p) => !have.has(p.id)).map((p) => ({ ...p, media: [], links: [], comments: [], approval: null, publishedAt: null, permalink: null }))]);
-}
-
 /** Empty the calendar (undo through the snapshot the caller took). */
 export function clearPosts() {
   restore([]);
@@ -327,4 +338,33 @@ export function clearPosts() {
 /** Distinct campaign names, for the editor's suggestions. */
 export function campaignsOf(posts) {
   return [...new Set(posts.map((p) => p.campaign).filter(Boolean))].sort();
+}
+
+/* ---------- Bulk import (monthly calendar sheet) ---------- */
+
+/**
+ * Add or refresh many posts at once from a calendar sheet (serialized posts
+ * from src/data/calendarImport.js). Existing posts keep what the app owns
+ * (status, caption, media, comments...); new ones are created as given.
+ * Returns { created, updated }.
+ */
+export function importPosts(serialized) {
+  const byId = new Map(state.map((p) => [p.id, p]));
+  let created = 0;
+  let updated = 0;
+  const incoming = serialized.map((raw) => {
+    const was = byId.get(raw.id);
+    if (was) updated += 1; else created += 1;
+    const post = hydrate(mergeImported(raw, was ? serialize(was) : null));
+    post.format = formatFor(post.platform, post.format);
+    return post;
+  });
+  const ids = new Set(incoming.map((p) => p.id));
+  commitLocal([...state.filter((p) => !ids.has(p.id)), ...incoming]);
+  if (db) {
+    const batch = writeBatch(db);
+    incoming.forEach((p) => batch.set(doc(db, COL, p.id), serialize(p)));
+    batch.commit().catch(remoteError);
+  }
+  return { created, updated };
 }

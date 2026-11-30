@@ -9,6 +9,7 @@ import { PLATFORM, FORMATS, CHECKLIST_BRAND } from '../../data/social';
 import { memberFor } from '../../data/team';
 import { thumbUrl } from '../../services/media';
 import { fmtTime12 } from '../../utils/dates';
+import { fmtPostWhen } from '../../utils/zones';
 import './Approvals.css';
 
 const CONTENT_KIND = 'Content post';
@@ -46,7 +47,7 @@ function ContentDetail({ post }) {
   return (
     <div className="apr-content">
       <dl className="facts">
-        <div style={{ display: 'contents' }}><dt>Goes out</dt><dd>{fmtWhen(post.start)}</dd></div>
+        <div style={{ display: 'contents' }}><dt>Goes out</dt><dd>{fmtPostWhen(post)}</dd></div>
         <div style={{ display: 'contents' }}><dt>Home</dt><dd>{post.property.name}</dd></div>
         {post.campaign && <div style={{ display: 'contents' }}><dt>Campaign</dt><dd>{post.campaign}</dd></div>}
         <div style={{ display: 'contents' }}><dt>Source</dt><dd>{post.ugc ? 'Guest content, permission required' : 'Own content'}</dd></div>

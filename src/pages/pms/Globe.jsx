@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { geoOrthographic, geoPath, geoGraticule10, geoDistance, geoCircle } from 'd3-geo';
-import { feature } from 'topojson-client';
-import land50 from 'world-atlas/land-50m.json';
+import { Map as MapLibreMap, Marker, NavigationControl, ScaleControl, setWorkerUrl } from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import Panel from '../../components/pms/Panel/Panel';
 import Icon from '../../components/pms/Icon/Icon';
 import { PLACES, PLACE_LIST, seasonFor, upcomingEvents } from '../../data/places';
@@ -11,175 +11,164 @@ import { useWeather, describeWeather, localTime } from '../../hooks/useWeather';
 import { fmtShort, money } from '../../utils/format';
 import './Globe.css';
 
-const LAND = feature(land50, land50.objects.land);
-const GRATICULE = geoGraticule10();
-const SIZE = 560;
-const ARCS = {
-  type: 'MultiLineString',
-  coordinates: [
-    [[PLACES.a22.lon, PLACES.a22.lat], [PLACES.samaya.lon, PLACES.samaya.lat]],
-  ],
-};
-const LABEL = { a22: { dx: 11, dy: 4, anchor: 'start' }, samaya: { dx: -10, dy: -8, anchor: 'end' } };
-const MIN_ZOOM = 1;
-const MAX_ZOOM = 40;
-const TONE_HEX = { yellow: 'var(--cc-yellow)', pink: 'var(--cc-pink)', blue: 'var(--cc-blue)', green: 'var(--cc-green)', coral: 'var(--cc-coral)', muted: 'var(--cc-muted)' };
+/*
+ * A real globe: satellite imagery (or the street map) on a sphere, zoomable
+ * from the whole planet down to the driveway. Tiles come from Esri's public
+ * World Imagery / World Street Map services, rendered by MapLibre GL with the
+ * globe projection. No API key.
+ */
+// MapLibre finds its worker next to its own file, which a bundler moves; name it outright.
+setWorkerUrl(maplibreWorkerUrl);
 
-/** Night side of the planet right now: a 90° circle around the antisolar point. */
-function nightPolygon(now) {
-  const start = Date.UTC(now.getUTCFullYear(), 0, 0);
-  const dayOfYear = (now - start) / 864e5;
-  const declination = 23.44 * Math.sin((2 * Math.PI * (284 + dayOfYear)) / 365);
-  const utcHours = now.getUTCHours() + now.getUTCMinutes() / 60;
-  const subsolarLon = -(utcHours - 12) * 15;
-  return geoCircle().center([subsolarLon + 180, -declination]).radius(90)();
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
+const LAYERS = {
+  satellite: {
+    label: 'Satellite',
+    base: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`,
+    labels: `${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`,
+    attribution: 'Imagery © Esri, Maxar, Earthstar Geographics · Labels © Esri',
+  },
+  streets: {
+    label: 'Map',
+    base: `${ESRI}/World_Street_Map/MapServer/tile/{z}/{y}/{x}`,
+    labels: null,
+    attribution: 'Map © Esri, HERE, Garmin, OpenStreetMap contributors',
+  },
+};
+
+function styleFor(kind) {
+  const L = LAYERS[kind] ?? LAYERS.satellite;
+  const sources = { base: { type: 'raster', tiles: [L.base], tileSize: 256, maxzoom: 19, attribution: L.attribution } };
+  const layers = [
+    { id: 'space', type: 'background', paint: { 'background-color': '#05080d' } },
+    { id: 'base', type: 'raster', source: 'base', paint: { 'raster-fade-duration': 150 } },
+  ];
+  if (L.labels) {
+    sources.labels = { type: 'raster', tiles: [L.labels], tileSize: 256, maxzoom: 19 };
+    layers.push({ id: 'labels', type: 'raster', source: 'labels' });
+  }
+  return {
+    version: 8,
+    projection: { type: 'globe' },
+    sky: { 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0] },
+    sources,
+    layers,
+  };
 }
 
-const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const wrap = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
+const TONE_HEX = { yellow: 'var(--cc-yellow)', pink: 'var(--cc-pink)', blue: 'var(--cc-blue)', green: 'var(--cc-green)', coral: 'var(--cc-coral)', muted: '#d6dde6' };
+const HOME_ZOOM = 12; // the town and the roads around the house
 
-function GlobeView({ selected, onSelect, zoom, onZoom }) {
-  const place = PLACES[selected];
-  const [rot, setRot] = useState(() => [-place.lon, -place.lat + 8 / zoom]);
-  const rotRef = useRef(rot);
-  rotRef.current = rot;
-  const drag = useRef(null);
-  const anim = useRef(0);
-  const svgRef = useRef(null);
-  const zoomRef = useRef(zoom);
-  zoomRef.current = zoom;
-  const idleSince = useRef(Date.now());
-  const night = useMemo(() => nightPolygon(new Date()), []);
+/** The pins: the homes, plus where the team sits. */
+const PINS = [
+  ...PLACE_LIST.map((p) => ({ id: p.id, lon: p.lon, lat: p.lat, label: p.short, title: `${p.name} · ${p.town}`, tone: p.tone, home: true })),
+  { id: 'team', lon: 120.984, lat: 14.6, label: 'Team · PH', title: 'The team · Philippines', tone: 'muted', home: false, zoom: 6 },
+];
 
-  // Glide to the selected home.
+/** Quick jumps under the map. */
+const VIEWS = [
+  { id: 'a22', label: 'Bethel · A22', center: [PLACES.a22.lon, PLACES.a22.lat], zoom: HOME_ZOOM },
+  { id: 'samaya', label: 'Sedona · Samaya', center: [PLACES.samaya.lon, PLACES.samaya.lat], zoom: HOME_ZOOM },
+  { id: 'boston', label: 'Boston', center: [-71.06, 42.36], zoom: 10 },
+  { id: 'newengland', label: 'New England', center: [-71.3, 43.3], zoom: 6 },
+  { id: 'philippines', label: 'Philippines', center: [121.8, 12.6], zoom: 5 },
+  { id: 'world', label: 'Whole planet', center: [-60, 25], zoom: 1.4 },
+];
+
+/**
+ * The map itself. `target` ({ center, zoom, n }) flies the camera whenever it
+ * changes; `selected` highlights that home's pin; `layer` picks the imagery.
+ */
+function GlobeView({ selected, onSelect, layer, target }) {
+  const boxRef = useRef(null);
+  const mapRef = useRef(null);
+  const markers = useRef({});
+  const idle = useRef(0);
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
+  const [ready, setReady] = useState(false);
+
   useEffect(() => {
-    const from = rotRef.current;
-    const to = [-PLACES[selected].lon, -PLACES[selected].lat + 8 / zoom];
-    const dl = wrap(to[0] - from[0]);
-    const dp = to[1] - from[1];
-    const t0 = performance.now();
-    cancelAnimationFrame(anim.current);
-    const step = (t) => {
-      const k = ease(Math.min(1, (t - t0) / 900));
-      setRot([from[0] + dl * k, from[1] + dp * k]);
-      if (k < 1) anim.current = requestAnimationFrame(step);
-    };
-    anim.current = requestAnimationFrame(step);
-    idleSince.current = Date.now();
-    return () => cancelAnimationFrame(anim.current);
-  }, [selected, zoom]);
+    const home = PLACES[selected];
+    const map = new MapLibreMap({
+      container: boxRef.current,
+      style: styleFor(layer),
+      center: [home.lon, home.lat],
+      zoom: 1.4,
+      minZoom: 1,
+      maxZoom: 19,
+      attributionControl: { compact: true },
+      canvasContextAttributes: { antialias: true },
+    });
+    mapRef.current = map;
+    map.addControl(new NavigationControl({ visualizePitch: false, showCompass: false }), 'top-right');
+    map.addControl(new ScaleControl({ unit: 'imperial' }), 'bottom-right');
 
-  // Slow spin after 8 s without interaction.
-  useEffect(() => {
-    let raf = 0;
-    const tick = () => {
-      if (!drag.current && Date.now() - idleSince.current > 8000) {
-        setRot((r) => [r[0] + 0.04, r[1]]);
+    PINS.forEach((p) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = `gpin ${p.home ? '' : 'gpin--soft'}`;
+      el.style.setProperty('--pin', TONE_HEX[p.tone] ?? TONE_HEX.muted);
+      el.title = p.title;
+      el.setAttribute('aria-label', p.title);
+      el.innerHTML = '<span class="gpin__dot"></span><span class="gpin__label"></span>';
+      el.querySelector('.gpin__label').textContent = p.label;
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (p.home) onSelectRef.current(p.id);
+        else map.flyTo({ center: [p.lon, p.lat], zoom: p.zoom ?? 6, duration: 2400, essential: true });
+      });
+      markers.current[p.id] = new Marker({ element: el, anchor: 'left', offset: [-7, 0], opacityWhenCovered: '0' }).setLngLat([p.lon, p.lat]).addTo(map);
+    });
+
+    // Left alone while zoomed out, the planet turns slowly. Any touch stops it.
+    const spin = () => {
+      if (map.getZoom() <= 3 && !map.isMoving()) {
+        const c = map.getCenter();
+        map.easeTo({ center: [c.lng + 45, c.lat], duration: 30000, easing: (t) => t, essential: true });
       }
-      raf = requestAnimationFrame(tick);
+      idle.current = window.setTimeout(spin, 30000);
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    const rest = () => { window.clearTimeout(idle.current); idle.current = window.setTimeout(spin, 15000); };
+    map.on('movestart', (e) => { if (e.originalEvent) { map.stop(); rest(); } });
+
+    // First look: from space down to the selected home.
+    map.once('load', () => {
+      setReady(true);
+      map.flyTo({ center: [home.lon, home.lat], zoom: HOME_ZOOM, duration: 4000, essential: true });
+      rest();
+    });
+
+    const ro = new ResizeObserver(() => map.resize());
+    ro.observe(boxRef.current);
+    return () => {
+      window.clearTimeout(idle.current);
+      ro.disconnect();
+      map.remove();
+      mapRef.current = null;
+    };
+    // The map is created once; later changes arrive through the effects below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const projection = useMemo(
-    () => geoOrthographic().scale((SIZE / 2 - 16) * zoom).translate([SIZE / 2, SIZE / 2]).rotate(rot).clipAngle(90),
-    [rot, zoom],
-  );
-  const path = useMemo(() => geoPath(projection), [projection]);
-  const centre = [-rot[0], -rot[1]];
-
-  // Wheel zoom like a map: the point under the cursor stays under the cursor.
   useEffect(() => {
-    const el = svgRef.current;
-    if (!el) return undefined;
-    const onWheel = (e) => {
-      e.preventDefault();
-      const z0 = zoomRef.current;
-      const z1 = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z0 * Math.exp(-e.deltaY * 0.0018)));
-      if (z1 === z0) return;
-      const r = el.getBoundingClientRect();
-      const px = ((e.clientX - r.left) / r.width) * SIZE;
-      const py = ((e.clientY - r.top) / r.height) * SIZE;
-      const rot0 = rotRef.current;
-      const before = geoOrthographic().scale((SIZE / 2 - 16) * z0).translate([SIZE / 2, SIZE / 2]).rotate(rot0).clipAngle(90);
-      const p = before.invert([px, py]);
-      let next = rot0;
-      if (p) {
-        const after = geoOrthographic().scale((SIZE / 2 - 16) * z1).translate([SIZE / 2, SIZE / 2]).rotate(rot0).clipAngle(90);
-        const q = after.invert([px, py]);
-        if (q) next = [rot0[0] + wrap(p[0] - q[0]), Math.max(-88, Math.min(88, rot0[1] + (p[1] - q[1])))];
-      }
-      cancelAnimationFrame(anim.current);
-      idleSince.current = Date.now();
-      setRot(next);
-      onZoom(z1);
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [onZoom]);
+    const map = mapRef.current;
+    if (map && ready) map.setStyle(styleFor(layer));
+  }, [layer, ready]);
 
-  const onPointerDown = (e) => {
-    cancelAnimationFrame(anim.current);
-    drag.current = { x: e.clientX, y: e.clientY, rot: rotRef.current };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-  const onPointerMove = (e) => {
-    if (!drag.current) return;
-    const k = 0.35 / zoom;
-    const dx = e.clientX - drag.current.x;
-    const dy = e.clientY - drag.current.y;
-    setRot([drag.current.rot[0] + dx * k, Math.max(-80, Math.min(80, drag.current.rot[1] - dy * k))]);
-    idleSince.current = Date.now();
-  };
-  const onPointerUp = () => { drag.current = null; idleSince.current = Date.now(); };
+  useEffect(() => {
+    Object.entries(markers.current).forEach(([id, m]) => m.getElement().classList.toggle('is-active', id === selected));
+  }, [selected]);
 
-  return (
-    <svg
-      ref={svgRef}
-      className="globe__svg"
-      viewBox={`0 0 ${SIZE} ${SIZE}`}
-      role="img"
-      aria-label="Globe with the three homes marked"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
-      onDoubleClick={() => onZoom(Math.min(MAX_ZOOM, zoom * 2))}
-    >
-      <defs>
-        <radialGradient id="globe-ocean" cx="38%" cy="32%" r="75%">
-          <stop offset="0%" stopColor="var(--cc-globe-ocean-hi)" />
-          <stop offset="100%" stopColor="var(--cc-globe-ocean-lo)" />
-        </radialGradient>
-        <radialGradient id="globe-halo" cx="50%" cy="50%" r="50%">
-          <stop offset="86%" stopColor="var(--cc-yellow)" stopOpacity="0" />
-          <stop offset="100%" stopColor="var(--cc-yellow)" stopOpacity="0.28" />
-        </radialGradient>
-      </defs>
-      <circle cx={SIZE / 2} cy={SIZE / 2} r={(SIZE / 2 - 16) * zoom + 14} fill="url(#globe-halo)" />
-      <circle cx={SIZE / 2} cy={SIZE / 2} r={(SIZE / 2 - 16) * zoom} fill="url(#globe-ocean)" />
-      <path d={path(GRATICULE)} className="globe__graticule" />
-      <path d={path(LAND)} className="globe__land" />
-      <path d={path(night)} className="globe__night" />
-      <path d={path(ARCS)} className="globe__arc" />
-      <circle cx={SIZE / 2} cy={SIZE / 2} r={(SIZE / 2 - 16) * zoom} className="globe__rim" />
-      {[...PLACE_LIST].sort((a) => (a.id === selected ? 1 : -1)).map((p) => {
-        const visible = geoDistance([p.lon, p.lat], centre) < Math.PI / 2 - 0.03;
-        if (!visible) return null;
-        const [x, y] = projection([p.lon, p.lat]);
-        const active = p.id === selected;
-        const lb = LABEL[p.id];
-        return (
-          <g key={p.id} className={`globe__pin ${active ? 'is-active' : ''}`} transform={`translate(${x} ${y})`} onClick={() => onSelect(p.id)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onSelect(p.id)} aria-label={p.name}>
-            {active && <circle r="14" className="globe__pulse" style={{ color: TONE_HEX[p.tone] }} />}
-            <circle r={active ? 6 : 4.5} className="globe__dot" style={{ color: TONE_HEX[p.tone] }} />
-            <text x={lb.dx} y={lb.dy} textAnchor={lb.anchor} className="globe__label">{p.short}</text>
-          </g>
-        );
-      })}
-    </svg>
-  );
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !target) return;
+    window.clearTimeout(idle.current);
+    map.stop();
+    map.flyTo({ center: target.center, zoom: target.zoom, duration: 2800, essential: true });
+  }, [target]);
+
+  return <div ref={boxRef} className="globe__map" role="application" aria-label="Globe with the homes marked" />;
 }
 
 function SeasonBlock({ season }) {
@@ -253,12 +242,14 @@ function EventList({ place }) {
   );
 }
 
-/** Marketing globe: the three homes on a planet, with season, weather and what is on nearby. */
+/** Marketing globe: the homes on the real planet, with season, weather and what is on nearby. */
 function Globe() {
   const [params, setParams] = useSearchParams();
   const initial = PLACES[params.get('home')] ? params.get('home') : 'a22';
   const [selected, setSelected] = useState(initial);
-  const [zoom, setZoom] = useState(1);
+  const [layer, setLayer] = useState('satellite');
+  const [target, setTarget] = useState(null);
+  const flyTo = (v) => setTarget({ center: v.center, zoom: v.zoom, n: Date.now() });
   const weather = useWeather();
   const place = PLACES[selected];
   const w = weather.byId[selected];
@@ -271,6 +262,7 @@ function Globe() {
   const select = (id) => {
     setSelected(id);
     setParams({ home: id }, { replace: true });
+    flyTo({ center: [PLACES[id].lon, PLACES[id].lat], zoom: HOME_ZOOM });
   };
 
   return (
@@ -279,7 +271,7 @@ function Globe() {
         <div>
           <h1 className="page-head__title">Globe</h1>
           <p className="page-head__lede">
-            Where the homes are and what is happening around them: the season each one is in, the weather right now, and the events that move bookings. Scroll to zoom in like a map, drag to spin, click a pin.
+            Where the homes are and what is happening around them: the season each one is in, the weather right now, and the events that move bookings. It is the real planet: scroll to zoom from space down to the street, drag to spin, click a pin.
           </p>
         </div>
         <div className="page-head__tools">
@@ -294,13 +286,18 @@ function Globe() {
         <div className="globe__left">
           <Panel tone="white" flush className="globe__stage">
             <div className="globe__stage-inner">
-              <GlobeView selected={selected} onSelect={select} zoom={zoom} onZoom={setZoom} />
-              <div className="globe__zoom seg seg--white" aria-label="Zoom">
-                <button type="button" className="seg__btn" onClick={() => setZoom((z) => Math.max(MIN_ZOOM, z / 1.6))} aria-label="Zoom out">−</button>
-                <button type="button" className="seg__btn globe__zoom-level" onClick={() => setZoom(1)} title="Reset">{zoom < 10 ? zoom.toFixed(1) : Math.round(zoom)}×</button>
-                <button type="button" className="seg__btn" onClick={() => setZoom((z) => Math.min(MAX_ZOOM, z * 1.6))} aria-label="Zoom in">+</button>
+              <GlobeView selected={selected} onSelect={select} layer={layer} target={target} />
+              <div className="globe__layer seg seg--white" aria-label="Imagery">
+                {Object.entries(LAYERS).map(([id, l]) => (
+                  <button type="button" key={id} className={`seg__btn ${layer === id ? 'is-active' : ''}`} onClick={() => setLayer(id)} aria-pressed={layer === id}>{l.label}</button>
+                ))}
               </div>
-              <span className="globe__hint muted">Scroll to zoom · drag to spin · double-click to zoom in</span>
+            </div>
+            <div className="globe__views">
+              <span className="eyebrow">Fly to</span>
+              {VIEWS.map((v) => (
+                <button type="button" key={v.id} className={`chip ${PLACES[v.id] && v.id === selected ? 'chip--yellow' : 'chip--ghost'} globe__view`} onClick={() => (PLACES[v.id] ? select(v.id) : flyTo(v))}>{v.label}</button>
+              ))}
             </div>
             <div className="globe__legend">
               {PLACE_LIST.map((p) => {

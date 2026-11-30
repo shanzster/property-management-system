@@ -4,6 +4,7 @@ import { PROPS } from '../../../data/ops';
 import { stateFor } from '../../../data/live';
 import { useTeamPresence, onlineCount } from '../../../data/chatStore';
 import { useHomesLive } from '../../../services/hospitable';
+import { PH_ZONE, ZONE_OF, PLACE_OF, zoneLabel, zoneName, fmtTimeIn, dateStrIn, fmtDateIn } from '../../../utils/zones';
 import './StatusStrip.css';
 
 function useNow() {
@@ -15,23 +16,38 @@ function useNow() {
   return now;
 }
 
-/** Live strip in the top bar: clock, date and one pill per home with its state right now. */
+/** The homes' clocks, one per distinct zone (A22 and the brand share Eastern). */
+const HOME_CLOCKS = [...new Map(Object.entries(ZONE_OF).filter(([id]) => id !== 'brand').map(([id, tz]) => [tz, { id, tz, place: PLACE_OF[id] }])).values()];
+
+/** Live strip in the top bar: the team's clock, each home's clock, and one pill per home with its state right now. */
 function StatusStrip() {
   const now = useNow();
   const team = useTeamPresence();
   const homes = useHomesLive();
   const online = onlineCount(team);
   const active = team.filter((m) => m.state !== 'offline');
-  const time = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  const date = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const phTime = now.toLocaleTimeString('en-GB', { timeZone: PH_ZONE, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const phDate = fmtDateIn(now, PH_ZONE);
+  const phDay = dateStrIn(now, PH_ZONE);
 
   return (
     <div className="status" aria-label="Live status">
-      <span className="status__clock" title="Local time">
+      <span className="status__clock" title="Philippine time, where the team works">
         <span className="status__live" aria-hidden="true" />
-        <span className="status__time">{time}</span>
-        <span className="status__date">{date}</span>
+        <span className="status__zone">PH</span>
+        <span className="status__time">{phTime}</span>
+        <span className="status__date">{phDate}</span>
       </span>
+      {HOME_CLOCKS.map(({ id, tz, place }) => {
+        const otherDay = dateStrIn(now, tz) !== phDay;
+        return (
+          <span key={tz} className={`status__clock status__clock--${id}`} title={`${place} right now (${zoneName(tz)}). Posts for ${PROPS[id]?.name ?? place} go out on this clock.`}>
+            <span className="status__zone">{place}</span>
+            <span className="status__time">{fmtTimeIn(now, tz)}</span>
+            <span className="status__date">{zoneLabel(tz)}{otherDay ? ` · ${fmtDateIn(now, tz, { weekday: 'short' })}` : ''}</span>
+          </span>
+        );
+      })}
       {Object.values(PROPS).map((p) => {
         const h = homes.homes[p.id];
         const s = h?.live ?? stateFor(p.id);

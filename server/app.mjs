@@ -10,6 +10,7 @@
  *   /api/hospitable/*    live properties and reservations, see server/hospitable.mjs
  *   /api/klaviyo/*       email marketing numbers, read only, see server/klaviyo.mjs
  *   /api/chat/*          Claude daily digest of each chat channel, see server/chatdigest.mjs
+ *   /api/sop/*           "Ask the SOPs": answers from the SOP library with citations, see server/sop.mjs
  *   GET  /api/health
  *
  * Takes one STR marketing article (a URL Claude fetches itself, or pasted
@@ -25,6 +26,7 @@ import { publisherStatus } from './publishers.mjs';
 import { handleHospitable, hospitableEnabled } from './hospitable.mjs';
 import { handleKlaviyo, klaviyoEnabled } from './klaviyo.mjs';
 import { handleChat, digestIfDue } from './chatdigest.mjs';
+import { handleSop, sopEnabled } from './sop.mjs';
 import { z } from 'zod';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 
@@ -156,7 +158,8 @@ export async function handle(req, res) {
     if (req.url.startsWith('/api/publish/status')) await publishDue().catch(() => {});
     if (req.url.startsWith('/api/chat/digest/status')) await digestIfDue().catch(() => {});
   }
-  if (req.method === 'GET' && req.url === '/api/health') return json(res, 200, { ok: true, model: MODEL, media: mediaEnabled, publishers: publisherStatus(), hospitable: hospitableEnabled, klaviyo: klaviyoEnabled });
+  if (req.method === 'GET' && req.url === '/api/health') return json(res, 200, { ok: true, model: MODEL, media: mediaEnabled, publishers: publisherStatus(), hospitable: hospitableEnabled, klaviyo: klaviyoEnabled, sop: sopEnabled });
+  if (await handleSop(req, res, { json, readBody })) return undefined;
   if (await handleMedia(req, res, { json, readBody })) return undefined;
   if (await handlePublish(req, res, { json, readBody })) return undefined;
   if (await handleHospitable(req, res, { json })) return undefined;

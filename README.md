@@ -19,7 +19,8 @@ The PMS design direction lives in [DESIGN.md](DESIGN.md). The module spec is in 
 
 | Command           | Description                       |
 | ----------------- | --------------------------------- |
-| `npm run dev`     | Start the dev server with HMR     |
+| `npm run dev`     | Start the site (Vite, port 3000) and the Node API together, one terminal. Ctrl+C stops both. |
+| `npm run dev:web` | The site alone, without the API |
 | `npm run api`     | Start the Node API (newsletter summarizer, caption rewrite, Cloudinary media library, auto-poster scheduler, Hospitable and Klaviyo snapshots; port 8787; reads `.env`). Needs `ANTHROPIC_API_KEY` or `ant auth login`; platform tokens optional; see `.env.example` |
 | `node --env-file-if-exists=.env server/hospitable-probe.mjs` | Print what the Hospitable account looks like (properties, reservation shape); never prints the token |
 | `npm run threads:token` | One-time Threads login: prints the two `.env` lines the auto-poster needs (`THREADS_APP_ID`/`THREADS_APP_SECRET` first) |

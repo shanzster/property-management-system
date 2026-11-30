@@ -10,6 +10,7 @@ import Approvals from './pages/pms/Approvals';
 import Incidents from './pages/pms/Incidents';
 import Properties from './pages/pms/Properties';
 import SocialCalendar from './pages/pms/SocialCalendar';
+import Campaigns from './pages/pms/Campaigns';
 import SocialInbox from './pages/pms/SocialInbox';
 import Ads from './pages/pms/Ads';
 import Crm from './pages/pms/Crm';
@@ -28,6 +29,7 @@ import TeamChat from './pages/pms/TeamChat';
 import Bookings from './pages/pms/Bookings';
 import PmsNotFound from './pages/pms/PmsNotFound';
 import PostReview from './pages/pms/PostReview';
+import AskSops from './pages/pms/AskSops';
 
 /**
  * Nirvana Stays PMS. This is an internal management system, not a customer
@@ -56,11 +58,13 @@ function App() {
         <Route path="incidents" element={<Incidents />} />
         <Route path="properties" element={<Properties />} />
         <Route path="social" element={<SocialCalendar />} />
+        <Route path="campaigns" element={<Campaigns />} />
         <Route path="social-inbox" element={<SocialInbox />} />
         <Route path="ads" element={<Ads />} />
         <Route path="crm" element={<Crm />} />
         <Route path="tasks" element={<Tasks />} />
         <Route path="library" element={<Library />} />
+        <Route path="ask" element={<AskSops />} />
         <Route path="finance" element={<Finance />} />
         <Route path="email" element={<EmailTriage />} />
         <Route path="settings" element={<Settings />} />

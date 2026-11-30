@@ -453,3 +453,6 @@
   .top__burger { display: inline-flex; }
   .shell__main { padding: 0.25rem 16px 1.5rem; }
 }
+
+.top__icon.is-on { color: var(--cc-yellow); }
+.top__icon:disabled { opacity: 0.45; cursor: not-allowed; }

@@ -37,6 +37,7 @@ const ITEMS = {
   incidents: { to: '/pms/incidents', label: 'Incidents', icon: 'alert', count: 4 },
   properties: { to: '/pms/properties', label: 'Properties', icon: 'home' },
   social: { to: '/pms/social', label: 'Content calendar', icon: 'calendar' },
+  campaigns: { to: '/pms/campaigns', label: 'Campaigns', icon: 'flag' },
   inbox: { to: '/pms/social-inbox', label: 'Social inbox', icon: 'message', count: 5, tone: 'pink' },
   ads: { to: '/pms/ads', label: 'Ads', icon: 'megaphone' },
   website: { to: '/pms/website', label: 'Website', icon: 'globe', count: 3, tone: 'blue' },
@@ -49,6 +50,7 @@ const ITEMS = {
   scorecards: { to: '/pms/scorecard', label: 'Scorecards', icon: 'star', count: 2, tone: 'pink' },
   tasks: { to: '/pms/tasks', label: 'Tasks', icon: 'check', count: 6 },
   library: { to: '/pms/library', label: 'SOP library', icon: 'book' },
+  ask: { to: '/pms/ask', label: 'Ask the SOPs', icon: 'sparkle' },
   finance: { to: '/pms/finance', label: 'Finance', icon: 'dollar' },
   triage: { to: '/pms/email', label: 'Email triage', icon: 'inbox' },
   settings: { to: '/pms/settings', label: 'Settings', icon: 'settings' },
@@ -58,19 +60,19 @@ const ITEMS = {
 
 export const NAV_BY_ROLE = {
   marketing: [
-    { group: 'Marketing', items: [ITEMS.dashboard, ITEMS.chat, ITEMS.homes, ITEMS.bookings, ITEMS.social, ITEMS.inbox, ITEMS.globe] },
+    { group: 'Marketing', items: [ITEMS.dashboard, ITEMS.chat, ITEMS.homes, ITEMS.bookings, ITEMS.social, ITEMS.campaigns, ITEMS.inbox, ITEMS.globe] },
     { group: 'Channels', items: [ITEMS.website, ITEMS.email, ITEMS.ads, ITEMS.crm] },
-    { group: 'You', items: [ITEMS.newsletter, ITEMS.scorecard, { ...ITEMS.tasks, count: 3 }, ITEMS.library] },
+    { group: 'You', items: [ITEMS.newsletter, ITEMS.scorecard, { ...ITEMS.tasks, count: 3 }, ITEMS.ask, ITEMS.library] },
   ],
   ops: [
     { group: 'Operations', items: [ITEMS.dashboard, ITEMS.chat, ITEMS.schedule, ITEMS.reservations, ITEMS.turnovers, ITEMS.incidents, ITEMS.properties, ITEMS.triage] },
-    { group: 'You', items: [ITEMS.scorecard, { ...ITEMS.tasks, count: 4 }, ITEMS.library] },
+    { group: 'You', items: [ITEMS.ask, ITEMS.scorecard, { ...ITEMS.tasks, count: 4 }, ITEMS.library] },
   ],
   ceo: [
     { group: 'General', items: [ITEMS.dashboard, ITEMS.chat, ITEMS.approvals, ITEMS.finance, ITEMS.scorecards, ITEMS.tasks] },
     { group: 'Operations', items: [ITEMS.schedule, ITEMS.reservations, ITEMS.turnovers, ITEMS.incidents, ITEMS.properties, ITEMS.triage] },
-    { group: 'Marketing', items: [ITEMS.homes, ITEMS.bookings, ITEMS.social, ITEMS.inbox, ITEMS.globe, ITEMS.website, ITEMS.email, ITEMS.ads, ITEMS.crm, ITEMS.newsletter] },
-    { group: 'Tools', items: [ITEMS.library, ITEMS.settings] },
+    { group: 'Marketing', items: [ITEMS.homes, ITEMS.bookings, ITEMS.social, ITEMS.campaigns, ITEMS.inbox, ITEMS.globe, ITEMS.website, ITEMS.email, ITEMS.ads, ITEMS.crm, ITEMS.newsletter] },
+    { group: 'Tools', items: [ITEMS.ask, ITEMS.library, ITEMS.settings] },
   ],
 };
 
@@ -85,9 +87,16 @@ export function navFor(role) {
   return NAV_BY_ROLE[role] ?? NAV_BY_ROLE.ceo;
 }
 
+/**
+ * Pages every signed-in role may open even though they are not in any sidebar:
+ * they are reached from links in chat, the calendar and the approvals queue.
+ *   /pms/review/:id   post mockups + comment thread (Sean sends, CEOs decide)
+ */
+export const SHARED_PATHS = ['/pms/review'];
+
 /** Paths a role may open. Anything else redirects to the dashboard. */
 export function allowedPaths(role) {
-  const set = new Set(['/pms']);
+  const set = new Set(['/pms', ...SHARED_PATHS]);
   navFor(role).forEach((g) => g.items.forEach((it) => set.add(it.to)));
   return set;
 }

@@ -1,18 +1,4 @@
-/* Globe page: planet on the left, the selected home's season / weather / events on the right. */
-
-.pms-theme {
-  --cc-globe-ocean-hi: #202837;
-  --cc-globe-ocean-lo: #0f141b;
-  --cc-globe-land: #2b323d;
-  --cc-globe-land-line: #3c4552;
-}
-
-.pms-theme[data-skin="cream"] {
-  --cc-globe-ocean-hi: #dfe7f4;
-  --cc-globe-ocean-lo: #b9cbf2;
-  --cc-globe-land: #efe9dd;
-  --cc-globe-land-line: #cfc6b3;
-}
+/* Globe page: the real planet on the left, the selected home's season / weather / events on the right. */
 
 .globe__layout {
   display: grid;
@@ -25,55 +11,77 @@
 .globe__rail { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
 
 .globe__stage { padding: 1rem 1rem 0.75rem; display: flex; flex-direction: column; gap: 0.75rem; }
-
 .globe__stage-inner { position: relative; }
-.globe__zoom { position: absolute; right: 0; top: 0; }
-.globe__zoom-level { min-width: 56px; font-variant-numeric: tabular-nums; }
-.globe__hint { position: absolute; left: 0.2rem; bottom: 0.2rem; font-size: 0.66rem; }
 
-.globe__svg {
+/* the planet: MapLibre globe with Esri imagery */
+.globe__map {
   width: 100%;
-  max-width: 620px;
-  height: auto;
-  aspect-ratio: 1;
-  margin: 0 auto;
-  display: block;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
+  aspect-ratio: 16 / 10;
+  min-height: 440px;
+  border-radius: var(--cc-r-tile);
+  overflow: hidden;
+  background: #05080d;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cc-text) 12%, transparent);
 }
+.globe__map .maplibregl-canvas { outline: none; }
+.globe__map .maplibregl-canvas-container.maplibregl-interactive { cursor: grab; }
+.globe__map .maplibregl-canvas-container.maplibregl-interactive:active { cursor: grabbing; }
+.globe__map .maplibregl-ctrl-group { border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+.globe__map .maplibregl-ctrl-attrib { font-size: 10px; }
+.globe__map .maplibregl-ctrl-scale { font-size: 10px; }
+.globe__layer { position: absolute; left: 0.6rem; top: 0.6rem; z-index: 2; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
 
-.globe__svg:active { cursor: grabbing; }
+/* quick jumps under the map */
+.globe__views { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+.globe__views .eyebrow { margin-right: 0.3rem; }
+.globe__view { cursor: pointer; }
 
-.globe__graticule { fill: none; stroke: color-mix(in srgb, var(--cc-text) 7%, transparent); stroke-width: 0.6; }
-.globe__land { fill: var(--cc-globe-land); stroke: var(--cc-globe-land-line); stroke-width: 0.6; }
-.globe__night { fill: rgba(0, 0, 0, 0.38); pointer-events: none; }
-.globe__arc { fill: none; stroke: var(--cc-yellow); stroke-width: 1.2; stroke-dasharray: 4 5; opacity: 0.7; }
-.globe__rim { fill: none; stroke: color-mix(in srgb, var(--cc-text) 18%, transparent); stroke-width: 1; }
-
-.globe__pin { cursor: pointer; }
-.globe__dot { fill: currentColor; stroke: var(--cc-bg); stroke-width: 2; }
-.globe__pulse {
-  fill: currentColor;
-  opacity: 0.35;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: globe-pulse 2s ease-out infinite;
+/* pins on the map */
+.gpin {
+  --pin: var(--cc-yellow);
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--pin);
+  font: inherit;
 }
-.globe__label {
+.gpin__dot {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--pin);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.5);
+  flex-shrink: 0;
+}
+.gpin.is-active .gpin__dot::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid var(--pin);
+  animation: globe-pulse 1.8s ease-out infinite;
+}
+.gpin__label {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
-  fill: var(--cc-text);
-  paint-order: stroke;
-  stroke: var(--cc-bg);
-  stroke-width: 3px;
-  stroke-linejoin: round;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
 }
+.gpin--soft { opacity: 0.9; }
+.gpin--soft .gpin__dot { width: 10px; height: 10px; }
+.gpin:hover .gpin__label { text-decoration: underline; text-underline-offset: 2px; }
 
 @keyframes globe-pulse {
-  0% { transform: scale(0.4); opacity: 0.55; }
-  100% { transform: scale(1.6); opacity: 0; }
+  0% { transform: scale(0.6); opacity: 0.9; }
+  100% { transform: scale(2.2); opacity: 0; }
 }
 
 /* legend of the three homes under the planet */

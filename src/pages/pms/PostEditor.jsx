@@ -15,7 +15,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../../components/pms/Icon/Icon';
 import { PLATFORMS, PLATFORM, STATUSES, FORMATS, PLATFORM_FORMATS, PROPS, HANDLES } from '../../data/social';
-import { at, addDays, fmtTime12 } from '../../utils/dates';
+import { addDays, fmtTime12 } from '../../utils/dates';
+import { zoneOf, zoneLabel, zoneName, dateStrIn, hhmmIn, zonedDate, fmtTimePair, fmtWhenPair } from '../../utils/zones';
 import { prepareMedia, fmtBytes } from '../../utils/mediaPrep';
 import { mediaConfig, uploadMedia, deleteMedia, thumbUrl } from '../../services/media';
 import { MEMBER } from '../../data/team';
@@ -35,6 +36,12 @@ const SLOTS = Array.from({ length: (22 - 6) * 4 + 1 }, (_, i) => {
   return { value: `${pad(h)}:${pad(m)}`, label: fmtTime12(new Date(2000, 0, 1, h, m)) };
 });
 const slotFor = (hhmm) => (SLOTS.some((s) => s.value === hhmm) ? hhmm : SLOTS.find((s) => s.value >= hhmm)?.value ?? SLOTS[0].value);
+/** The form's date and time are the home's own clock; this is the instant they name. */
+const startOf = (f) => {
+  const [y, mo, d] = f.date.split('-').map(Number);
+  const [h, mi] = f.time.split(':').map(Number);
+  return zonedDate(y, mo, d, h, mi, zoneOf(f.property));
+};
 
 export function PlatformMark({ id, size = 24 }) {
   const p = PLATFORM[id];
@@ -46,10 +53,10 @@ export function PlatformMark({ id, size = 24 }) {
 }
 
 /** Words, not numbers: "Friday, November 27" with a native picker behind it. */
-export function WordDate({ value, onChange }) {
+export function WordDate({ value, onChange, todayStr }) {
   const ref = useRef(null);
   const d = fromDateStr(value);
-  const today = new Date();
+  const today = todayStr ? fromDateStr(todayStr) : new Date();
   const label = d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
   const rel = dateStr(today) === value ? 'Today' : dateStr(addDays(today, 1)) === value ? 'Tomorrow' : null;
   const pick = () => { try { ref.current?.showPicker(); } catch { ref.current?.focus(); } };
@@ -133,7 +140,14 @@ export function UploadBox({ items, onChange, folder = 'brand', compact = false, 
     }
     onRemoved?.(item);
   };
-  const moveLeft = (idx) => onChange((list) => { if (idx === 0) return list; const n = [...list]; [n[idx - 1], n[idx]] = [n[idx], n[idx - 1]]; return n; });
+  // Reorder by dragging a tile onto the spot it should take.
+  const [dragIdx, setDragIdx] = useState(null);
+  const [dropIdx, setDropIdx] = useState(null);
+  const endDrag = () => { setDragIdx(null); setDropIdx(null); };
+  const reorder = (from, to) => onChange((list) => {
+    if (from == null || to == null || from === to) return list;
+    const n = [...list]; const [it] = n.splice(from, 1); n.splice(to, 0, it); return n;
+  });
 
   return (
     <div className="upbox">
@@ -141,9 +155,9 @@ export function UploadBox({ items, onChange, folder = 'brand', compact = false, 
         type="button"
         className={`upbox__drop ${over ? 'is-over' : ''} ${compact ? 'upbox__drop--compact' : ''}`}
         onClick={() => inputRef.current?.click()}
-        onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+        onDragOver={(e) => { if (dragIdx != null) return; e.preventDefault(); setOver(true); }}
         onDragLeave={() => setOver(false)}
-        onDrop={(e) => { e.preventDefault(); setOver(false); addFiles(e.dataTransfer.files); }}
+        onDrop={(e) => { if (dragIdx != null) return; e.preventDefault(); setOver(false); addFiles(e.dataTransfer.files); }}
       >
         <Icon name="image" size={18} />
         <span className="upbox__text">
@@ -156,7 +170,17 @@ export function UploadBox({ items, onChange, folder = 'brand', compact = false, 
       {items.length > 0 && (
         <div className="upbox__grid">
           {items.map((m, idx) => (
-            <div key={m.id} className={`upbox__item ${m.error ? 'is-error' : ''}`} title={m.name}>
+            <div
+              key={m.id}
+              className={`upbox__item ${m.error ? 'is-error' : ''} ${dragIdx === idx ? 'is-dragging' : ''} ${dropIdx === idx && dragIdx !== idx ? 'is-drop' : ''}`}
+              title={m.name ? `${m.name} · drag to reorder` : 'Drag to reorder'}
+              draggable
+              onDragStart={(e) => { setDragIdx(idx); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', m.id); }}
+              onDragOver={(e) => { if (dragIdx == null) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (dropIdx !== idx) setDropIdx(idx); }}
+              onDrop={(e) => { if (dragIdx == null) return; e.preventDefault(); e.stopPropagation(); reorder(dragIdx, idx); endDrag(); }}
+              onDragEnd={endDrag}
+            >
+              <span className="upbox__order">{idx + 1}</span>
               {m.preview || m.url
                 ? <img src={m.preview ?? thumbUrl(m, 300, 225)} alt="" />
                 : <span className="upbox__blank"><Icon name={m.kind === 'video' ? 'video' : 'image'} size={18} /></span>}
@@ -167,7 +191,6 @@ export function UploadBox({ items, onChange, folder = 'brand', compact = false, 
                 <span className="upbox__size">{m.originalBytes && m.originalBytes !== m.bytes ? `${fmtBytes(m.originalBytes)} → ` : ''}{fmtBytes(m.bytes)}{m.url ? '' : ' · local'}</span>
               )}
               <span className="upbox__tools">
-                {idx > 0 && <button type="button" className="upbox__tool" aria-label="Move earlier" onClick={() => moveLeft(idx)}><Icon name="chevronLeft" size={11} strokeWidth={2.6} /></button>}
                 <button type="button" className="upbox__tool" aria-label="Remove" onClick={() => remove(m)}><Icon name="x" size={11} strokeWidth={2.6} /></button>
               </span>
             </div>
@@ -246,7 +269,11 @@ function Carousel({ frames, ratio, className = '' }) {
   const n = frames.length;
   const idx = Math.min(i, n - 1);
   const go = (d) => setI((x) => Math.max(0, Math.min(n - 1, x + d)));
-  const down = (e) => { drag.current = { x: e.clientX, moved: false }; e.currentTarget.setPointerCapture?.(e.pointerId); };
+  const down = (e) => {
+    if (e.target.closest?.('.mk__arrow')) return; // the arrow buttons click; capturing the pointer here would swallow that click
+    drag.current = { x: e.clientX, moved: false };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
   const move = (e) => { if (drag.current && Math.abs(e.clientX - drag.current.x) > 6) drag.current.moved = true; };
   const up = (e) => {
     if (!drag.current) return;
@@ -507,14 +534,16 @@ const normaliseTags = (s) => s.split(/[\s,]+/).filter(Boolean).map((t) => (t.sta
 export default function PostEditor({ draft, campaigns, owners, onSave, onClose, post = null, me = null, ceo = false, onComment, onUncomment, onDecide, onReview }) {
   const isNew = !draft.id;
   const startPlatform = draft.platform ?? 'instagram';
+  const startProperty = typeof draft.property === 'string' ? draft.property : draft.property?.id ?? 'a22';
+  const startZone = zoneOf(startProperty);
   const [f, setF] = useState(() => ({
     title: draft.title ?? '',
     platforms: [startPlatform],
     formats: { [startPlatform]: draft.format && PLATFORM_FORMATS[startPlatform].includes(draft.format) ? draft.format : PLATFORM_FORMATS[startPlatform][0] },
-    property: typeof draft.property === 'string' ? draft.property : draft.property?.id ?? 'a22',
+    property: startProperty,
     status: draft.status ?? 'draft',
-    date: dateStr(draft.start ?? new Date()),
-    time: slotFor(draft.start ? `${pad(draft.start.getHours())}:${pad(draft.start.getMinutes())}` : '10:00'),
+    date: dateStrIn(draft.start ?? new Date(), startZone),
+    time: slotFor(draft.start ? hhmmIn(draft.start, startZone) : '10:00'),
     campaign: draft.campaign ?? '',
     owner: draft.owner ?? 'Sean',
     ugc: Boolean(draft.ugc),
@@ -557,7 +586,6 @@ export default function PostEditor({ draft, campaigns, owners, onSave, onClose, 
   const submit = (e) => {
     e.preventDefault();
     if (!valid) return;
-    const [h, mi] = f.time.split(':').map(Number);
     uploadedHere.current.clear(); // saved: these frames now belong to the post
     onSave({
       title: f.title.trim(),
@@ -565,7 +593,7 @@ export default function PostEditor({ draft, campaigns, owners, onSave, onClose, 
       formats: f.formats,
       property: f.property,
       status: f.status,
-      start: at(fromDateStr(f.date), h, mi),
+      start: startOf(f),
       campaign: f.campaign.trim() || undefined,
       owner: f.owner.trim() || 'Sean',
       ugc: f.ugc,
@@ -577,6 +605,8 @@ export default function PostEditor({ draft, campaigns, owners, onSave, onClose, 
   };
 
   const folder = f.property === 'brand' ? 'brand' : f.property;
+  const zone = zoneOf(f.property);
+  const start = startOf(f);
   const onUploaded = (cloudId) => { if (cloudId) uploadedHere.current.add(cloudId); };
   const onRemoved = (item) => { if (item.cloudId) uploadedHere.current.delete(item.cloudId); };
 
@@ -637,20 +667,21 @@ export default function PostEditor({ draft, campaigns, owners, onSave, onClose, 
                 </select>
               </label>
               <label className="field">
-                <span className="field__label">Time</span>
+                <span className="field__label">Time <span className="muted">· {zoneLabel(zone)}</span></span>
                 <select className="input select" value={f.time} onChange={set('time')}>
                   {SLOTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                 </select>
               </label>
             </div>
+            <div className="muted soc-note soc-note--zone">{PROPS[f.property]?.name ?? 'This home'} posts on {zoneName(zone)}. {fmtTimePair(start, zone)}.</div>
 
             <div className="field">
               <span className="field__label">Date</span>
-              <WordDate value={f.date} onChange={(v) => setF((x) => ({ ...x, date: v }))} />
+              <WordDate value={f.date} todayStr={dateStrIn(new Date(), zone)} onChange={(v) => setF((x) => ({ ...x, date: v }))} />
             </div>
 
             <div className="field">
-              <span className="field__label">Photos and videos <span className="muted">· first frame leads; drag order with the arrows</span></span>
+              <span className="field__label">Photos and videos <span className="muted">· first frame leads; drag the tiles to reorder</span></span>
               <UploadBox items={media} onChange={(fn) => setMedia((cur) => (typeof fn === 'function' ? fn(cur) : fn))} folder={folder} onUploaded={onUploaded} onRemoved={onRemoved} />
             </div>
 
@@ -701,7 +732,7 @@ export default function PostEditor({ draft, campaigns, owners, onSave, onClose, 
 
         <div className="pmodal__foot">
           <span className="muted pmodal__summary">
-            {f.platforms.length} platform{f.platforms.length === 1 ? '' : 's'} · {media.filter((m) => !m.error).length} frame{media.length === 1 ? '' : 's'} · {fromDateStr(f.date).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })} {SLOTS.find((s) => s.value === f.time)?.label}
+            {f.platforms.length} platform{f.platforms.length === 1 ? '' : 's'} · {media.filter((m) => !m.error).length} frame{media.length === 1 ? '' : 's'} · {fmtWhenPair(start, zone)}
           </span>
           <span className="mk__spacer" />
           <button type="button" className="btn btn--light" onClick={cancel}>Cancel</button>

@@ -5,24 +5,28 @@ import Panel from '../../components/pms/Panel/Panel';
 import MiniCalendar from '../../components/pms/MiniCalendar/MiniCalendar';
 import { useAuth } from '../../context/AuthContext';
 import {
-  addDays, at, fmtDate, fmtTime12, isSameDay, isToday, minutesOf, monthGrid, weekDays, WEEKDAYS_MED,
+  addDays, at, fmtDate, fmtTime12, isSameDay, minutesOf, monthGrid, weekDays, WEEKDAYS_MED,
 } from '../../utils/dates';
 import {
   PLATFORMS, PLATFORM, STATUSES, STATUS, FORMATS, PROPS, CADENCE, SOCIAL_HOURS, CHECKLIST_BRAND, postsOn,
 } from '../../data/social';
 import {
   useSocialPosts, useSocialSync, addPost, updatePost, setStatus as storeSetStatus, movePost, removePost, duplicatePost,
-  snapshot, restore, loadSamplePosts, clearPosts, campaignsOf,
+  snapshot, restore, clearPosts, campaignsOf, importPosts,
   sendForReview, decidePost, addComment, removeComment, addLink, removeLink, markPublished, awaitingApproval,
 } from '../../data/socialStore';
 import { isCeo } from '../../data/roles';
 import { memberFor, MEMBER } from '../../data/team';
 import { usePublishStatus, publishNow } from '../../services/publish';
+import { fmtPostTime, fmtPostWhen, fmtTimePair, zoneOf, zoneLabel, placeOf, wallClock, fromWallClock, PH_ZONE, fmtTimeIn } from '../../utils/zones';
 import { useOpenDates } from '../../services/hospitable';
 import { findBanned, voiceFor } from '../../utils/voice';
 import { rewriteCaption } from '../../services/rewrite';
 import { useMedia, thumbUrl } from '../../services/media';
 import PostEditor, { UploadBox } from './PostEditor';
+import PostBrief from './PostBrief';
+import { postsFromWorkbook } from '../../data/calendarImport.js';
+import { useCampaigns } from '../../data/campaignStore';
 import './SocialCalendar.css';
 
 const PX_PER_MIN = 1.8; // 108px per hour
@@ -95,7 +99,7 @@ function PostCard({ post, compact = false, thumb = false, onOpen, draggable = fa
         <span className="soc-card__format"><Icon name={FORMATS[post.format]?.icon ?? 'image'} size={11} /> {FORMATS[post.format]?.label ?? post.format}</span>
       </span>
       <span className="soc-card__title">{post.title}</span>
-      <span className="soc-card__time">{fmtTime12(post.start)} · {post.property.short}</span>
+      <span className="soc-card__time">{fmtPostTime(post, post.real ?? post.start)} · {post.property.short}</span>
       {thumb && (post.media?.[0]?.preview || post.media?.[0]?.url) && <img className="soc-card__thumb" src={post.media[0].preview ?? thumbUrl(post.media[0], 320, 140)} alt="" loading="lazy" />}
       {!compact && (
         <span className="soc-card__foot">
@@ -126,15 +130,15 @@ function AvailMark({ avail, date, compact = false }) {
 
 /* ---------- Weekly grid ---------- */
 
-function WeekGrid({ anchor, posts, onOpen, onCreate, onMove, avail }) {
-  const now = useNow();
+function WeekGrid({ anchor, posts, onOpen, onCreate, onMove, avail, now, tzLabel }) {
   const days = weekDays(anchor);
+  const isToday = (d) => isSameDay(d, now);
   const [over, setOver] = useState(null); // { i, mins } while a card is dragged over a column
   const weekPosts = posts.filter((p) => p.start >= days[0] && p.start < addDays(days[6], 1));
   const { hours, dayStart, dayEnd } = hoursFor(weekPosts);
   const nowTop = (minutesOf(now) - dayStart) * PX_PER_MIN;
   const showNow = days.some(isToday) && minutesOf(now) >= dayStart && minutesOf(now) <= dayEnd;
-  const tz = new Date().toLocaleTimeString([], { timeZoneName: 'short' }).split(' ').pop();
+  const tz = tzLabel ?? new Date().toLocaleTimeString([], { timeZoneName: 'short' }).split(' ').pop();
 
   const dragOver = (e, i) => {
     e.preventDefault();
@@ -235,7 +239,7 @@ function DayList({ anchor, posts, onOpen, onCreate }) {
       <div className="soc-day__list">
         {dayPosts.map((p) => (
           <div key={p.id} className="soc-day__row">
-            <span className="soc-day__time">{fmtTime12(p.start)}</span>
+            <span className="soc-day__time">{fmtPostTime(p, p.real ?? p.start).split(' · ').map((t) => <span key={t}>{t}</span>)}</span>
             <PostCard post={p} onOpen={onOpen} thumb />
             <div className="soc-day__side">
               <div className="muted" style={{ fontSize: '0.72rem' }}>{PLATFORM[p.platform].publish}</div>
@@ -251,8 +255,9 @@ function DayList({ anchor, posts, onOpen, onCreate }) {
 
 /* ---------- Monthly grid ---------- */
 
-function MonthGrid({ anchor, posts, onPick, onMoveDay, avail }) {
+function MonthGrid({ anchor, posts, onPick, onMoveDay, avail, now }) {
   const rows = monthGrid(anchor);
+  const isToday = (d) => isSameDay(d, now);
   const [over, setOver] = useState(null);
   return (
     <Panel tone="white" flush className="soc-month">
@@ -396,7 +401,7 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
               <StatusChip id={post.status} />
             </div>
             <h2 className="drawer__title">{post.title}</h2>
-            <div className="muted" style={{ fontSize: '0.76rem' }}>{fmtWhen(post.start)} · {post.property.name}</div>
+            <div className="muted" style={{ fontSize: '0.76rem' }}>{fmtPostWhen(post)} · {post.property.name}</div>
           </div>
           <button type="button" className="btn btn--icon btn--light" aria-label="Close" onClick={onClose}><Icon name="x" size={16} /></button>
         </div>
@@ -495,6 +500,8 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
             <dt>Media</dt><dd>{post.media?.length ? `${post.media.length} frame${post.media.length === 1 ? '' : 's'} attached` : `${post.assets} asset${post.assets === 1 ? '' : 's'} planned`}</dd>
             <dt>Source</dt><dd>{post.ugc ? 'UGC, permission required' : 'Own content'}</dd>
           </dl>
+
+          <PostBrief brief={post.brief} />
 
           {/* ---------- Files (Drive, Canva…) ---------- */}
           <div>
@@ -656,7 +663,21 @@ function SocialCalendar() {
   const setHome = (id) => { setHomeState(id); try { localStorage.setItem('nirvana:soc-home', id); } catch { /* private mode */ } };
   /** The posts of the chosen home; everything on the page below reads from this. */
   const scoped = useMemo(() => (home === 'all' ? posts : posts.filter((p) => p.property.id === home)), [posts, home]);
+  /**
+   * With one home chosen the grids run on that home's clock (A22: Bethel,
+   * Eastern), so 8 AM on the grid is 8 AM in Bethel, whatever the browser's
+   * zone. Each shown post carries its real instant in `real`; anything the
+   * grids hand back (a click, a drop) is converted back with fromWallClock.
+   */
+  const viewZone = home === 'all' ? null : zoneOf(home);
+  const nowReal = useNow();
+  const now = viewZone ? wallClock(nowReal, viewZone) : nowReal;
+  const toView = (p) => (viewZone ? { ...p, start: wallClock(p.start, viewZone), real: p.start } : p);
+  const fromView = (wall) => (viewZone ? fromWallClock(wall, viewZone) : wall);
+  const scopedView = useMemo(() => scoped.map(toView), [scoped, viewZone]); // eslint-disable-line react-hooks/exhaustive-deps
   const [statusFilter, setStatusFilter] = useState(null);
+  const campaignFilter = params.get('campaign') || null;
+  const campaignNames = useCampaigns().map((c) => c.name);
   const [openId, setOpenId] = useState(null);
   const wantedPost = params.get('post');
   useEffect(() => {
@@ -675,12 +696,12 @@ function SocialCalendar() {
   const notify = (text, undo) => setToast({ text, undo, key: Date.now() });
 
   const visible = useMemo(
-    () => scoped.filter((p) => enabled[p.platform] && (!statusFilter || p.status === statusFilter)),
-    [scoped, enabled, statusFilter]
+    () => scopedView.filter((p) => enabled[p.platform] && (!statusFilter || p.status === statusFilter) && (!campaignFilter || p.campaign === campaignFilter)),
+    [scopedView, enabled, statusFilter, campaignFilter]
   );
 
   const days = weekDays(anchor);
-  const weekPosts = scoped.filter((p) => p.start >= days[0] && p.start < addDays(days[6], 1));
+  const weekPosts = scopedView.filter((p) => p.start >= days[0] && p.start < addDays(days[6], 1));
   const perPlatform = PLATFORMS.map((pl) => {
     const n = weekPosts.filter((p) => p.platform === pl.id && p.status !== 'idea').length;
     return { ...pl, n, target: CADENCE[pl.id], gap: Math.max(0, CADENCE[pl.id] - n) };
@@ -707,7 +728,7 @@ function SocialCalendar() {
   const openPost = posts.find((p) => p.id === openId);
 
   /* --- actions, all persisted through the store --- */
-  const create = (start) => setEditor({ start, owner: user?.name ?? 'Sean', property: home === 'all' ? 'a22' : home, platform: 'instagram', status: 'draft' });
+  const create = (wall) => setEditor({ start: fromView(wall), owner: user?.name ?? 'Sean', property: home === 'all' ? 'a22' : home, platform: 'instagram', status: 'draft' });
   const save = ({ platforms = [], formats = {}, ...fields }) => {
     if (editor.id) {
       const platform = platforms[0] ?? editor.platform;
@@ -719,22 +740,23 @@ function SocialCalendar() {
       if (made.length) {
         setAnchor(made[0].start);
         notify(made.length > 1
-          ? `Added “${made[0].title}” to ${made.map((p) => PLATFORM[p.platform].label).join(', ')} for ${fmtWhen(made[0].start)}.`
-          : `Added “${made[0].title}” for ${fmtWhen(made[0].start)}.`);
+          ? `Added “${made[0].title}” to ${made.map((p) => PLATFORM[p.platform].label).join(', ')} for ${fmtPostWhen(made[0])}.`
+          : `Added “${made[0].title}” for ${fmtPostWhen(made[0])}.`);
       }
     }
     setEditor(null);
   };
-  const moveTo = (id, start) => {
+  const moveTo = (id, wall) => {
     const post = posts.find((p) => p.id === id);
+    const start = fromView(wall);
     if (!post || post.start.getTime() === start.getTime()) return;
     const before = snapshot();
     movePost(id, start);
-    notify(`Moved “${post.title}” to ${fmtWhen(start)}.`, () => restore(before));
+    notify(`Moved “${post.title}” to ${fmtPostWhen(post, start)}.`, () => restore(before));
   };
   const moveDay = (id, day) => {
     const post = posts.find((p) => p.id === id);
-    if (post) moveTo(id, at(day, post.start.getHours(), post.start.getMinutes()));
+    if (post) { const base = viewZone ? wallClock(post.start, viewZone) : post.start; moveTo(id, at(day, base.getHours(), base.getMinutes())); }
   };
   const remove = (id) => {
     const post = posts.find((p) => p.id === id);
@@ -761,7 +783,7 @@ function SocialCalendar() {
   };
   const decide = (id, decision, note) => {
     const post = decidePost(id, decision, note, me);
-    notify(decision === 'approved' ? `Approved “${post?.title}”. It is scheduled for ${post ? fmtWhen(post.start) : 'its slot'}.` : `Declined “${post?.title}”. Sean sees your note on the post.`);
+    notify(decision === 'approved' ? `Approved “${post?.title}”. It is scheduled for ${post ? fmtPostWhen(post) : 'its slot'}.` : `Declined “${post?.title}”. Sean sees your note on the post.`);
   };
   const comment = (id, text) => addComment(id, text, me);
   const link = (id, url, title) => { if (!addLink(id, url, title)) notify('That does not look like a link. Paste the full URL starting with https://'); };
@@ -790,10 +812,20 @@ function SocialCalendar() {
     setOpenId(null);
     notify(`Cleared ${before.length} posts.`, () => restore(before));
   };
-  const loadSamples = () => {
+  const importSheet = async (file) => {
+    if (!file) return;
     const before = snapshot();
-    loadSamplePosts();
-    notify('Sample posts loaded.', () => restore(before));
+    try {
+      const propertyId = home === 'all' ? 'a22' : home;
+      const { posts, sheet } = await postsFromWorkbook(await file.arrayBuffer(), { propertyId, fileName: file.name });
+      if (!posts.length) { notify(`No posts found on sheet "${sheet}". It needs Date, Slot, Format and Hook columns.`); return; }
+      const { created, updated } = importPosts(posts);
+      const first = posts.map((p) => new Date(p.start)).sort((a, b) => a - b)[0];
+      if (first) setAnchor(first);
+      notify(`Imported ${created} new post${created === 1 ? '' : 's'}${updated ? `, refreshed ${updated}` : ''} for ${PROPS[propertyId].short} from "${sheet}".`, () => restore(before));
+    } catch (err) {
+      notify(`Could not read ${file.name}: ${err.message}`);
+    }
   };
 
   return (
@@ -841,7 +873,6 @@ function SocialCalendar() {
               {sync.note && <> · {sync.note}</>}
             </span>
             {posts.length > 0 && <button type="button" className="link" onClick={clearAll}>Clear all</button>}
-            {import.meta.env.DEV && <button type="button" className="link" onClick={loadSamples}>Load sample posts</button>}
           </div>
         </Panel>
 
@@ -850,7 +881,7 @@ function SocialCalendar() {
           {waiting.slice(0, 5).map((p) => (
             <button type="button" key={p.id} className="soc-wait" onClick={() => { setOpenId(p.id); setAnchor(p.start); }}>
               <PlatformMark id={p.platform} size={20} />
-              <span className="soc-wait__main"><span className="soc-wait__title">{p.title}</span><span className="muted">{fmtWhen(p.start)} · {p.property.short}</span></span>
+              <span className="soc-wait__main"><span className="soc-wait__title">{p.title}</span><span className="muted">{fmtPostWhen(p)} · {p.property.short}</span></span>
               {ceo ? <span className="chip chip--ink">Review</span> : <span className="chip chip--white">{p.comments?.length ? `${p.comments.length} 💬` : 'Sent'}</span>}
             </button>
           ))}
@@ -921,10 +952,17 @@ function SocialCalendar() {
         <div className="soc-toolbar">
           <div className="hstack">
             <h2 className="soc-toolbar__range">{home !== 'all' && <span className={`soc-toolbar__home soc-toolbar__home--${home}`}>{PROPS[home].short}</span>}{rangeLabel}</h2>
+            {campaignFilter && <Link to={`/pms/social?home=${home}&view=${view}`} className="chip chip--yellow" title="Showing one campaign. Click to show everything."><Icon name="flag" size={10} /> {campaignFilter} <Icon name="x" size={10} /></Link>}
             <span className="muted soc-toolbar__hint">
               {view === 'weekly' && 'Click an empty slot to add a post, drag a card to move it.'}
               {view === 'monthly' && 'Drag a pill to another day, click a day to open it.'}
               {view === 'daily' && 'Click a card to open it.'}
+            </span>
+            <span className={`soc-clock ${viewZone ? `soc-clock--${home}` : ''}`} title={viewZone ? `The grid runs on ${placeOf(home)} time. Post times are shown as ${zoneLabel(viewZone)} with the Philippine equivalent.` : 'All homes: the grid runs on your own clock. Pick one home to see its day.'}>
+              <Icon name="clock" size={12} />
+              {viewZone
+                ? <><strong>{placeOf(home)} now</strong> {fmtTimePair(nowReal, viewZone)}</>
+                : <><strong>Now</strong> {fmtTimeIn(nowReal, PH_ZONE)} PH · {fmtTimeIn(nowReal, zoneOf('a22'))} Bethel · {fmtTimeIn(nowReal, zoneOf('samaya'))} Sedona</>}
             </span>
           </div>
           <div className="hstack">
@@ -933,15 +971,19 @@ function SocialCalendar() {
                 <button type="button" key={v} className={`seg__btn ${view === v ? 'is-active' : ''}`} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
               ))}
             </div>
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setAnchor(new Date())} style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>Today</button>
+            <label className="btn btn--light btn--sm" title="Load a month from the planning spreadsheet (.xlsx). Importing the same month again refreshes the briefs and keeps your edits.">
+              <Icon name="file" size={13} /> Import sheet
+              <input type="file" accept=".xlsx,.xlsm,.xls" hidden onChange={(e) => { importSheet(e.target.files?.[0]); e.target.value = ''; }} />
+            </label>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setAnchor(now)} style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>Today</button>
             <button type="button" className="btn btn--icon btn--light btn--sm" aria-label="Previous" onClick={() => move(-1)}><Icon name="chevronLeft" size={14} strokeWidth={2.4} /></button>
             <button type="button" className="btn btn--icon btn--light btn--sm" aria-label="Next" onClick={() => move(1)}><Icon name="chevronRight" size={14} strokeWidth={2.4} /></button>
           </div>
         </div>
 
-        {view === 'weekly' && <WeekGrid anchor={anchor} posts={visible} onOpen={(p) => setOpenId(p.id)} onCreate={create} onMove={moveTo} avail={avail} />}
+        {view === 'weekly' && <WeekGrid anchor={anchor} posts={visible} onOpen={(p) => setOpenId(p.id)} onCreate={create} onMove={moveTo} avail={avail} now={now} tzLabel={viewZone ? `${placeOf(home)} ${zoneLabel(viewZone)}` : null} />}
         {view === 'daily' && <DayList anchor={anchor} posts={visible} onOpen={(p) => setOpenId(p.id)} onCreate={create} />}
-        {view === 'monthly' && <MonthGrid anchor={anchor} posts={visible} onPick={(d) => { setAnchor(d); setView('daily'); }} onMoveDay={moveDay} avail={avail} />}
+        {view === 'monthly' && <MonthGrid anchor={anchor} posts={visible} onPick={(d) => { setAnchor(d); setView('daily'); }} onMoveDay={moveDay} avail={avail} now={now} />}
 
         <div className="soc-legend">
           {PLATFORMS.map((pl) => (
@@ -981,7 +1023,7 @@ function SocialCalendar() {
           post={editor.id ? posts.find((p) => p.id === editor.id) ?? null : null}
           me={me}
           ceo={ceo}
-          campaigns={campaignsOf(posts)}
+          campaigns={[...new Set([...campaignsOf(posts), ...campaignNames])].sort()}
           owners={owners}
           onSave={save}
           onClose={() => setEditor(null)}

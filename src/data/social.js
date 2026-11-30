@@ -1,9 +1,7 @@
 /**
- * Content calendar sample data (M23). Posts are generated relative to the
- * current week. Fictional until the Meta, TikTok, Pinterest and Threads
- * integrations land.
+ * Content calendar reference data: platforms, statuses, formats, handles and
+ * properties. Posts themselves live in socialStore (Firestore / localStorage).
  */
-import { addDays, at, startOfWeek } from '../utils/dates';
 
 export const PLATFORMS = [
   { id: 'instagram', label: 'Instagram', icon: 'instagram', tone: 'pink', publish: 'Publishes directly' },
@@ -61,60 +59,6 @@ export const PROPS = {
   brand: { id: 'brand', short: 'Brand', name: 'Nirvana Stays' },
 };
 
-function post(id, dayOffset, [h, m], platform, format, title, property, status, extra = {}) {
-  const day = addDays(startOfWeek(new Date()), dayOffset);
-  return {
-    id,
-    platform,
-    format,
-    title,
-    property: PROPS[property],
-    status,
-    start: at(day, h, m),
-    duration: extra.duration ?? 60,
-    caption: extra.caption ?? '',
-    campaign: extra.campaign,
-    owner: extra.owner ?? 'Kim',
-    ugc: extra.ugc ?? false,
-    error: extra.error,
-    assets: extra.assets ?? 1,
-    checks: status === 'draft' || status === 'idea' ? {} : { logo: true, voice: true, tag: true, ugc: true },
-  };
-}
-
-/** Posts in the current week and the surrounding weeks. */
-export const POSTS = [
-  // Last week (published history)
-  post('p-1', -7, [9, 0], 'instagram', 'reel', 'Sunrise over Bethel from the deck', 'a22', 'published', { caption: 'First light at 22 degrees. Coffee is on.', campaign: 'Winter weekends' }),
-  post('p-2', -6, [12, 0], 'facebook', 'photo', 'Hot tub, snow, silence', 'a22', 'published', { campaign: 'Winter weekends' }),
-  post('p-3', -5, [15, 0], 'pinterest', 'pin', 'Red rock interiors: our Sedona living room', 'samaya', 'published'),
-  post('p-4', -4, [10, 0], 'tiktok', 'video', 'POV: you booked the whole lodge', 'a22', 'published'),
-  post('p-5', -3, [18, 0], 'threads', 'text', 'What a named host actually does on turnover day', 'brand', 'published'),
-  post('p-6', -2, [11, 0], 'instagram', 'carousel', 'Three trails within 20 minutes of Samaya', 'samaya', 'failed', { error: 'Media URL returned 403 at publish time', campaign: 'Local insider' }),
-
-  // This week
-  post('p1', 0, [9, 0], 'instagram', 'reel', 'Turnover day at Altitude 22', 'a22', 'published', { caption: 'Maria has the lodge guest-ready by 2. Here is how.', campaign: 'Behind the host' }),
-  post('p2', 0, [12, 0], 'threads', 'text', 'Why we cap A22 at 19 guests', 'a22', 'published', { campaign: 'Behind the host' }),
-  post('p3', 0, [17, 0], 'pinterest', 'pin', 'Bunk room ideas for big groups', 'a22', 'scheduled'),
-  post('p4', 1, [10, 0], 'facebook', 'photo', 'Sedona in late November light', 'samaya', 'scheduled', { campaign: 'Local insider' }),
-  post('p6', 2, [9, 0], 'instagram', 'carousel', 'Guest photos: Thanksgiving at the lodge', 'a22', 'review', { ugc: true, caption: 'Shared with permission from the Okafor family.' }),
-  post('p7', 2, [13, 0], 'threads', 'text', 'Our take on the "luxury" word', 'brand', 'draft'),
-  post('p8', 2, [18, 0], 'facebook', 'video', 'Walkthrough: Samaya casita', 'samaya', 'scheduled'),
-  post('p9', 3, [9, 30], 'instagram', 'story', 'Thanksgiving morning at A22', 'a22', 'scheduled', { campaign: 'Winter weekends' }),
-  post('p10', 3, [11, 0], 'pinterest', 'pin', 'Desert table setting, Thanksgiving edition', 'samaya', 'draft'),
-  post('p11', 3, [16, 0], 'tiktok', 'video', 'Hot tub after the hike', 'a22', 'draft', { campaign: 'Winter weekends' }),
-  post('p12', 4, [10, 0], 'instagram', 'reel', 'Black Friday: direct booking perks', 'brand', 'scheduled', { campaign: 'Direct booking push' }),
-  post('p13', 4, [10, 0], 'facebook', 'link', 'Black Friday: direct booking perks', 'brand', 'scheduled', { campaign: 'Direct booking push' }),
-  post('p14', 4, [15, 0], 'threads', 'text', 'Three questions to ask before booking a group house', 'brand', 'idea'),
-  post('p17', 6, [10, 0], 'facebook', 'photo', 'Sunday checkout view', 'a22', 'idea'),
-  post('p18', 6, [17, 0], 'tiktok', 'video', 'Trend: "nobody tells you" lodge edition', 'a22', 'idea'),
-
-  // Next week
-  post('p+1', 7, [9, 0], 'instagram', 'reel', 'December at the lodge: what to pack', 'a22', 'draft', { campaign: 'Winter weekends' }),
-  post('p+2', 8, [12, 0], 'threads', 'text', 'Sedona in December is the secret season', 'samaya', 'idea'),
-  post('p+4', 11, [15, 0], 'pinterest', 'pin', 'Holiday table at Altitude 22', 'a22', 'idea'),
-];
-
 /** Posting cadence targets per platform per week (lives in Settings later). */
 export const CADENCE = {
   instagram: 4,
@@ -147,6 +91,6 @@ export const ACCOUNT_STATS = [
   { platform: 'threads', handle: '@nirvanastays', followers: 870, delta: 0.054, engagement: 0.039, reach7d: 3100 },
 ];
 
-export function postsOn(date, posts = POSTS) {
+export function postsOn(date, posts) {
   return posts.filter((p) => p.start.toDateString() === date.toDateString());
 }
