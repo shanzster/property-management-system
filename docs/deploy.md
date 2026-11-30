@@ -1,6 +1,6 @@
 # Deploying on Vercel
 
-Everything runs on Vercel: the React app as static files and the Node API as one serverless function at `api/[...path].mjs`, which wraps the same router the laptop runs (`server/app.mjs`). Nothing else to host.
+Everything runs on Vercel: the React app as static files and the Node API as one serverless function at `api/index.mjs` (every `/api/*` request is rewritten to it in `vercel.json`), which wraps the same router the laptop runs (`server/app.mjs`). Nothing else to host.
 
 ## What is different from the laptop
 
