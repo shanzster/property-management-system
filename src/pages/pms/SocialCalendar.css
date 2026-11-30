@@ -548,3 +548,6 @@
 .soc-clock strong { font-weight: 700; }
 .soc-clock--a22 { border-color: var(--cc-yellow); }
 .soc-clock--samaya { border-color: var(--cc-pink); }
+
+.soc-card__pillar { gap: 0.25rem; }
+.soc-card__pillar .dot { width: 6px; height: 6px; }

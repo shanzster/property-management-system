@@ -57,6 +57,7 @@ export function ideaToPost(idea, { start, platform = 'instagram', format = null,
     start,
     property: idea.property ?? 'a22',
     campaign: idea.campaign ?? undefined,
+    pillar: idea.pillar ?? undefined,
     owner: me?.name ?? 'Sean',
     brief,
   });

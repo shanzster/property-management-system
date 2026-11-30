@@ -65,3 +65,6 @@ export const HOOK_TYPES = [
 ];
 
 export const OBJECTIVES = ['Awareness', 'Consideration', 'Conversion', 'Engagement', 'Education'];
+
+/** The pillar a post follows: chosen in the editor (`pillar`), or the sheet's 4P column for imported posts. */
+export const pillarOf = (post) => post?.pillar ?? post?.brief?.fourP ?? null;

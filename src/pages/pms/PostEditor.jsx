@@ -20,6 +20,7 @@ import { zoneOf, zoneLabel, zoneName, dateStrIn, hhmmIn, zonedDate, fmtTimePair,
 import { prepareMedia, fmtBytes } from '../../utils/mediaPrep';
 import { mediaConfig, uploadMedia, deleteMedia, thumbUrl } from '../../services/media';
 import { MEMBER } from '../../data/team';
+import { pillarsFor } from '../../data/pillars';
 import './PostEditor.css';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -545,6 +546,7 @@ export default function PostEditor({ draft, campaigns, owners, onSave, onClose, 
     date: dateStrIn(draft.start ?? new Date(), startZone),
     time: slotFor(draft.start ? hhmmIn(draft.start, startZone) : '10:00'),
     campaign: draft.campaign ?? '',
+    pillar: draft.pillar ?? draft.brief?.fourP ?? '',
     owner: draft.owner ?? 'Sean',
     ugc: Boolean(draft.ugc),
     caption: draft.caption ?? '',
@@ -595,6 +597,7 @@ export default function PostEditor({ draft, campaigns, owners, onSave, onClose, 
       status: f.status,
       start: startOf(f),
       campaign: f.campaign.trim() || undefined,
+      pillar: f.pillar || null,
       owner: f.owner.trim() || 'Sean',
       ugc: f.ugc,
       caption: f.caption,
@@ -695,7 +698,7 @@ export default function PostEditor({ draft, campaigns, owners, onSave, onClose, 
             </label>
 
             <details className="soc-more">
-              <summary>Status, owner, campaign, UGC</summary>
+              <summary>Status, owner, campaign, pillar, UGC</summary>
               <div className="soc-form__row" style={{ marginTop: '0.6rem' }}>
                 <label className="field">
                   <span className="field__label">Status</span>
@@ -709,11 +712,20 @@ export default function PostEditor({ draft, campaigns, owners, onSave, onClose, 
                   <datalist id="soc-owners">{owners.map((o) => <option key={o} value={o} />)}</datalist>
                 </label>
               </div>
-              <label className="field" style={{ marginTop: '0.6rem' }}>
-                <span className="field__label">Campaign</span>
-                <input className="input" list="soc-campaigns" value={f.campaign} onChange={set('campaign')} placeholder="Optional" />
-                <datalist id="soc-campaigns">{campaigns.map((c) => <option key={c} value={c} />)}</datalist>
-              </label>
+              <div className="soc-form__row" style={{ marginTop: '0.6rem' }}>
+                <label className="field">
+                  <span className="field__label">Campaign</span>
+                  <input className="input" list="soc-campaigns" value={f.campaign} onChange={set('campaign')} placeholder="Optional" />
+                  <datalist id="soc-campaigns">{campaigns.map((c) => <option key={c} value={c} />)}</datalist>
+                </label>
+                <label className="field">
+                  <span className="field__label">Content pillar <span className="muted">· the 4P this post serves</span></span>
+                  <select className="input select" value={f.pillar} onChange={set('pillar')}>
+                    <option value="">Not set</option>
+                    {pillarsFor(f.property).map((p) => <option key={p.id} value={p.id}>{p.label} · {p.job}</option>)}
+                  </select>
+                </label>
+              </div>
               <label className="check" style={{ padding: '0.5rem 0 0.2rem' }}>
                 <input type="checkbox" checked={f.ugc} onChange={set('ugc')} style={{ display: 'none' }} />
                 <span className={`check__box ${f.ugc ? 'is-on' : ''}`}>{f.ugc && <Icon name="check" size={11} strokeWidth={3} />}</span>

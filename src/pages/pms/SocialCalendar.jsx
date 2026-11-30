@@ -27,6 +27,7 @@ import PostEditor, { UploadBox } from './PostEditor';
 import PostBrief from './PostBrief';
 import { postsFromWorkbook } from '../../data/calendarImport.js';
 import { useCampaigns } from '../../data/campaignStore';
+import { pillarOf, PILLAR } from '../../data/pillars';
 import './SocialCalendar.css';
 
 const PX_PER_MIN = 1.8; // 108px per hour
@@ -104,6 +105,7 @@ function PostCard({ post, compact = false, thumb = false, onOpen, draggable = fa
       {!compact && (
         <span className="soc-card__foot">
           <StatusChip id={post.status} />
+          {pillarOf(post) && PILLAR[pillarOf(post)] && <span className="chip chip--ghost soc-card__pillar" title={`Content pillar: ${PILLAR[pillarOf(post)].label}`}><span className={`dot dot--${PILLAR[pillarOf(post)].tone}`} /> {PILLAR[pillarOf(post)].label}</span>}
           {post.ugc && <span className="chip chip--ghost">UGC</span>}
         </span>
       )}
@@ -496,6 +498,7 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
             <dt>Publishing path</dt>
             <dd>{autoPost ? <span className="chip chip--green">Auto-posts at the scheduled time</span> : <>{p.publish}{apiOnline ? ' · post by hand, then mark it published' : ''}</>}</dd>
             <dt>Campaign</dt><dd>{post.campaign ?? <span className="muted">none</span>}</dd>
+            <dt>Pillar</dt><dd>{pillarOf(post) && PILLAR[pillarOf(post)] ? <><span className={`dot dot--${PILLAR[pillarOf(post)].tone}`} /> {PILLAR[pillarOf(post)].label} <span className="muted">· {PILLAR[pillarOf(post)].job}</span></> : <span className="muted">not set · pick one in Edit</span>}</dd>
             <dt>Owner</dt><dd>{post.owner}</dd>
             <dt>Media</dt><dd>{post.media?.length ? `${post.media.length} frame${post.media.length === 1 ? '' : 's'} attached` : `${post.assets} asset${post.assets === 1 ? '' : 's'} planned`}</dd>
             <dt>Source</dt><dd>{post.ugc ? 'UGC, permission required' : 'Own content'}</dd>
