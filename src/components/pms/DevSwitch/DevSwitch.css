@@ -55,3 +55,7 @@
 .devsw__name small { font-size: 0.64rem; font-weight: 400; color: var(--cc-muted); }
 .devsw__seg { display: flex; margin: 0.1rem 0.3rem 0.3rem; }
 .devsw__seg .seg__btn { flex: 1; }
+
+@media (max-width: 860px) {
+  .devsw { right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+}

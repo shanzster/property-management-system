@@ -148,3 +148,9 @@
   .hd-illos, .hd-illos--people { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .hd-font { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'sample' 'meta' 'files'; }
 }
+
+@media (max-width: 640px) {
+  .hd-illos, .hd-illos--people { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hd-suite { grid-template-columns: minmax(0, 1fr); }
+  .hd-plan { height: 360px; }
+}

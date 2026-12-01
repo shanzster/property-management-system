@@ -384,3 +384,17 @@
 .chat-card__sum { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.82rem; line-height: 1.4; }
 .chat-card__sum ul { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.15rem; }
 .chat-card__sumrow { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem; align-items: baseline; }
+
+@media (max-width: 700px) {
+  .chat { display: flex; flex-direction: column; gap: 0.5rem; height: calc(100dvh - 215px - env(safe-area-inset-bottom, 0px)); min-height: 420px; }
+  .chat-side { flex: none; max-height: none; margin: 0; padding: 0.35rem 0; border-radius: var(--cc-r-pill); }
+  .chat-side__head, .chat-side__group, .chat-people, .chat-side__foot { display: none; }
+  .chat-channels { flex-direction: row; gap: 0.3rem; padding: 0 0.4rem; overflow-x: auto; scrollbar-width: none; }
+  .chat-channels::-webkit-scrollbar { display: none; }
+  .chat-channel { flex-shrink: 0; }
+  .chat-main { flex: 1; min-height: 0; height: auto; }
+  .chat-head { padding: 0.7rem 0.85rem 0.5rem; }
+  .chat-head__about { display: none; }
+  .chat-head__side .chip { display: none; }
+  .chat-card { max-width: none; }
+}

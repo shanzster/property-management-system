@@ -247,3 +247,9 @@
   .sch-week__head, .sch-week__body { min-width: 900px; }
   .sch-month__cell { min-height: 72px; }
 }
+
+@media (max-width: 700px) {
+  .sch-week__head, .sch-week__body { min-width: 640px; grid-template-columns: 44px repeat(7, minmax(0, 1fr)); }
+  .sch-month__cell { min-height: 54px; }
+  .sch-dayview__row { grid-template-columns: 48px minmax(0, 1fr); }
+}

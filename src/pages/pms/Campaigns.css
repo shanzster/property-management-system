@@ -3,7 +3,7 @@
 .cmp-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.74rem; margin-bottom: 1rem; }
 .cmp-suggest .chip { cursor: pointer; border: 0; }
 
-.cmp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0.8rem; margin-bottom: 1.2rem; }
+.cmp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 0.8rem; margin-bottom: 1.2rem; }
 
 /* ---------- Card ---------- */
 
@@ -127,7 +127,7 @@
 .cidea-form select.input { width: auto; max-width: 160px; }
 .cidea-empty { padding: 1.2rem 0.5rem; }
 .cidea-toast { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; background: var(--cc-green-soft); border: 1px solid var(--cc-green); border-radius: var(--cc-r-tile, 12px); padding: 0.55rem 0.8rem; font-size: 0.8rem; margin-bottom: 0.8rem; }
-.cidea-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.7rem; }
+.cidea-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 0.7rem; }
 .cidea {
   border-radius: var(--cc-r-tile, 12px);
   padding: 0.8rem 0.85rem 0.65rem;
@@ -161,4 +161,16 @@
   .cidea-form { grid-template-columns: 1fr 1fr; }
   .cidea-form__text { grid-column: 1 / -1; }
   .kpirows__grid { grid-template-columns: 1fr 70px 70px 40px 28px; }
+}
+
+@media (max-width: 560px) {
+  .cmp { min-height: 0; }
+  .cdrawer__auto { grid-template-columns: 1fr 1fr 1fr; }
+  .kpirows__grid { grid-template-columns: 1fr 64px 64px 36px 28px; gap: 0.3rem 0.35rem; }
+  .kpirows__add { grid-template-columns: 1fr 1fr; }
+  .kpirows__add .btn { grid-column: 1 / -1; }
+  .cmp__kd { grid-template-columns: 1fr; }
+  .cidea-form { grid-template-columns: 1fr 1fr; }
+  .cidea-form select.input { max-width: none; width: 100%; }
+  .cidea-form .btn { grid-column: 1 / -1; }
 }

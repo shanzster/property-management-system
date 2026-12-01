@@ -228,6 +228,26 @@
   .soc-month__cell { min-height: 72px; }
 }
 
+@media (max-width: 700px) {
+  /* Phones open on the day list; the week still works by scrolling sideways, the month shows dots. */
+  .soc-headstats { gap: 0.8rem; }
+  .soc-headstat__value { font-size: 1.25rem; }
+  .soc-toolbar { gap: 0.5rem; }
+  .soc-toolbar__range { font-size: 0.92rem; }
+  .soc-toolbar__hint { display: none; }
+  .soc-week__head, .soc-week__body { min-width: 620px; }
+  .soc-week__head { grid-template-columns: 44px repeat(7, minmax(0, 1fr)); }
+  .soc-week__body { grid-template-columns: 44px repeat(7, minmax(0, 1fr)); }
+  .soc-card--compact .soc-card__format { display: none; }
+  .soc-day__row { grid-template-columns: 48px minmax(0, 1fr); gap: 0.5rem; }
+  .soc-day__time { font-size: 0.72rem; }
+  .soc-month__cell { min-height: 54px; padding: 0.3rem 0.25rem; gap: 0.2rem; }
+  .soc-month__num { width: 22px; height: 22px; font-size: 0.7rem; }
+  .soc-month__pills { flex-direction: row; flex-wrap: wrap; gap: 3px; }
+  .soc-month__pill { width: 7px; height: 7px; padding: 0; border-radius: 50%; font-size: 0; gap: 0; }
+  .soc-month__pill svg, .soc-month__pill span { display: none; }
+}
+
 /* ---------- Editing: click-to-add, drag to move, editor form, toast ---------- */
 
 .soc-toolbar__hint { font-size: 0.7rem; }
@@ -295,6 +315,7 @@
   bottom: 22px;
   transform: translateX(-50%);
   z-index: 60;
+  width: max-content;
   display: flex;
   align-items: center;
   gap: 0.8rem;
@@ -551,3 +572,7 @@
 
 .soc-card__pillar { gap: 0.25rem; }
 .soc-card__pillar .dot { width: 6px; height: 6px; }
+
+@media (max-width: 860px) {
+  .soc-toast { left: 50%; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 32px); }
+}

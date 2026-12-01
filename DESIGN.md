@@ -99,7 +99,8 @@ Idea (beige) → Draft (yellow) → Ready for review (pink) → Scheduled (blue)
 
 - Sidebar 232px expanded, 68px collapsed, 10px off the viewport edge. Content area has a 24px gutter on the left and 28px on the right. Right rail 300px, present on Dashboard; other pages use the full width.
 - Grid gap 16px between panels. Panels in a row share height.
-- Under 1100px the right rail drops below the content. Under 860px the sidebar becomes a slide-in drawer and the frame inset disappears.
+- Under 1100px the right rail drops below the content. Under 1180px a left rail (filters, mini month) drops *below* the main content.
+- **Phones (860px and under, 2026-12-01).** The sidebar is gone. A fixed bottom bar on the sidebar's dark surface carries the role's four main pages (`TABS_BY_ROLE` in `src/data/roles.js`: Home, Calendar, Campaigns, Chat for Marketing; Home, Schedule, Stays, Chat for Operations; Home, Approvals, Calendar, Chat for CEOs) plus **More**, which lifts the full navigation up as a sheet of icon tiles (three per row, group labels, the quick-create button, the signed-in person and log out). The active tab is yellow on a yellow tint, counts sit as badges on the icon. The top bar keeps a yellow brand mark, the search pill and the account / bell / settings circles; the live status strip moves to a second row that scrolls sideways (PH clock, Bethel, Sedona, the home LEDs, TEAM) so the home clocks are always one glance away. Detail drawers rise from the bottom as sheets with rounded top corners; the post editor is full screen; toasts and the dev switcher sit above the bar. Everything fixed to a screen edge adds the phone's safe-area insets, inputs are 16px so iOS never zooms, and the content calendar opens on the day list (the week scrolls sideways, the month shows dots). Side gutters are 16px.
 
 ## 6. Components
 

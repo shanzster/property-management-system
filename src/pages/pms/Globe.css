@@ -173,3 +173,7 @@
 @media (max-width: 860px) {
   .globe__legend { grid-template-columns: minmax(0, 1fr); }
 }
+
+@media (max-width: 640px) {
+  .globe__map { min-height: 300px; }
+}

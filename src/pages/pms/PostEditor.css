@@ -147,3 +147,14 @@
 .mk__arrow--l { left: 8px; }
 .mk__arrow--r { right: 8px; }
 .mk__dots i { cursor: pointer; }
+
+@media (max-width: 640px) {
+  .pmodal__box { border: 0; }
+  .pmodal__head { padding: calc(0.8rem + env(safe-area-inset-top, 0px)) 1rem 0.6rem; }
+  .pmodal__esc { display: none; }
+  .pmodal__form { padding: 0.9rem 1rem 1.1rem; }
+  .pmodal__foot { flex-wrap: wrap; padding: 0.7rem 1rem calc(0.7rem + env(safe-area-inset-bottom, 0px)); }
+  .pmodal__foot .btn { flex: 1 1 auto; justify-content: center; }
+  .pmodal__summary { flex-basis: 100%; }
+  .soc-form__row { grid-template-columns: 1fr; }
+}

@@ -83,6 +83,16 @@ export const QUICK_BY_ROLE = {
   ceo: { label: 'New task', to: '/pms/tasks' },
 };
 
+/**
+ * The four pages in the phone's bottom bar, per role. The fifth slot is "More",
+ * which opens the full navigation as a sheet. `short` is the label under the icon.
+ */
+export const TABS_BY_ROLE = {
+  marketing: [{ ...ITEMS.dashboard, short: 'Home' }, { ...ITEMS.social, short: 'Calendar' }, ITEMS.campaigns, { ...ITEMS.chat, short: 'Chat' }],
+  ops: [{ ...ITEMS.dashboard, short: 'Home' }, ITEMS.schedule, { ...ITEMS.reservations, short: 'Stays' }, { ...ITEMS.chat, short: 'Chat' }],
+  ceo: [{ ...ITEMS.dashboard, short: 'Home' }, ITEMS.approvals, { ...ITEMS.social, short: 'Calendar' }, { ...ITEMS.chat, short: 'Chat' }],
+};
+
 export function navFor(role) {
   return NAV_BY_ROLE[role] ?? NAV_BY_ROLE.ceo;
 }

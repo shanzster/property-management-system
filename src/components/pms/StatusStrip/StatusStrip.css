@@ -78,5 +78,19 @@
 }
 
 @media (max-width: 860px) {
-  .status { display: none; }
+  /* Second row of the top bar: the clocks and home LEDs scroll sideways; nothing hides. */
+  .status {
+    order: 10;
+    flex: 1 1 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .status::-webkit-scrollbar { display: none; }
+  .status__clock, .status__home { height: 30px; padding: 0 0.6rem; font-size: 0.7rem; }
+  .status__home { flex-shrink: 0; }
+  .status__detail, .status__label { display: none; }
+  .status__faces { display: inline-flex; }
 }

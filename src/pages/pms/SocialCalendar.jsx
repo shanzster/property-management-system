@@ -649,7 +649,11 @@ function SocialCalendar() {
   const posts = useSocialPosts();
   const sync = useSocialSync();
   const [params] = useSearchParams();
-  const [view, setView] = useState(() => (['daily', 'weekly', 'monthly'].includes(params.get('view')) ? params.get('view') : 'weekly'));
+  const [view, setView] = useState(() => {
+    if (['daily', 'weekly', 'monthly'].includes(params.get('view'))) return params.get('view');
+    // A seven-column week does not fit a phone: open on the day list there.
+    return typeof window !== 'undefined' && window.matchMedia?.('(max-width: 700px)').matches ? 'daily' : 'weekly';
+  });
   const [anchor, setAnchor] = useState(() => (/^\d{4}-\d{2}-\d{2}$/.test(params.get('date') ?? '') ? new Date(`${params.get('date')}T12:00:00`) : new Date()));
   const openDates = useOpenDates(120);
   const avail = openDates.status === 'live' && Object.keys(openDates.byHome).length

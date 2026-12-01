@@ -4,7 +4,7 @@ import Icon from '../../components/pms/Icon/Icon';
 import DevSwitch from '../../components/pms/DevSwitch/DevSwitch';
 import StatusStrip from '../../components/pms/StatusStrip/StatusStrip';
 import { useAuth } from '../../context/AuthContext';
-import { navFor, canOpen, isCeo, SCOPES_BY_ROLE, ROLES, QUICK_BY_ROLE } from '../../data/roles';
+import { navFor, canOpen, isCeo, SCOPES_BY_ROLE, ROLES, QUICK_BY_ROLE, TABS_BY_ROLE } from '../../data/roles';
 import { personFor, scorecard } from '../../data/scorecards';
 import { memberFor } from '../../data/team';
 import { startPresence, useUnread } from '../../data/chatStore';
@@ -54,6 +54,19 @@ function PmsLayout() {
     setDrawer(false);
   }, [location.pathname]);
 
+  // The phone's "More" sheet: Escape closes it and the page behind it stops scrolling.
+  useEffect(() => {
+    if (!drawer) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setDrawer(false); };
+    window.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [drawer]);
+
   useEffect(() => {
     const onSkin = (e) => setSkin(e.detail);
     window.addEventListener('nirvana:skin', onSkin);
@@ -76,13 +89,16 @@ function PmsLayout() {
       : alerts.on ? 'Desktop alerts on: new chat messages and approvals pop up while the PMS is open in any tab. Click to turn off.'
         : 'Turn on desktop alerts for chat messages and approvals. No Firebase Cloud Messaging needed; works while a PMS tab is open.';
   const quick = QUICK_BY_ROLE[role] ?? QUICK_BY_ROLE.ceo;
+  const tabs = TABS_BY_ROLE[role] ?? TABS_BY_ROLE.ceo;
+  const countFor = (it) => (it.live === 'chat' ? unread.total : it.live === 'approvals' ? APPROVAL_QUEUE.length + waitingPosts : it.count);
+  const toneFor = (it) => (it.live === 'chat' ? (unread.mentions ? 'coral' : 'yellow') : it.tone);
   const personId = personFor(user);
   const week = personId ? scorecard(personId, 0) : null;
 
   return (
     <div className={`pms-theme shell ${collapsed ? 'shell--collapsed' : ''} ${drawer ? 'shell--drawer' : ''}`} data-skin={skin}>
       <div className="shell__frame">
-        <aside className="side" aria-label="PMS navigation">
+        <aside className="side" id="pms-more" aria-label="PMS navigation">
           <button
             type="button"
             className="side__toggle"
@@ -110,8 +126,8 @@ function PmsLayout() {
               <div key={g.group} className="side__group">
                 <div className="side__group-label">{g.group}</div>
                 {g.items.map((it) => {
-                  const count = it.live === 'chat' ? unread.total : it.live === 'approvals' ? APPROVAL_QUEUE.length + waitingPosts : it.count;
-                  const tone = it.live === 'chat' ? (unread.mentions ? 'coral' : 'yellow') : it.tone;
+                  const count = countFor(it);
+                  const tone = toneFor(it);
                   return (
                   <NavLink
                     key={it.to + it.label}
@@ -151,9 +167,7 @@ function PmsLayout() {
 
         <div className="shell__body">
           <header className="top">
-            <button type="button" className="top__burger btn btn--icon btn--light" aria-label="Open navigation" onClick={() => setDrawer(true)}>
-              <Icon name="menu" size={18} />
-            </button>
+            <Link to="/pms" className="top__brand" aria-label="Nirvana Stays home">n</Link>
 
             <form className="top__search" role="search" onSubmit={(e) => e.preventDefault()}>
               <div className="top__search-field">
@@ -204,6 +218,39 @@ function PmsLayout() {
           </main>
         </div>
       </div>
+
+      {/* Phone: the bottom bar replaces the sidebar. Four pages per role, then More. */}
+      <nav className="tabbar" aria-label="Main">
+        {tabs.map((it) => {
+          const count = countFor(it);
+          const tone = toneFor(it) ?? 'yellow';
+          return (
+            <NavLink
+              key={it.to}
+              to={it.to}
+              end={it.end}
+              className={({ isActive }) => `tabbar__item ${isActive && !drawer ? 'is-active' : ''}`}
+              onClick={() => setDrawer(false)}
+            >
+              <span className="tabbar__icon">
+                <Icon name={it.icon} size={21} />
+                {count ? <span className={`tabbar__badge tabbar__badge--${tone}`}>{count > 99 ? '99+' : count}</span> : null}
+              </span>
+              <span className="tabbar__label">{it.short ?? it.label}</span>
+            </NavLink>
+          );
+        })}
+        <button
+          type="button"
+          className={`tabbar__item ${drawer ? 'is-active' : ''}`}
+          aria-expanded={drawer}
+          aria-controls="pms-more"
+          onClick={() => setDrawer((v) => !v)}
+        >
+          <span className="tabbar__icon"><Icon name={drawer ? 'x' : 'more'} size={21} /></span>
+          <span className="tabbar__label">{drawer ? 'Close' : 'More'}</span>
+        </button>
+      </nav>
       <DevSwitch />
     </div>
   );
