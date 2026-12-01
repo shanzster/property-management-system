@@ -357,8 +357,7 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
   const autoPost = Boolean(publishers?.[post.platform]);
   const canSet = (status) => {
     if (ceo) return true;
-    if (['idea', 'draft', 'review'].includes(status)) return true;
-    if (status === 'published') return post.status === 'scheduled' || post.status === 'publishing' || post.status === 'failed';
+    if (['idea', 'draft', 'review', 'published'].includes(status)) return true; // Sean posts by hand, so Published is always his to set
     return false;
   };
 
@@ -587,7 +586,7 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
                 );
               })}
             </div>
-            {!ceo && <div className="muted soc-note">Scheduled and Declined come from Yash or Khush. Send for review when it is ready.</div>}
+            {!ceo && <div className="muted soc-note">Scheduled and Declined come from Yash or Khush. Send for review when it is ready; once it is live, mark it Published.</div>}
           </div>
         </div>
 
@@ -785,6 +784,7 @@ function SocialCalendar() {
   };
   const changeStatus = (id, status) => {
     if (status === 'review') return review(id);
+    if (status === 'published') return published(id); // stamps the time and tells #marketing
     storeSetStatus(id, status);
     notify(`Marked ${STATUS[status].label.toLowerCase()}.`);
   };
