@@ -135,6 +135,8 @@ Idea (beige) → Draft (yellow) → Ready for review (pink) → Scheduled (blue)
 
 **Scorecard.** Big score panel in the person's tone (score out of 100, grade chip, delta vs last week, six-week sparkline), green "Hit this week" and coral "Short of target" panels, a white metric list (mark, label, target and source, value, points, attainment bar), and a beige comments thread in the right rail. CEO comments show the CEO avatar; the person's replies sit on a lighter card. CEOs see a two-card team strip at the top to switch person. No scorecard exists for a CEO.
 
+**Sign-in** (`/pms/login`, 2026-12-01). Split page: the left half is Altitude 22 in a photo chosen by Bethel's hour (`exterior-day` 7am to 4pm, `exterior-twilight` otherwise) with a slow drift, the arch mark and wordmark top-left, and at the foot a greeting for Bethel's time of day, one line with the time there, and the Bethel, Sedona and PH clocks as glass pills. The right half is the form: yellow eyebrow "Staff sign in", "Welcome back", 50px inputs with a yellow focus ring, a yellow Sign in button, the error as a coral panel. Under 900px the photo is a band above the form.
+
 **Segmented control.** Pill group on beige; active segment is ink with white text. Used for Today / Week / Month and Daily / Weekly / Monthly.
 
 **Buttons.** Primary: ink pill, white text, 600. Secondary: white pill with hairline. Ghost: text only. Icon: circle.
