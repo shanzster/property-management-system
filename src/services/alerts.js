@@ -55,7 +55,7 @@ export function useAlerts() {
 function show(title, body, to, navigate, tag) {
   if (!snapshot().on) return;
   try {
-    const n = new Notification(title, { body, tag, icon: '/favicon.svg', silent: false });
+    const n = new Notification(title, { body, tag, icon: '/icons/icon-192.png', silent: false });
     n.onclick = () => { window.focus(); if (to && navigate) navigate(to); n.close(); };
   } catch {
     /* some browsers only allow notifications from a service worker */

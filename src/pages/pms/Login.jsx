@@ -43,7 +43,7 @@ function Login() {
     <div className="pms-theme login">
       <div className="login__card">
         <header className="login__header">
-          <div className="login__logo" aria-hidden="true">n</div>
+          <img className="login__logo" src="/nirvanastays-mark.svg" alt="" aria-hidden="true" />
           <h1 className="login__title">Nirvana Stays</h1>
           <p className="login__subtitle">Property Management System</p>
         </header>

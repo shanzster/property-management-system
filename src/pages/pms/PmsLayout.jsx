@@ -112,7 +112,7 @@ function PmsLayout() {
           </button>
 
           <Link to="/pms" className="side__brand" aria-label="Nirvana Stays">
-            <span className="side__brand-mark">n</span>
+            <img className="side__brand-mark" src="/nirvanastays-mark.svg" alt="" />
             <span className="side__brand-text">
               <span className="side__brand-name">nirvana</span>
               <span className="side__brand-caption">Command center</span>
@@ -200,7 +200,7 @@ function PmsLayout() {
 
         <div className="shell__body">
           <header className="top">
-            <Link to="/pms" className="top__brand" aria-label="Nirvana Stays home">n</Link>
+            <Link to="/pms" className="top__brand" aria-label="Nirvana Stays home"><img src="/nirvanastays-mark.svg" alt="" /></Link>
 
             <form className="top__search" role="search" onSubmit={(e) => e.preventDefault()}>
               <div className="top__search-field">
