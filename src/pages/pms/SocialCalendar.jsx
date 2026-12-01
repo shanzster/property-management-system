@@ -18,7 +18,7 @@ import {
 import { isCeo } from '../../data/roles';
 import { memberFor, MEMBER } from '../../data/team';
 import { usePublishStatus, publishNow } from '../../services/publish';
-import { fmtPostTime, fmtPostWhen, fmtTimePair, zoneOf, zoneLabel, placeOf, wallClock, fromWallClock, PH_ZONE, fmtTimeIn } from '../../utils/zones';
+import { fmtPostTime, fmtPostWhen, fmtTimePair, zoneOf, zoneLabel, placeOf, wallClock, fromWallClock, fmtTimeIn } from '../../utils/zones';
 import { useOpenDates } from '../../services/hospitable';
 import { findBanned, voiceFor } from '../../utils/voice';
 import { rewriteCaption } from '../../services/rewrite';
@@ -676,11 +676,15 @@ function SocialCalendar() {
    * zone. Each shown post carries its real instant in `real`; anything the
    * grids hand back (a click, a drop) is converted back with fromWallClock.
    */
-  const viewZone = home === 'all' ? null : zoneOf(home);
+  // The grid never runs on the team's own (Philippine) clock: that is how posting
+  // times get confused. "All homes" uses Altitude 22's clock (Bethel, Maine); a
+  // single home uses its own.
+  const viewHome = home === 'all' ? 'a22' : home;
+  const viewZone = zoneOf(viewHome);
   const nowReal = useNow();
-  const now = viewZone ? wallClock(nowReal, viewZone) : nowReal;
-  const toView = (p) => (viewZone ? { ...p, start: wallClock(p.start, viewZone), real: p.start } : p);
-  const fromView = (wall) => (viewZone ? fromWallClock(wall, viewZone) : wall);
+  const now = wallClock(nowReal, viewZone);
+  const toView = (p) => ({ ...p, start: wallClock(p.start, viewZone), real: p.start });
+  const fromView = (wall) => fromWallClock(wall, viewZone);
   const scopedView = useMemo(() => scoped.map(toView), [scoped, viewZone]); // eslint-disable-line react-hooks/exhaustive-deps
   const [statusFilter, setStatusFilter] = useState(null);
   const campaignFilter = params.get('campaign') || null;
@@ -763,7 +767,7 @@ function SocialCalendar() {
   };
   const moveDay = (id, day) => {
     const post = posts.find((p) => p.id === id);
-    if (post) { const base = viewZone ? wallClock(post.start, viewZone) : post.start; moveTo(id, at(day, base.getHours(), base.getMinutes())); }
+    if (post) { const base = wallClock(post.start, viewZone); moveTo(id, at(day, base.getHours(), base.getMinutes())); }
   };
   const remove = (id) => {
     const post = posts.find((p) => p.id === id);
@@ -965,11 +969,10 @@ function SocialCalendar() {
               {view === 'monthly' && 'Drag a pill to another day, click a day to open it.'}
               {view === 'daily' && 'Click a card to open it.'}
             </span>
-            <span className={`soc-clock ${viewZone ? `soc-clock--${home}` : ''}`} title={viewZone ? `The grid runs on ${placeOf(home)} time. Post times are shown as ${zoneLabel(viewZone)} with the Philippine equivalent.` : 'All homes: the grid runs on your own clock. Pick one home to see its day.'}>
+            <span className={`soc-clock soc-clock--${viewHome}`} title={`The grid, the day list and the month all run on ${placeOf(viewHome)} time (${zoneLabel(viewZone)}), never on the Philippine clock. Each post also shows its PH equivalent.${home === 'all' ? ' Pick Samaya to see its day on Sedona time.' : ''}`}>
               <Icon name="clock" size={12} />
-              {viewZone
-                ? <><strong>{placeOf(home)} now</strong> {fmtTimePair(nowReal, viewZone)}</>
-                : <><strong>Now</strong> {fmtTimeIn(nowReal, PH_ZONE)} PH · {fmtTimeIn(nowReal, zoneOf('a22'))} Bethel · {fmtTimeIn(nowReal, zoneOf('samaya'))} Sedona</>}
+              <strong>{placeOf(viewHome)} now</strong> {fmtTimePair(nowReal, viewZone)}
+              {home === 'all' && <span className="muted"> · Sedona {fmtTimeIn(nowReal, zoneOf('samaya'))}</span>}
             </span>
           </div>
           <div className="hstack">
@@ -988,7 +991,7 @@ function SocialCalendar() {
           </div>
         </div>
 
-        {view === 'weekly' && <WeekGrid anchor={anchor} posts={visible} onOpen={(p) => setOpenId(p.id)} onCreate={create} onMove={moveTo} avail={avail} now={now} tzLabel={viewZone ? `${placeOf(home)} ${zoneLabel(viewZone)}` : null} />}
+        {view === 'weekly' && <WeekGrid anchor={anchor} posts={visible} onOpen={(p) => setOpenId(p.id)} onCreate={create} onMove={moveTo} avail={avail} now={now} tzLabel={`${placeOf(viewHome)} ${zoneLabel(viewZone)}`} />}
         {view === 'daily' && <DayList anchor={anchor} posts={visible} onOpen={(p) => setOpenId(p.id)} onCreate={create} />}
         {view === 'monthly' && <MonthGrid anchor={anchor} posts={visible} onPick={(d) => { setAnchor(d); setView('daily'); }} onMoveDay={moveDay} avail={avail} now={now} />}
 
