@@ -10,6 +10,7 @@ import { memberFor } from '../../data/team';
 import { startPresence, useUnread } from '../../data/chatStore';
 import { useSocialPosts, awaitingApproval } from '../../data/socialStore';
 import { useAlerts, useAlertWatcher } from '../../services/alerts';
+import { useInstall, promptInstall } from '../../services/install';
 import { APPROVAL_QUEUE } from '../../data/ops';
 import './pms-theme.css';
 import './PmsLayout.css';
@@ -41,6 +42,8 @@ function PmsLayout() {
   const [scope, setScope] = useState(scopes[0]);
   const [query, setQuery] = useState('');
   const [skin, setSkin] = useState(readSkin);
+  const [iosHelp, setIosHelp] = useState(false);
+  const install = useInstall();
   const me = memberFor(user);
   const unread = useUnread(me);
   const waitingPosts = awaitingApproval(useSocialPosts()).length;
@@ -145,6 +148,36 @@ function PmsLayout() {
               </div>
             ))}
           </nav>
+
+          {install.available && (
+            <button
+              type="button"
+              className="side__install"
+              onClick={async () => {
+                if (install.canPrompt) {
+                  const r = await promptInstall();
+                  if (r === 'accepted') setDrawer(false);
+                } else {
+                  setIosHelp((v) => !v);
+                }
+              }}
+              aria-expanded={install.ios ? iosHelp : undefined}
+              title="Put the PMS on your home screen or desktop. It opens full screen, without the browser bar."
+            >
+              <span className="side__link-icon"><Icon name="download" size={15} /></span>
+              <span className="side__install-main">
+                <span className="side__install-label">Install app</span>
+                <span className="side__install-sub">{install.ios ? 'Add to Home Screen' : 'Home screen, full screen'}</span>
+              </span>
+            </button>
+          )}
+          {install.available && install.ios && iosHelp && (
+            <ol className="side__ios">
+              <li>Tap <strong>Share</strong> in Safari (the square with the arrow).</li>
+              <li>Choose <strong>Add to Home Screen</strong>.</li>
+              <li>Tap <strong>Add</strong>. Nirvana opens like an app.</li>
+            </ol>
+          )}
 
           <div className="side__foot">
             <Link to={accountTo} className="side__user" title={week ? 'Open my scorecard' : 'Settings'}>
