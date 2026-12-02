@@ -27,6 +27,8 @@ async function call(path, init) {
 
 export const mediaConfig = () => call('/api/media/config');
 export const listMedia = (folder) => call(`/api/media?folder=${encodeURIComponent(folder)}`);
+/** Plan, credits used this month, storage and the per-file caps. */
+export const mediaUsage = () => call('/api/media/usage');
 
 /** Delete one Cloudinary asset by public id. Resolves false (never throws) when the API or Cloudinary is off. */
 export async function deleteMedia(publicId) {

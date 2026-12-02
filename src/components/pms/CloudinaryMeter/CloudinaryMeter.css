@@ -1,0 +1,9 @@
+.cm-line { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; font-size: 0.72rem; margin-bottom: 0.6rem; }
+.cm-line .cm-bar { width: 90px; }
+.cm-bar { display: inline-block; height: 8px; width: 100%; border-radius: 4px; background: color-mix(in srgb, var(--cc-text) 10%, transparent); overflow: hidden; vertical-align: middle; }
+.cm-bar__fill { display: block; height: 100%; border-radius: 4px; min-width: 2px; }
+.cm-bar__fill--green { background: var(--cc-green); }
+.cm-bar__fill--yellow { background: var(--cc-yellow); }
+.cm-bar__fill--coral { background: var(--cc-coral); }
+.cm-big { font-size: 1.4rem; letter-spacing: -0.02em; margin-bottom: 0.4rem; }
+.cm-big strong { font-weight: 500; }

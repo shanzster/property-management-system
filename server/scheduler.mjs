@@ -45,10 +45,11 @@ export async function publishOne(post) {
       status: 'published',
       publishedAt: stamp(),
       platformPostId: result.id,
+      ...(result.ids ? { storyIds: result.ids } : {}),
       permalink: result.permalink ?? null,
       error: null,
       attempts,
-      log: logLine(post, `Published to ${post.platform}${result.permalink ? ` ${result.permalink}` : ''}`),
+      log: logLine(post, `Published to ${post.platform}${result.count > 1 ? ` as ${result.count} stories in sequence` : ''}${result.permalink ? ` ${result.permalink}` : ''}`),
     };
   } catch (err) {
     state.failed += 1;
@@ -56,6 +57,7 @@ export async function publishOne(post) {
     return {
       status: retry ? 'scheduled' : 'failed',
       error: err.message,
+      ...(Array.isArray(err.partial) && err.partial.length ? { storyIds: err.partial, permalink: post.permalink ?? null } : {}),
       attempts,
       log: logLine(post, `${retry ? 'Retrying after' : 'Failed:'} ${err.message}`),
     };
@@ -112,13 +114,18 @@ export function startScheduler() {
   setInterval(runOnce, INTERVAL_MS).unref();
 }
 
+/** What the auto-poster is doing: publishers on, the last run, counts. */
+export function publishStatus() {
+  return { publishers: publisherStatus(), firestore: Boolean(db), intervalMs: INTERVAL_MS, ...state };
+}
+
 /** Route handler. Returns true when it handled the request. */
 export async function handlePublish(req, res, { json, readBody }) {
   const url = new URL(req.url, 'http://localhost');
   if (!url.pathname.startsWith('/api/publish')) return false;
 
   if (req.method === 'GET' && url.pathname === '/api/publish/status') {
-    json(res, 200, { publishers: publisherStatus(), firestore: Boolean(db), ...state });
+    json(res, 200, publishStatus());
     return true;
   }
   if (req.method === 'POST' && url.pathname === '/api/publish') {

@@ -9,7 +9,9 @@ import { personFor, scorecard } from '../../data/scorecards';
 import { memberFor } from '../../data/team';
 import { startPresence, useUnread } from '../../data/chatStore';
 import { useSocialPosts, awaitingApproval } from '../../data/socialStore';
+import { useShifts } from '../../data/timeStore';
 import { useAlerts, useAlertWatcher } from '../../services/alerts';
+import { usePublishStatus } from '../../services/publish';
 import { useInstall, promptInstall } from '../../services/install';
 import { APPROVAL_QUEUE } from '../../data/ops';
 import './pms-theme.css';
@@ -47,10 +49,14 @@ function PmsLayout() {
   const me = memberFor(user);
   const unread = useUnread(me);
   const waitingPosts = awaitingApproval(useSocialPosts()).length;
+  const onShift = useShifts().filter((s) => !s.outAt).length;
 
   // Slack-style presence: a heartbeat while the PMS is open, so the team sees who is active.
   useEffect(() => startPresence(memberFor(user)), [user?.username]); // eslint-disable-line react-hooks/exhaustive-deps
-  useAlertWatcher(me, navigate);
+  // Polling the publisher from the layout matters on Vercel: there is no background loop there,
+  // and a due post goes out when any open PMS tab asks for this status. So the site being open is enough.
+  const pub = usePublishStatus();
+  useAlertWatcher(me, navigate, pub.publishers);
   const alerts = useAlerts();
 
   useEffect(() => {
@@ -89,11 +95,11 @@ function PmsLayout() {
   const accountTo = isCeo(user) ? '/pms/settings' : '/pms/scorecard';
   const alertTitle = !alerts.supported ? 'This browser cannot show desktop notifications'
     : alerts.permission === 'denied' ? 'Notifications are blocked for this site. Allow them in the browser site settings.'
-      : alerts.on ? 'Desktop alerts on: new chat messages and approvals pop up while the PMS is open in any tab. Click to turn off.'
+      : alerts.on ? 'Desktop alerts on: new chat messages, approvals and posts that are due pop up while the PMS is open in any tab. Click to turn off.'
         : 'Turn on desktop alerts for chat messages and approvals. No Firebase Cloud Messaging needed; works while a PMS tab is open.';
   const quick = QUICK_BY_ROLE[role] ?? QUICK_BY_ROLE.ceo;
   const tabs = TABS_BY_ROLE[role] ?? TABS_BY_ROLE.ceo;
-  const countFor = (it) => (it.live === 'chat' ? unread.total : it.live === 'approvals' ? APPROVAL_QUEUE.length + waitingPosts : it.count);
+  const countFor = (it) => (it.live === 'chat' ? unread.total : it.live === 'approvals' ? APPROVAL_QUEUE.length + waitingPosts : it.live === 'time' ? onShift : it.count);
   const toneFor = (it) => (it.live === 'chat' ? (unread.mentions ? 'coral' : 'yellow') : it.tone);
   const personId = personFor(user);
   const week = personId ? scorecard(personId, 0) : null;

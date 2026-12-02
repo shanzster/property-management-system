@@ -9,6 +9,7 @@
  *   /api/publish/*       auto-posting (Threads, Instagram, Facebook), see server/scheduler.mjs
  *   /api/hospitable/*    live properties and reservations, see server/hospitable.mjs
  *   /api/klaviyo/*       email marketing numbers, read only, see server/klaviyo.mjs
+ *   /api/meta/*          Instagram + Facebook Page stats, social inbox and replies, Meta Ads, see server/meta.mjs
  *   /api/chat/*          Claude daily digest of each chat channel, see server/chatdigest.mjs
  *   /api/sop/*           "Ask the SOPs": answers from the SOP library with citations, see server/sop.mjs
  *   GET  /api/health
@@ -21,11 +22,13 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { handleMedia, mediaEnabled } from './media.mjs';
-import { handlePublish, runOnce as publishDue } from './scheduler.mjs';
-import { publisherStatus } from './publishers.mjs';
-import { handleHospitable, hospitableEnabled } from './hospitable.mjs';
-import { handleKlaviyo, klaviyoEnabled } from './klaviyo.mjs';
-import { handleChat, digestIfDue } from './chatdigest.mjs';
+import { handlePublish, runOnce as publishDue, publishStatus } from './scheduler.mjs';
+import { publisherStatus, autoPostOff } from './publishers.mjs';
+import { handleHospitable, hospitableEnabled, hospitableStatus } from './hospitable.mjs';
+import { handleKlaviyo, klaviyoEnabled, klaviyoStatus } from './klaviyo.mjs';
+import { handleMeta, metaEnabled, metaStatus } from './meta.mjs';
+import { handleGoogle, googleEnabled, searchConsoleEnabled, ga4Enabled, googleStatus } from './google.mjs';
+import { handleChat, digestIfDue, digestStatus } from './chatdigest.mjs';
 import { handleSop, sopEnabled } from './sop.mjs';
 import { z } from 'zod';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
@@ -158,12 +161,32 @@ export async function handle(req, res) {
     if (req.url.startsWith('/api/publish/status')) await publishDue().catch(() => {});
     if (req.url.startsWith('/api/chat/digest/status')) await digestIfDue().catch(() => {});
   }
-  if (req.method === 'GET' && req.url === '/api/health') return json(res, 200, { ok: true, model: MODEL, media: mediaEnabled, publishers: publisherStatus(), hospitable: hospitableEnabled, klaviyo: klaviyoEnabled, sop: sopEnabled });
+  if (req.method === 'GET' && req.url === '/api/health') return json(res, 200, { ok: true, model: MODEL, media: mediaEnabled, publishers: publisherStatus(), hospitable: hospitableEnabled, klaviyo: klaviyoEnabled, meta: metaEnabled, google: { enabled: googleEnabled, searchConsole: searchConsoleEnabled, ga4: ga4Enabled }, sop: sopEnabled });
+  if (req.method === 'GET' && req.url === '/api/agents') {
+    // Every background worker's state in one call, for the office view.
+    const safe = (fn) => { try { return fn(); } catch (err) { return { error: err.message }; } };
+    return json(res, 200, {
+      now: new Date().toISOString(),
+      anthropic: Boolean((process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || '').trim()),
+      model: MODEL,
+      serverless: SERVERLESS,
+      publisher: { ...safe(publishStatus), autoPostOff: autoPostOff() },
+      meta: safe(metaStatus),
+      klaviyo: safe(klaviyoStatus),
+      hospitable: safe(hospitableStatus),
+      google: safe(googleStatus),
+      digest: safe(digestStatus),
+      sop: { enabled: sopEnabled },
+      media: { enabled: mediaEnabled },
+    });
+  }
   if (await handleSop(req, res, { json, readBody })) return undefined;
   if (await handleMedia(req, res, { json, readBody })) return undefined;
   if (await handlePublish(req, res, { json, readBody })) return undefined;
   if (await handleHospitable(req, res, { json })) return undefined;
   if (await handleKlaviyo(req, res, { json })) return undefined;
+  if (await handleMeta(req, res, { json, readBody })) return undefined;
+  if (await handleGoogle(req, res, { json, readBody })) return undefined;
   if (await handleChat(req, res, { json, readBody })) return undefined;
   if (req.method === 'POST' && req.url === '/api/summarize') {
     try {

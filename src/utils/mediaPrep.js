@@ -1,21 +1,27 @@
 /**
  * Prepare a photo or video for a post before anything leaves the browser.
  *
- *   prepareMedia(file) -> { kind, name, type, blob, preview, width, height, duration, originalBytes, bytes }
+ *   prepareMedia(file) -> { kind, name, type, blob, preview, width, height, duration, originalBytes, bytes, reencoded? }
  *
- * Images are resized to at most MAX_EDGE on the long side and re-encoded as
- * JPEG (PNG stays PNG only when it is small, to keep transparency). The
- * `preview` is a small JPEG data URL (about 30 KB) stored on the post itself,
- * so the calendar shows the frame even when Cloudinary is not configured.
- * Videos are not re-encoded in the browser; we grab a poster frame for the
- * preview and upload the file as it is.
+ * The file itself is kept as it is: photos and videos upload byte for byte,
+ * so what reaches Instagram is what Sean exported. The only thing made here is
+ * the `preview`, a small JPEG data URL (about 30 KB) stored on the post, so the
+ * calendar shows the frame even when Cloudinary is not configured.
+ *
+ * One exception: Cloudinary's plan caps an image at IMAGE_MAX_BYTES and
+ * IMAGE_MAX_PX. A photo over either limit is re-encoded once as a full-size
+ * JPEG at quality 0.95 (scaled only if it is over the pixel cap), and the tile
+ * says so. Videos over VIDEO_MAX_BYTES cannot be uploaded at all.
  */
 
-const MAX_EDGE = 2048;
-const JPEG_QUALITY = 0.85;
+/** Cloudinary Free plan limits, read from the account on 2026-12-03. */
+export const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+export const IMAGE_MAX_PX = 25_000_000;
+export const VIDEO_MAX_BYTES = 100 * 1024 * 1024;
+
+const FALLBACK_QUALITY = 0.95;
 const PREVIEW_EDGE = 480;
 const PREVIEW_QUALITY = 0.7;
-const KEEP_PNG_UNDER = 400 * 1024;
 
 export const isImage = (file) => /^image\//.test(file.type);
 export const isVideo = (file) => /^video\//.test(file.type);
@@ -48,23 +54,37 @@ const toBlob = (canvas, type, quality) => new Promise((resolve, reject) => canva
 async function prepareImage(file) {
   const url = URL.createObjectURL(file);
   try {
-    const img = await loadImage(url);
-    const full = fit(img.naturalWidth, img.naturalHeight, MAX_EDGE);
-    const keepPng = file.type === 'image/png' && file.size <= KEEP_PNG_UNDER && full.w === img.naturalWidth;
-    const blob = keepPng ? file : await toBlob(draw(img, full.w, full.h), 'image/jpeg', JPEG_QUALITY);
-    const small = fit(img.naturalWidth, img.naturalHeight, PREVIEW_EDGE);
+    let img;
+    try {
+      img = await loadImage(url);
+    } catch {
+      // The browser cannot decode this format (HEIC in Chrome, for one). Upload the
+      // original anyway; Cloudinary reads it and the tile shows its thumbnail once it is up.
+      return { kind: 'image', name: file.name, type: file.type, blob: file, preview: null, width: null, height: null, duration: null, originalBytes: file.size, bytes: file.size };
+    }
+    const w = img.naturalWidth; const h = img.naturalHeight;
+    const small = fit(w, h, PREVIEW_EDGE);
     const preview = draw(img, small.w, small.h).toDataURL('image/jpeg', PREVIEW_QUALITY);
+    const overPx = w * h > IMAGE_MAX_PX;
+    if (file.size <= IMAGE_MAX_BYTES && !overPx) {
+      return { kind: 'image', name: file.name, type: file.type, blob: file, preview, width: w, height: h, duration: null, originalBytes: file.size, bytes: file.size };
+    }
+    // Over the plan's cap: one full-size JPEG at 0.95, scaled only if over the pixel cap.
+    const scale = overPx ? Math.sqrt(IMAGE_MAX_PX / (w * h)) : 1;
+    const fw = Math.max(1, Math.floor(w * scale)); const fh = Math.max(1, Math.floor(h * scale));
+    const blob = await toBlob(draw(img, fw, fh), 'image/jpeg', FALLBACK_QUALITY);
     return {
       kind: 'image',
-      name: file.name.replace(/\.[a-z0-9]+$/i, keepPng ? '.png' : '.jpg'),
-      type: keepPng ? 'image/png' : 'image/jpeg',
+      name: file.name.replace(/\.[a-z0-9]+$/i, '.jpg'),
+      type: 'image/jpeg',
       blob,
       preview,
-      width: full.w,
-      height: full.h,
+      width: fw,
+      height: fh,
       duration: null,
       originalBytes: file.size,
       bytes: blob.size,
+      reencoded: overPx ? `over ${IMAGE_MAX_PX / 1e6} megapixels, scaled to ${fw}×${fh} JPEG 95` : `over ${fmtBytes(IMAGE_MAX_BYTES)}, saved as full-size JPEG 95`,
     };
   } finally {
     URL.revokeObjectURL(url);
@@ -96,10 +116,13 @@ function prepareVideo(file) {
   });
 }
 
-/** Compress (images) or inspect (videos) one file. Throws for anything else. */
+/** Read one file: a preview for both, the original bytes kept. Throws for anything else, or a video over the plan cap. */
 export function prepareMedia(file) {
   if (isImage(file)) return prepareImage(file);
-  if (isVideo(file)) return prepareVideo(file);
+  if (isVideo(file)) {
+    if (file.size > VIDEO_MAX_BYTES) return Promise.reject(new Error(`${fmtBytes(file.size)}: videos up to ${fmtBytes(VIDEO_MAX_BYTES)} on the current Cloudinary plan. Export it shorter or at a lower bitrate.`));
+    return prepareVideo(file);
+  }
   return Promise.reject(new Error(`${file.name}: only photos and videos.`));
 }
 

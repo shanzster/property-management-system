@@ -1,7 +1,10 @@
 import { Link } from 'react-router-dom';
 import Icon from '../../components/pms/Icon/Icon';
 import Panel from '../../components/pms/Panel/Panel';
+import ShiftCard from '../../components/pms/ShiftCard/ShiftCard';
+import ReportHighlights from '../../components/pms/ReportHighlights/ReportHighlights';
 import { useAuth } from '../../context/AuthContext';
+import { memberFor } from '../../data/team';
 import { greeting, fmtTime12, isToday, addDays, startOfWeek } from '../../utils/dates';
 import { PLATFORM, STATUS, CADENCE, PLATFORMS } from '../../data/social';
 import { useSocialPosts } from '../../data/socialStore';
@@ -14,9 +17,10 @@ import { PROPERTIES } from '../../data/pms';
 import { PLACES, seasonFor } from '../../data/places';
 import { useHomesLive, useOpenDates } from '../../services/hospitable';
 import { useKlaviyo } from '../../services/klaviyo';
+import { useMeta } from '../../services/meta';
 import { PROPS as SOCIAL_PROPS } from '../../data/social';
 import { useWeather, describeWeather, localTime } from '../../hooks/useWeather';
-import { fmtShort, money } from '../../utils/format';
+import { fmtShort, money, num } from '../../utils/format';
 import './Dashboard.css';
 import './Home.css';
 
@@ -48,7 +52,8 @@ function MarketingHome() {
   const cadenceTotal = Object.values(CADENCE).reduce((s, n) => s + n, 0);
   const gaps = PLATFORMS.reduce((s, pl) => s + Math.max(0, CADENCE[pl.id] - weekPosts.filter((p) => p.platform === pl.id).length), 0);
   const todayPosts = POSTS.filter((p) => isToday(p.start)).sort((a, b) => a.start - b.start);
-  const openInbox = INBOX.filter((i) => i.open);
+  const meta = useMeta();
+  const openInbox = (meta.status === 'live' && meta.data ? meta.data.inbox.map((i) => ({ ...i, receivedAt: new Date(i.receivedAt) })) : INBOX).filter((i) => i.open);
   const overSla = openInbox.filter((i) => hoursSince(i.receivedAt) > 24);
   const spend = CAMPAIGNS.reduce((s, c) => s + (c.spend ?? 0), 0);
   const conv = CAMPAIGNS.reduce((s, c) => s + (c.conversions ?? 0), 0);
@@ -175,6 +180,8 @@ function MarketingHome() {
           </Panel>
         </div>
 
+        <ReportHighlights tone="white" />
+
         <div className="dash-split">
           <div>
             <div className="section-head">
@@ -225,6 +232,24 @@ function MarketingHome() {
       </div>
 
       <aside className="page__rail">
+        <ShiftCard member={memberFor(user)} compact />
+        {(() => {
+          const ig = meta.status === 'live' ? meta.data?.instagram : null;
+          const t = ig?.totals?.d28 ?? {};
+          return (
+            <Panel tone="white" title="Socials · 28 days" sub={ig ? `${ig.handle} · live from Meta` : 'Instagram, live from Meta when the API is up'} action={<Link to="/pms/analytics" className="link" style={{ fontSize: '0.74rem' }}>Analytics</Link>}>
+              {!ig && <div className="muted" style={{ fontSize: '0.78rem' }}>{meta.status === 'loading' || meta.status === 'idle' ? 'Asking Meta…' : 'Not connected right now.'}</div>}
+              {ig && (
+                <div className="home-socials">
+                  <div><strong className="tabular">{num(t.views ?? 0)}</strong><small>views</small></div>
+                  <div><strong className="tabular">{num(t.total_interactions ?? 0)}</strong><small>engagement</small></div>
+                  <div><strong className="tabular">{num(t.reach ?? 0)}</strong><small>reach</small></div>
+                  <div><strong className="tabular">+{num(ig.newFollowers28 ?? 0)}</strong><small>followers</small></div>
+                </div>
+              )}
+            </Panel>
+          );
+        })()}
         <Panel tone="pink" shape="heart" className="home-score">
           <div className="eyebrow" style={{ color: 'var(--cc-text-2)' }}>Your week so far</div>
           <div className="home-score__row">

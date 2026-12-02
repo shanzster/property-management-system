@@ -99,7 +99,7 @@ If you already made the app for Threads, reuse it. Otherwise:
 
 1. Still on the `nirvana-pms` system user, click **Generate new token**.
 2. **App:** Nirvana PMS.
-3. **Token expiration:** **Never**.
+3. **Token expiration:** **Never**. (The token pasted on 2026-12-02 was made with the 60-day option: `debug_token` shows it expiring **2027-01-31**. Regenerate it with Never before then and paste the new value over `META_PAGE_ACCESS_TOKEN` locally and in Vercel.)
 4. **Permissions:** tick these and nothing else.
 
    Pages:
@@ -195,7 +195,8 @@ Instagram and Facebook direct messages need Meta App Review for `instagram_manag
 | `.env` key | Used by | Tile or page |
 |---|---|---|
 | `KLAVIYO_API_KEY` | `server/klaviyo.mjs` (to build) | Email (Klaviyo) tile, Email marketing page, CRM contacts, Scorecard open rate |
-| `META_PAGE_ACCESS_TOKEN` | `server/publishers.mjs` (built), `server/inbox.mjs` (to build), ads later | Auto-posting, Social inbox tile, Social inbox page, Ads page |
+| `META_PAGE_ACCESS_TOKEN` | `server/publishers.mjs` (auto-posting), `server/meta.mjs` (inbox, account stats, Meta Ads; built 2026-12-02) | Auto-posting, Social inbox page, Marketing home "Needs a reply", Ads page |
+| `META_AD_ACCOUNT_ID` | `server/meta.mjs` | Optional. The Ads page reads Meta campaigns once the System User can see an ad account: assign it under Business settings → System users → Assign assets → Ad accounts, or paste the `act_…` id here. As of 2026-12-02 no ad account was assigned, so the Ads page still shows sample Meta rows. |
 | `FB_PAGE_ID` | same | Facebook posting and comments |
 | `IG_USER_ID` | same | Instagram posting, comments, mentions, insights |
 

@@ -10,6 +10,7 @@ import { useHomeLive } from '../../services/hospitable';
 import { useWeather, describeWeather, localTime } from '../../hooks/useWeather';
 import { fmtShort, money } from '../../utils/format';
 import { useMedia, thumbUrl } from '../../services/media';
+import CloudinaryMeter from '../../components/pms/CloudinaryMeter/CloudinaryMeter';
 import './brand-fonts.css';
 import './HomeDetail.css';
 
@@ -257,6 +258,7 @@ function PhotoLibrary({ brand }) {
         )
         : <span className="muted" style={{ fontSize: '0.72rem' }}>{photos.length} frames</span>}
     >
+      {live && <CloudinaryMeter compact />}
       {live && photos.length === 0 && <div className="empty">Nothing in this folder yet. Upload the first frames.</div>}
       <div className="hd-photos">
         {photos.map((p) => (

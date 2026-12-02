@@ -119,13 +119,13 @@ export function UploadBox({ items, onChange, folder = 'brand', compact = false, 
         patch(id, { preparing: false, error: err.message });
         continue;
       }
-      patch(id, { preparing: false, preview: prepared.preview, width: prepared.width, height: prepared.height, duration: prepared.duration, bytes: prepared.bytes, originalBytes: prepared.originalBytes, name: prepared.name, uploading: cloud !== false, localUrl: prepared.kind === 'video' ? URL.createObjectURL(prepared.blob) : null });
+      patch(id, { preparing: false, preview: prepared.preview, width: prepared.width, height: prepared.height, duration: prepared.duration, bytes: prepared.bytes, originalBytes: prepared.originalBytes, name: prepared.name, reencoded: prepared.reencoded ?? null, uploading: cloud !== false, localUrl: prepared.kind === 'video' ? URL.createObjectURL(prepared.blob) : null });
       if (cloud === false) continue;
       try {
         const upload = new File([prepared.blob], prepared.name, { type: prepared.type });
         const r = await uploadMedia(upload, folder);
         const cloudId = r.public_id ?? null;
-        patch(id, { uploading: false, url: r.secure_url ?? r.url ?? null, cloudId, kind: r.resource_type === 'video' ? 'video' : prepared.kind });
+        patch(id, { uploading: false, url: r.secure_url ?? r.url ?? null, cloudId, kind: r.resource_type === 'video' ? 'video' : prepared.kind, format: r.format ?? null, bytes: r.bytes ?? prepared.bytes, width: r.width ?? prepared.width, height: r.height ?? prepared.height });
         onUploaded?.(cloudId);
       } catch (err) {
         patch(id, { uploading: false, error: err.offline ? 'Kept locally (API off).' : err.message });
@@ -163,7 +163,7 @@ export function UploadBox({ items, onChange, folder = 'brand', compact = false, 
         <Icon name="image" size={18} />
         <span className="upbox__text">
           <strong>Drop photos or videos</strong> or click to choose
-          <span className="muted"> · compressed here first{cloud === false ? ' · Cloudinary off, previews only' : cloud ? ` · saved to ${folder}, deleted there when removed here` : ''}</span>
+          <span className="muted"> · originals kept, nothing is compressed{cloud === false ? ' · Cloudinary off, previews only' : cloud ? ` · saved to ${folder}, deleted there when removed here` : ''}</span>
         </span>
       </button>
       <input ref={inputRef} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
@@ -186,8 +186,9 @@ export function UploadBox({ items, onChange, folder = 'brand', compact = false, 
                 ? <img src={m.preview ?? thumbUrl(m, 300, 225)} alt="" />
                 : <span className="upbox__blank"><Icon name={m.kind === 'video' ? 'video' : 'image'} size={18} /></span>}
               {m.kind === 'video' && <span className="upbox__badge"><Icon name="video" size={10} /> {m.duration ? `${Math.round(m.duration)}s` : 'video'}</span>}
-              {(m.preparing || m.uploading) && <span className="upbox__state">{m.preparing ? 'Compressing…' : 'Uploading…'}</span>}
+              {(m.preparing || m.uploading) && <span className="upbox__state">{m.preparing ? 'Reading…' : 'Uploading…'}</span>}
               {m.error && <span className="upbox__state upbox__state--err">{m.error}</span>}
+              {m.reencoded && !m.error && <span className="upbox__state upbox__state--warn" title={m.reencoded}>Re-encoded: {m.reencoded}</span>}
               {!m.preparing && !m.uploading && !m.error && (
                 <span className="upbox__size">{m.originalBytes && m.originalBytes !== m.bytes ? `${fmtBytes(m.originalBytes)} → ` : ''}{fmtBytes(m.bytes)}{m.url ? '' : ' · local'}</span>
               )}
@@ -309,9 +310,62 @@ function Carousel({ frames, ratio, className = '' }) {
   );
 }
 
+const STORY_MS = 4000;
+
+/**
+ * A story with several frames, the way Instagram plays it: a segment per frame
+ * along the top, auto-advance every few seconds, hover to pause, tap the left
+ * third to go back or anywhere else to go forward.
+ */
+function StoryFrames({ frames, children }) {
+  const [i, setI] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const n = Math.max(1, frames.length);
+  const idx = Math.min(i, n - 1);
+  useEffect(() => {
+    if (paused || n < 2) return undefined;
+    const t = setTimeout(() => setI((x) => (x + 1) % n), STORY_MS);
+    return () => clearTimeout(t);
+  }, [idx, paused, n]);
+  const tap = (e) => {
+    if (n < 2) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const back = e.clientX - r.left < r.width / 3;
+    setI((x) => (back ? Math.max(0, x - 1) : (x + 1) % n));
+  };
+  return (
+    <span className="mk__story" role="group" aria-label={`Story frame ${idx + 1} of ${n}`} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onClick={tap}>
+      <Frame m={frames[idx]} className="mk__frame--916">
+        {children}
+        <span className="mk__storybar">
+          {Array.from({ length: n }).map((_, k) => (
+            <i key={k} className={k < idx ? 'is-done' : k === idx ? 'is-on' : ''}>
+              {k === idx && n > 1 && <span key={`${idx}-${paused}`} style={{ animationDuration: `${STORY_MS}ms`, animationPlayState: paused ? 'paused' : 'running' }} />}
+            </i>
+          ))}
+        </span>
+        {n > 1 && <span className="mk__count mk__count--story">{idx + 1}/{n}</span>}
+      </Frame>
+    </span>
+  );
+}
+
 function InstagramMock({ home, handle, frames, caption, hashtags, format }) {
   const vertical = format === 'reel' || format === 'story';
   const first = frames[0];
+  if (format === 'story') {
+    return (
+      <div className="mk mk--phone">
+        <StoryFrames frames={frames}>
+          <span className="mk__overlay mk__overlay--ig mk__overlay--story">
+            <span className="mk__row"><Avatar home={home} /> <strong>{handle}</strong> <span className="muted" style={{ color: '#ddd' }}>now</span></span>
+            <span className="mk__overlay-text"><Text caption={caption} hashtags={hashtags} limit={90} tagClass="mk__tags mk__tags--light" /></span>
+          </span>
+        </StoryFrames>
+        <span className="mk__story-note">{frames.length > 1 ? `${frames.length} frames · one story each, in this order` : 'One frame · drop more to make a sequence'}</span>
+      </div>
+    );
+  }
   if (vertical) {
     return (
       <div className="mk mk--phone">
@@ -326,7 +380,6 @@ function InstagramMock({ home, handle, frames, caption, hashtags, format }) {
             <span><Icon name="send" size={22} /></span>
             <span><Icon name="more" size={22} /></span>
           </span>
-          {format === 'story' && <span className="mk__storybar"><span /></span>}
         </Frame>
       </div>
     );

@@ -34,10 +34,21 @@ That matches "open the website and it loads". No 24-hour processes.
    CLOUDINARY_API_KEY
    CLOUDINARY_API_SECRET
    CLOUDINARY_FOLDER=nirvana
-   ANTHROPIC_API_KEY
+   META_PAGE_ACCESS_TOKEN
+   IG_USER_ID
+   FB_PAGE_ID
+   META_AD_ACCOUNT_ID            (blank until the ad account is assigned)
+   AUTO_POST                     (blank = auto-posting on; "off" to publish by hand)
+   ANTHROPIC_API_KEY             (blank for now)
+   GOOGLE_SERVICE_ACCOUNT_JSON   (one line; blank until the Google setup is done)
+   GSC_SITE_URL
+   GA4_PROPERTY_ID
    CHAT_DIGEST_HOUR=17
    CHAT_DIGEST_TZ=America/New_York
    ```
+   The quick way is Settings → Environment Variables → Import .env and pick your local `.env`. Leave `VITE_API_BASE` blank on Vercel (the API is the same origin) and ignore `API_PORT` there. A blank value is fine for anything marked blank above.
+
+   **Auto-posting on Vercel.** The function has no background loop. A scheduled post goes out when any open PMS tab asks the API for the publisher's status, which every page does once a minute. So keep the PMS open in a tab and posts go out on time; close every tab and they wait until one opens.
    Add `THREADS_*`, `IG_USER_ID`, `FB_PAGE_ID`, `META_PAGE_ACCESS_TOKEN` when you have them. Leave `VITE_API_BASE` unset: the API is on the same domain.
 3. **Redeploy.** Deployments → ⋯ → Redeploy. `VITE_*` values are baked in at build time, so every change to them needs a redeploy. Server-side values take effect on the next request.
 4. **Check** `https://<your-site>/api/health`. Expect `hospitable`, `klaviyo` and `media` to be `true`.

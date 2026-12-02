@@ -32,3 +32,30 @@
 .inb-report__cell { display: flex; flex-direction: column; line-height: 1.15; }
 .inb-report__cell strong { font-size: 0.82rem; font-weight: 600; }
 .inb-report__cell small { font-size: 0.62rem; color: var(--cc-text-2); }
+
+/* ---------- live inbox (Meta) ---------- */
+
+.inb-context {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.6rem 0 0.2rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--cc-r-tile);
+  background: color-mix(in srgb, var(--cc-raise) 55%, transparent);
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.78rem;
+}
+.inb-context:hover { background: color-mix(in srgb, var(--cc-raise) 75%, transparent); }
+.inb-context img { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; flex: none; }
+.inb-context__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.inb-context__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.inb-msg__time { display: block; font-size: 0.66rem; color: var(--cc-muted); margin-top: 2px; }
+.inb-error { font-size: 0.76rem; color: var(--cc-red-text); margin-top: 0.4rem; }
+.inb-sample td { opacity: 0.6; }
+.inb-thumb { width: 32px; height: 32px; object-fit: cover; border-radius: 6px; flex: none; }
+
+.inb-window { display: flex; align-items: center; gap: 0.5rem; font-size: 0.74rem; line-height: 1.4; padding: 0.5rem 0.7rem; border-radius: var(--cc-r-tile); background: color-mix(in srgb, var(--cc-yellow) 22%, transparent); margin-bottom: 0.5rem; }
+.inb-window > span { flex: 1; }
+.inb-window .btn { flex: none; }

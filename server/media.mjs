@@ -4,6 +4,7 @@
  *   GET  /api/media/config          { enabled, cloudName, folder }
  *   GET  /api/media?folder=a22      { items: [{ id, url, width, height, format, bytes, createdAt, caption, tags }] }
  *   POST /api/media/sign {folder, caption?}   signed params for a direct browser upload
+ *   GET  /api/media/usage           plan, credits used this month, storage, per-file caps
  *   DELETE /api/media?id=<public_id>
  *
  * Keys come from CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET
@@ -12,7 +13,8 @@
 import { v2 as cloudinary } from 'cloudinary';
 
 const ROOT = (process.env.CLOUDINARY_FOLDER || 'nirvana').replace(/^\/+|\/+$/g, '');
-const HOMES = new Set(['a22', 'samaya', 'brand']);
+// 'reports' holds the files dropped on the Reports page (PDFs, sheets, screenshots).
+const HOMES = new Set(['a22', 'samaya', 'brand', 'reports']);
 
 const enabled = Boolean(
   process.env.CLOUDINARY_URL || (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET)
@@ -31,7 +33,7 @@ export const mediaEnabled = enabled;
 export const cloudName = () => cloudinary.config().cloud_name ?? null;
 
 function folderFor(home) {
-  if (!HOMES.has(home)) throw Object.assign(new Error(`Unknown home "${home}". Use a22, samaya or brand.`), { status: 400 });
+  if (!HOMES.has(home)) throw Object.assign(new Error(`Unknown folder "${home}". Use a22, samaya, brand or reports.`), { status: 400 });
   return `${ROOT}/${home}`;
 }
 
@@ -77,6 +79,30 @@ export async function deleteMedia(publicId) {
   return { id: publicId, result: res.result };
 }
 
+/**
+ * The account's plan, this month's credits and the per-file caps, so the PMS
+ * shows how close the Free plan is before anything is refused. Cached 10 min.
+ */
+let usageCache = { at: 0, data: null };
+export async function usage() {
+  if (usageCache.data && Date.now() - usageCache.at < 10 * 60 * 1000) return usageCache.data;
+  const u = await cloudinary.api.usage();
+  const gb = (n) => (n ?? 0) / 1073741824;
+  const data = {
+    plan: u.plan ?? null,
+    credits: { used: u.credits?.usage ?? null, limit: u.credits?.limit ?? null, pct: u.credits?.used_percent ?? null },
+    storageGb: gb(u.storage?.usage),
+    bandwidthGb: gb(u.bandwidth?.usage),
+    transformations: u.transformations?.usage ?? null,
+    resources: u.resources ?? null,
+    limits: { imageBytes: u.media_limits?.image_max_size_bytes ?? null, videoBytes: u.media_limits?.video_max_size_bytes ?? null, imagePx: u.media_limits?.image_max_px ?? null },
+    lastUpdated: u.last_updated ?? null,
+    fetchedAt: new Date().toISOString(),
+  };
+  usageCache = { at: Date.now(), data };
+  return data;
+}
+
 /** Route handler. Returns true when it handled the request. */
 export async function handleMedia(req, res, { json, readBody }) {
   const url = new URL(req.url, 'http://localhost');
@@ -91,7 +117,9 @@ export async function handleMedia(req, res, { json, readBody }) {
     return true;
   }
   try {
-    if (req.method === 'GET' && url.pathname === '/api/media') {
+    if (req.method === 'GET' && url.pathname === '/api/media/usage') {
+      json(res, 200, await usage());
+    } else if (req.method === 'GET' && url.pathname === '/api/media') {
       json(res, 200, await listMedia(url.searchParams.get('folder') || ''));
     } else if (req.method === 'POST' && url.pathname === '/api/media/sign') {
       const body = JSON.parse((await readBody(req)) || '{}');

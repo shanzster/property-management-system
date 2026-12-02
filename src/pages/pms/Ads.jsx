@@ -4,6 +4,7 @@ import Panel from '../../components/pms/Panel/Panel';
 import Icon from '../../components/pms/Icon/Icon';
 import { CAMPAIGNS, CREATIVES, SEARCH_TERMS, AD_TARGETS } from '../../data/marketing';
 import { money, num, pct } from '../../utils/format';
+import { useMeta } from '../../services/meta';
 import './Ads.css';
 
 const PLATFORM_LABEL = { google: 'Google Ads', meta: 'Meta Ads' };
@@ -25,15 +26,23 @@ const SCORE_TONE = { Winner: 'green', Watch: 'yellow', Loser: 'coral', Pending: 
 function Ads() {
   const [platform, setPlatform] = useState('all');
   const [negatives, setNegatives] = useState({});
-  const rows = useMemo(() => CAMPAIGNS.map(derive), []);
+  const meta = useMeta();
+  const ads = meta.status === 'live' && meta.data ? meta.data.ads : null;
+  const metaLive = Boolean(ads?.enabled);
+  // Meta campaigns come from the ad account when the System User can see it; Google Ads stays sample until that integration lands.
+  const rows = useMemo(() => {
+    const google = CAMPAIGNS.filter((c) => c.platform === 'google');
+    const metaRows = metaLive ? ads.campaigns : CAMPAIGNS.filter((c) => c.platform === 'meta');
+    return [...metaRows, ...google].map(derive);
+  }, [metaLive, ads]);
   const shown = rows.filter((r) => platform === 'all' || r.platform === platform);
 
   const live = rows.filter((r) => r.status !== 'Needs approval');
   const spend = live.reduce((s, r) => s + r.spend, 0);
   const revenue = live.reduce((s, r) => s + r.revenue, 0);
   const bookings = live.reduce((s, r) => s + r.conversions, 0);
-  const blendedRoas = revenue / spend;
-  const blendedCpb = spend / bookings;
+  const blendedRoas = spend ? revenue / spend : 0;
+  const blendedCpb = bookings ? spend / bookings : 0;
   const winners = rows.filter((r) => r.score === 'Winner');
   const losers = rows.filter((r) => r.score === 'Loser');
 
@@ -42,14 +51,29 @@ function Ads() {
       <div className="page-head">
         <div>
           <h1 className="page-head__title">Ads</h1>
-          <p className="page-head__lede">Google Ads and Meta Ads in one table, scored against the targets in Settings. Read only for now: write actions come in a later phase, and a paid social launch needs an approval record first.</p>
+          <p className="page-head__lede">Google Ads and Meta Ads in one table, scored against the targets in Settings. {metaLive ? `Meta campaigns are live from the ${ads.account.name} ad account (${ads.period}); Google Ads is sample until that integration lands.` : 'Read only for now: write actions come in a later phase, and a paid social launch needs an approval record first.'}</p>
         </div>
         <div className="page-head__tools">
+          {metaLive ? <span className="chip chip--green"><span className="dot dot--live" /> Meta live</span> : <span className="chip chip--yellow" title={ads?.reason ?? meta.note}>Sample data</span>}
           <span className="chip chip--white chip--lg">Targets: {money(AD_TARGETS.costPerBooking)} per booking · {AD_TARGETS.roas}x ROAS</span>
           <Link to="/pms/approvals" className="btn btn--light">Request paid social launch</Link>
-          <button type="button" className="btn btn--icon btn--light" aria-label="Sync now"><Icon name="refresh" size={15} /></button>
+          <button type="button" className="btn btn--icon btn--light" aria-label="Sync now" title="Ask Meta again" onClick={meta.reload} disabled={meta.status === 'loading'}><Icon name="refresh" size={15} /></button>
         </div>
       </div>
+
+      {meta.status === 'live' && ads && !ads.enabled && (
+        <Panel tone="yellow" shape="cross">
+          <div className="eyebrow" style={{ color: 'var(--cc-text-2)' }}>Meta Ads is not reading live yet</div>
+          <div style={{ fontSize: '0.84rem', marginTop: 4 }}>{ads.reason}</div>
+          <div className="muted" style={{ fontSize: '0.74rem', marginTop: 6 }}>Business settings → Users → System users → nirvana-pms → Assign assets → Ad accounts. The page picks it up on the next refresh.</div>
+        </Panel>
+      )}
+      {(meta.status === 'off' || meta.status === 'error') && (
+        <Panel tone="yellow" shape="cross">
+          <div className="eyebrow" style={{ color: 'var(--cc-text-2)' }}>Showing sample campaigns</div>
+          <div style={{ fontSize: '0.84rem', marginTop: 4 }}>{meta.note}</div>
+        </Panel>
+      )}
 
       <div className="grid-4">
         <Panel tone="yellow" shape="cross"><div className="stat"><span className="stat__value">{money(spend)}</span><span className="stat__label">Blended spend MTD</span></div></Panel>
@@ -61,7 +85,7 @@ function Ads() {
       <Panel
         tone="white"
         title="Campaigns"
-        sub="Daily sync · month to date"
+        sub={metaLive ? 'Meta live, month to date · Google sample' : 'Daily sync · month to date'}
         action={
           <div className="seg">
             {[['all', 'Both'], ['google', 'Google'], ['meta', 'Meta']].map(([k, l]) => (
@@ -83,11 +107,11 @@ function Ads() {
                   <td>{r.name}<span className="sub">{r.property}</span></td>
                   <td><span className={`chip chip--${PLATFORM_TONE[r.platform]}`}>{PLATFORM_LABEL[r.platform]}</span></td>
                   <td><span className={`chip ${r.status === 'Active' ? 'chip--green' : r.status === 'Needs approval' ? 'chip--yellow' : 'chip--white'}`}>{r.status}</span></td>
-                  <td className="num">{r.status === 'Needs approval' ? <span className="muted">budget {money(r.budget)}</span> : money(r.spend)}</td>
+                  <td className="num">{r.status === 'Needs approval' ? <span className="muted">budget {money(r.budget)}</span> : <>{money(r.spend)}{r.budget && r.budgetKind ? <span className="sub">{money(r.budget)}/{r.budgetKind === 'daily' ? 'day' : 'total'}</span> : null}</>}</td>
                   <td className="num">{num(r.impressions)}</td>
                   <td className="num">{num(r.clicks)}</td>
                   <td className="num">{pct(r.ctr)}</td>
-                  <td className="num">{r.conversions}</td>
+                  <td className="num">{r.conversions}{r.conversionKind ? <span className="sub">{r.conversionKind}</span> : null}</td>
                   <td className="num">{r.cpb === null ? '—' : money(r.cpb)}</td>
                   <td className="num">{r.roas === null ? '—' : `${r.roas.toFixed(1)}x`}</td>
                   <td><span className={`chip chip--${SCORE_TONE[r.score]}`}>{r.score}</span></td>

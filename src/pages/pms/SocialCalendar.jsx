@@ -97,7 +97,7 @@ function PostCard({ post, compact = false, thumb = false, onOpen, draggable = fa
     >
       <span className="soc-card__top">
         <PlatformMark id={post.platform} size={compact ? 18 : 22} />
-        <span className="soc-card__format"><Icon name={FORMATS[post.format]?.icon ?? 'image'} size={11} /> {FORMATS[post.format]?.label ?? post.format}</span>
+        <span className="soc-card__format"><Icon name={FORMATS[post.format]?.icon ?? 'image'} size={11} /> {FORMATS[post.format]?.label ?? post.format}{post.format === 'story' && post.media?.length > 1 ? ` · ${post.media.length} frames` : ''}</span>
       </span>
       <span className="soc-card__title">{post.title}</span>
       <span className="soc-card__time">{fmtPostTime(post, post.real ?? post.start)} · {post.property.short}</span>
@@ -499,7 +499,7 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
             <dt>Campaign</dt><dd>{post.campaign ?? <span className="muted">none</span>}</dd>
             <dt>Pillar</dt><dd>{pillarOf(post) && PILLAR[pillarOf(post)] ? <><span className={`dot dot--${PILLAR[pillarOf(post)].tone}`} /> {PILLAR[pillarOf(post)].label} <span className="muted">· {PILLAR[pillarOf(post)].job}</span></> : <span className="muted">not set · pick one in Edit</span>}</dd>
             <dt>Owner</dt><dd>{post.owner}</dd>
-            <dt>Media</dt><dd>{post.media?.length ? `${post.media.length} frame${post.media.length === 1 ? '' : 's'} attached` : `${post.assets} asset${post.assets === 1 ? '' : 's'} planned`}</dd>
+            <dt>Media</dt><dd>{post.media?.length ? `${post.media.length} frame${post.media.length === 1 ? '' : 's'} attached${post.format === 'story' && post.media.length > 1 ? ` · goes up as ${post.media.length} stories, in this order` : ''}` : `${post.assets} asset${post.assets === 1 ? '' : 's'} planned`}</dd>
             <dt>Source</dt><dd>{post.ugc ? 'UGC, permission required' : 'Own content'}</dd>
           </dl>
 
@@ -537,6 +537,7 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
             <UploadBox items={post.media ?? []} onChange={(fn) => onPatch({ media: typeof fn === 'function' ? fn(post.media ?? []) : fn })} folder={homeId(post) ?? 'brand'} compact />
             {pickOpen && <MediaPicker post={post} onPatch={onPatch} />}
             {!pickOpen && !post.media?.length && <div className="muted soc-note">No frames attached yet. Drop them above, pick from the library, or paste a Drive link.</div>}
+            {post.format === 'story' && post.media?.length > 0 && <div className="muted soc-note">A story sequence: each frame is published as its own story, in this order, so viewers tap through them like a slideshow. Drag the tiles to reorder. Up to 10 frames.</div>}
           </div>
 
           <div>

@@ -182,6 +182,7 @@
 .side__count--pink { background: var(--cc-pink); color: var(--cc-on-pastel); }
 .side__count--blue { background: var(--cc-blue); color: var(--cc-on-pastel); }
 .side__count--coral { background: var(--cc-coral); color: var(--cc-on-pastel); }
+.side__count--green { background: var(--cc-green); color: var(--cc-on-pastel); }
 .side__link.is-active .side__count { background: var(--cc-ink); color: var(--cc-on-ink); }
 
 /* Foot: who is signed in, this week's score, log out */
@@ -645,6 +646,7 @@
   .tabbar__badge--pink { background: var(--cc-pink); }
   .tabbar__badge--blue { background: var(--cc-blue); }
   .tabbar__badge--coral { background: var(--cc-coral); }
+  .tabbar__badge--green { background: var(--cc-green); }
 
   /* Phones never zoom into a focused field when its text is at least 16px */
   .pms-theme :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], .cdrawer__name), textarea, select) { font-size: 16px; }

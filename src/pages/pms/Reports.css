@@ -1,0 +1,60 @@
+.rp-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1rem; align-items: start; }
+.rp-field { display: flex; flex-direction: column; gap: 0.3rem; }
+.rp-textarea { resize: vertical; min-height: 64px; font-family: inherit; line-height: 1.4; }
+.rp-error { font-size: 0.76rem; color: var(--cc-red-text); }
+.rp-pick { width: auto; max-width: 200px; padding: 0.25rem 1.8rem 0.25rem 0.6rem; font-size: 0.72rem; }
+
+/* ---------- table ---------- */
+
+.rp-table .sub { display: block; font-size: 0.68rem; color: var(--cc-muted); font-weight: 400; }
+.rp-keys { display: flex; gap: 0.9rem; flex-wrap: wrap; }
+.rp-keys > span { display: flex; flex-direction: column; line-height: 1.2; }
+.rp-keys strong { font-weight: 600; font-size: 0.84rem; }
+.rp-keys small { font-size: 0.62rem; color: var(--cc-muted); }
+.rp-store { font-size: 0.72rem; display: flex; align-items: center; gap: 0.9rem; padding: 0.7rem 1rem; border-top: 1px solid var(--cc-line); }
+
+/* ---------- drawer sections ---------- */
+
+.rp-drawer { width: min(520px, calc(100vw - 32px)); }
+.rp-section__head { margin-bottom: 0.35rem; }
+.rp-metrics { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rp-metric { display: grid; grid-template-columns: minmax(0, 1fr) auto 84px; gap: 0.6rem; align-items: center; padding: 0.4rem 0.2rem; border-bottom: 1px solid var(--cc-line); font-size: 0.8rem; }
+.rp-metric:last-child { border-bottom: 0; }
+.rp-metric__label { display: flex; flex-direction: column; }
+.rp-metric__label small { font-size: 0.66rem; color: var(--cc-muted); }
+.rp-metric__value { font-weight: 600; text-align: right; }
+.rp-metric__delta { font-size: 0.7rem; text-align: right; color: var(--cc-muted); }
+.rp-metric__delta.is-good { color: var(--cc-green); }
+.rp-metric__delta.is-bad { color: var(--cc-red-text); }
+.rp-preview { list-style: none; margin: 0.4rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+.rp-preview li { display: flex; gap: 0.6rem; align-items: flex-start; }
+.rp-preview__vals { display: flex; gap: 0.7rem; flex-wrap: wrap; }
+.rp-preview__vals span { display: flex; flex-direction: column; line-height: 1.2; }
+.rp-preview__vals small { font-size: 0.6rem; color: var(--cc-muted); }
+.rp-preview__vals strong { font-size: 0.8rem; font-weight: 600; }
+.rp-file { display: flex; flex-direction: column; gap: 0.6rem; }
+.rp-file__img { width: 100%; border-radius: var(--cc-r-tile); display: block; }
+.rp-file__card { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.7rem; border-radius: var(--cc-r-tile); background: var(--cc-beige); }
+.rp-file .btn { justify-content: center; gap: 0.35rem; }
+
+/* ---------- trend (one series, text in text tokens, recessive grid) ---------- */
+
+.rp-trend__svg { width: 100%; height: auto; display: block; }
+.rp-trend__grid { stroke: var(--cc-line); stroke-width: 1; }
+.rp-trend__line { fill: none; stroke: var(--cc-green); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.rp-trend__dot { fill: var(--cc-green); stroke: var(--cc-paper); stroke-width: 2; transition: r 0.12s ease; }
+.rp-trend__cross { stroke: var(--cc-text-2); stroke-width: 1; stroke-dasharray: 3 3; }
+.rp-trend__axis { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.68rem; color: var(--cc-muted); margin-top: 0.2rem; }
+.rp-trend__tip { color: var(--cc-text); font-size: 0.74rem; text-align: center; }
+
+.rp-now { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; }
+.rp-now li { display: flex; justify-content: space-between; gap: 0.6rem; padding: 0.35rem 0.55rem; border-radius: var(--cc-r-tile); background: var(--cc-paper); }
+.rp-now strong { font-weight: 600; }
+
+/* ---------- toast ---------- */
+
+.rp-toast { position: fixed; left: calc(50% - 60px); bottom: 22px; transform: translateX(-50%); z-index: 60; width: max-content; display: flex; align-items: center; gap: 0.8rem; max-width: min(80vw, 460px); padding: 0.6rem 1rem; border-radius: 999px; background: var(--cc-ink); color: var(--cc-on-ink); font-size: 0.78rem; box-shadow: var(--cc-shadow-float); }
+.rp-toast button { border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+@media (max-width: 1100px) { .rp-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) { .rp-toast { left: 50%; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 32px); } }

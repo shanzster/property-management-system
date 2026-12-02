@@ -64,3 +64,9 @@
 .home-gap:hover .home-gap__dates { text-decoration: underline; text-underline-offset: 3px; }
 .home-gap__dates { font-weight: 600; flex: 1; min-width: 0; }
 .home-gap__meta { color: var(--cc-text-2); font-size: 0.72rem; white-space: nowrap; }
+
+/* "Socials · 28 days" on the Marketing home rail */
+.home-socials { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.home-socials div { display: flex; flex-direction: column; padding: 0.5rem 0.6rem; border-radius: var(--cc-r-tile); background: color-mix(in srgb, var(--cc-raise) 55%, transparent); }
+.home-socials strong { font-size: 1.15rem; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; }
+.home-socials small { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--cc-text-2); }

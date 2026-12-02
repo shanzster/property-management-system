@@ -1,0 +1,138 @@
+.ts-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 1rem;
+  align-items: start;
+}
+
+.ts-field { display: flex; flex-direction: column; gap: 0.3rem; }
+.ts-field .input[type='date'], .ts-field .input[type='time'] { font-family: inherit; }
+.ts-textarea { resize: vertical; min-height: 70px; font-family: inherit; line-height: 1.4; }
+
+.ts-warn {
+  margin-top: 0.6rem;
+  font-size: 0.74rem;
+  line-height: 1.4;
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--cc-r-tile);
+  background: var(--cc-coral-soft);
+  color: var(--cc-red-text);
+}
+
+/* ---------- task lines ---------- */
+
+.ts-tasks { display: flex; flex-direction: column; gap: 0.7rem; }
+.ts-tasks__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.ts-task {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--cc-r-tile);
+  background: var(--cc-beige);
+  font-size: 0.82rem;
+}
+.ts-task__n {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cc-ink);
+  color: var(--cc-on-ink);
+  font-size: 0.66rem;
+  font-weight: 600;
+}
+.ts-task__text { overflow-wrap: anywhere; }
+.ts-task__at { font-size: 0.7rem; font-variant-numeric: tabular-nums; }
+.ts-tasks__add { display: flex; gap: 0.5rem; }
+.ts-tasks__add .input { flex: 1; }
+.ts-tasks__add .btn { white-space: nowrap; gap: 0.3rem; }
+.ts-suggest { display: flex; flex-direction: column; gap: 0.35rem; }
+.ts-suggest__chip { cursor: pointer; border: 1px solid var(--cc-line); }
+.ts-suggest__chip:hover { background: var(--cc-beige-2); }
+
+/* ---------- team cards ---------- */
+
+.ts-person .stat__value { font-size: 1.15rem; }
+.ts-person__open { margin-top: 0.7rem; font-size: 0.74rem; background: none; border: 0; padding: 0; font: inherit; font-size: 0.74rem; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- history ---------- */
+
+.ts-table td { vertical-align: top; }
+.ts-table .sub { display: block; font-size: 0.68rem; color: var(--cc-muted); font-weight: 400; }
+.ts-table__tasks { margin: 0; padding-left: 1rem; font-size: 0.78rem; line-height: 1.45; }
+.ts-row--open td { background: var(--cc-green-soft); }
+.ts-store { font-size: 0.72rem; display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; padding: 0.7rem 1rem; border-top: 1px solid var(--cc-line); }
+.ts-store .link { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+
+/* ---------- earnings ---------- */
+
+.ts-earn { display: flex; flex-direction: column; gap: 0.25rem; }
+.ts-earn__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.75rem;
+  align-items: center;
+  font-size: 0.82rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--cc-r-tile);
+}
+.ts-earn__row > span:nth-child(2) { color: var(--cc-text-2); font-size: 0.76rem; }
+.ts-earn__row strong { font-weight: 600; min-width: 64px; text-align: right; }
+.ts-earn__row .sub { display: block; font-size: 0.68rem; color: var(--cc-muted); }
+.ts-earn__row.is-main { background: color-mix(in srgb, var(--cc-raise) 55%, transparent); font-size: 0.9rem; }
+.ts-earn__row.is-main strong { font-size: 1.1rem; }
+.ts-rate { margin-top: 0.7rem; font-size: 0.76rem; }
+.ts-rate .link { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.ts-rate__input { width: 84px; padding: 0.3rem 0.5rem; }
+
+/* ---------- week bars ---------- */
+
+.ts-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.35rem; height: 120px; align-items: end; }
+.ts-day { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; height: 100%; justify-content: flex-end; }
+.ts-day__hours { font-size: 0.66rem; color: var(--cc-text-2); height: 0.9rem; }
+.ts-day__bar { flex: 1; width: 100%; display: flex; align-items: flex-end; border-radius: 6px; background: var(--cc-beige); overflow: hidden; }
+.ts-day__fill { display: block; width: 100%; background: var(--cc-green); border-radius: 6px; transition: height 0.2s ease; }
+.ts-day.is-today .ts-day__fill { background: var(--cc-yellow); }
+.ts-day.is-today .ts-day__label { color: var(--cc-text); font-weight: 600; }
+.ts-day.is-future .ts-day__bar { opacity: 0.5; }
+.ts-day__label { font-size: 0.66rem; color: var(--cc-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+
+.ts-help { margin: 0; padding-left: 1rem; font-size: 0.78rem; line-height: 1.5; color: var(--cc-text-2); display: flex; flex-direction: column; gap: 0.35rem; }
+.ts-help strong { color: var(--cc-text); }
+
+/* ---------- toast (same shape as the calendar's) ---------- */
+
+.ts-toast {
+  position: fixed;
+  left: calc(50% - 60px);
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: 60;
+  width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  max-width: min(80vw, 460px);
+  padding: 0.6rem 1rem;
+  border-radius: 999px;
+  background: var(--cc-ink);
+  color: var(--cc-on-ink);
+  font-size: 0.78rem;
+  box-shadow: var(--cc-shadow-float);
+  animation: ts-toast-in 0.18s ease-out;
+}
+.ts-toast button { border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@keyframes ts-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+@media (max-width: 1100px) {
+  .ts-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 860px) {
+  .ts-toast { left: 50%; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 32px); }
+  .ts-task { grid-template-columns: 22px minmax(0, 1fr) auto; }
+  .ts-task__at { display: none; }
+}

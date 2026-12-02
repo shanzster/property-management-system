@@ -10,13 +10,19 @@
  * the limit is that a closed browser gets nothing (that would need a server
  * push or an email).
  *
- *   const alerts = useAlerts();        // { supported, on, permission, toggle }
- *   useAlertWatcher(me, navigate);     // mount once in the layout
+ * Posts: the watcher also keeps an eye on the content calendar. Fifteen
+ * minutes before a scheduled post it says so; at the minute it is due it says
+ * "going out now" when a publisher is on for that platform, or "time to post
+ * it by hand" when none is; then "posted" or "failed" when the result lands.
+ *
+ *   const alerts = useAlerts();                 // { supported, on, permission, toggle }
+ *   useAlertWatcher(me, navigate, publishers);  // mount once in the layout
  */
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useMessages, CHANNEL, mentions } from '../data/chatStore';
 import { useSocialPosts } from '../data/socialStore';
 import { isCeo } from '../data/roles';
+import { PLATFORM } from '../data/social';
 
 const KEY = 'nirvana:alerts-on';
 export const supported = typeof window !== 'undefined' && 'Notification' in window;
@@ -56,19 +62,60 @@ function show(title, body, to, navigate, tag) {
   if (!snapshot().on) return;
   try {
     const n = new Notification(title, { body, tag, icon: '/icons/icon-192.png', silent: false });
-    n.onclick = () => { window.focus(); if (to && navigate) navigate(to); n.close(); };
+    n.onclick = () => { window.focus(); if (to && /^https?:/.test(to)) window.open(to, '_blank', 'noopener'); else if (to && navigate) navigate(to); n.close(); };
   } catch {
     /* some browsers only allow notifications from a service worker */
   }
 }
 
-/** Watches chat and approvals for `me` and shows a desktop notification for anything new since the page opened. */
-export function useAlertWatcher(me, navigate) {
+const HEADS_UP_MS = 15 * 60000;
+const platformLabel = (p) => PLATFORM[p.platform]?.label ?? p.platform;
+
+/**
+ * Watches chat, approvals and the calendar for `me` and shows a desktop
+ * notification for anything new since the page opened. `publishers` is the
+ * API's { instagram: true, ... } map, so a due post can say whether it goes
+ * out on its own or needs a hand.
+ */
+export function useAlertWatcher(me, navigate, publishers = {}) {
   const messages = useMessages();
   const posts = useSocialPosts();
   const since = useRef(Date.now());
   const seen = useRef(new Set());
   const approvals = useRef(new Map()); // post id -> last approval/review stamp we told the user about
+  const told = useRef(new Map()); // post id -> the last stage we announced: soon | due | published | failed
+  const [tick, setTick] = useState(0);
+  useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 30000); return () => clearInterval(t); }, []);
+
+  useEffect(() => {
+    if (!me) return;
+    const now = Date.now();
+    posts.forEach((p) => {
+      if (!p.start) return;
+      const start = p.start.getTime();
+      const stage = told.current.get(p.id);
+      const to = `/pms/social?post=${p.id}`;
+      if (p.status === 'scheduled') {
+        const auto = Boolean(publishers?.[p.platform]);
+        if (start <= now && stage !== 'due') {
+          told.current.set(p.id, 'due');
+          // a post that was already due when the tab opened is handled by the calendar, not by a late alert
+          if (start < since.current - HEADS_UP_MS) return;
+          show(auto ? `Going out now on ${platformLabel(p)}` : `Time to post on ${platformLabel(p)}`, auto ? `“${p.title}” is being published.` : `“${p.title}” is due now. Post it by hand and mark it published.`, to, navigate, `post-${p.id}`);
+        } else if (start > now && start - now <= HEADS_UP_MS && !stage) {
+          told.current.set(p.id, 'soon');
+          const mins = Math.max(1, Math.round((start - now) / 60000));
+          show(`${platformLabel(p)} post in ${mins} min`, auto ? `“${p.title}” goes out on its own at ${p.start.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : `“${p.title}” needs posting by hand at ${p.start.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`, to, navigate, `post-${p.id}`);
+        }
+      } else if (p.status === 'published' && p.publishedAt && p.publishedAt.getTime() > since.current && stage !== 'published') {
+        told.current.set(p.id, 'published');
+        show(`Posted on ${platformLabel(p)}`, `“${p.title}” is live.`, p.permalink || to, navigate, `post-${p.id}`);
+      } else if (p.status === 'failed' && stage !== 'failed' && (start > since.current - HEADS_UP_MS)) {
+        told.current.set(p.id, 'failed');
+        show(`${platformLabel(p)} post failed`, p.error ? p.error.slice(0, 160) : `“${p.title}” did not go out. Open it to see why.`, to, navigate, `post-${p.id}`);
+      }
+    });
+  }, [posts, me, navigate, publishers, tick]);
 
   useEffect(() => {
     if (!me) return;

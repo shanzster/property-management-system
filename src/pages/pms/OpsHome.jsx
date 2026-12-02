@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
 import Icon from '../../components/pms/Icon/Icon';
 import Panel from '../../components/pms/Panel/Panel';
+import ShiftCard from '../../components/pms/ShiftCard/ShiftCard';
 import { useAuth } from '../../context/AuthContext';
+import { memberFor } from '../../data/team';
 import { greeting } from '../../utils/dates';
 import { TODAY_BOARD, TURNOVERS, INCIDENT_LIST, URGENCY, APPROVAL_QUEUE, TASKS, PRIORITY, PROPS } from '../../data/ops';
 import { scorecard, COMMENTS, AUTHORS, weekKey } from '../../data/scorecards';
@@ -161,6 +163,7 @@ function OpsHome() {
       </div>
 
       <aside className="page__rail">
+        <ShiftCard member={memberFor(user)} compact />
         <Panel tone="yellow" shape="cross" className="home-score">
           <div className="eyebrow" style={{ color: 'var(--cc-text-2)' }}>Your week so far</div>
           <div className="home-score__row">

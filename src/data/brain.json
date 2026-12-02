@@ -1,0 +1,1650 @@
+{
+ "nodes": [
+  {
+   "id": "README-01_company",
+   "label": "README",
+   "region": "01_company",
+   "kind": "readme",
+   "lock": false,
+   "purpose": "Folder guide for 01_company: Who we are, goals, tools, decisions.",
+   "read": "When you enter this folder.",
+   "drive": "1EHNdm_G1fRim_ifeuFzevjAbFIh3oOfPcEEfq8bajxA"
+  },
+  {
+   "id": "README-02_brand",
+   "label": "README",
+   "region": "02_brand",
+   "kind": "readme",
+   "lock": false,
+   "purpose": "Folder guide for 02_brand: How we talk; one file per brand.",
+   "read": "When you enter this folder.",
+   "drive": "1PJQtXWqHbc3hOLICSz5Hgedh8H0MTKLeBpnLkAZ3aEk"
+  },
+  {
+   "id": "README-03_properties",
+   "label": "README",
+   "region": "03_properties",
+   "kind": "readme",
+   "lock": false,
+   "purpose": "Folder guide for 03_properties: One fact file and one upsell file per house.",
+   "read": "When you enter this folder.",
+   "drive": "1rOGHZd6YZRkGmB4JyykefU3arbCPefHNg5MM35zjI-M"
+  },
+  {
+   "id": "README-04_marketing",
+   "label": "README",
+   "region": "04_marketing",
+   "kind": "readme",
+   "lock": false,
+   "purpose": "Folder guide for 04_marketing: Strategy, channels, social, direct booking, creators, campaigns.",
+   "read": "When you enter this folder.",
+   "drive": "1QRuIRovhPjzcwnokpxgYlxeiPXNzdKMkIXVZnVq5eNk"
+  },
+  {
+   "id": "README-05_guest-experience",
+   "label": "README",
+   "region": "05_guest-experience",
+   "kind": "readme",
+   "lock": false,
+   "purpose": "Folder guide for 05_guest-experience: Hospitality standard, guest journey, guest communication.",
+   "read": "When you enter this folder.",
+   "drive": "18MV39b8-8v0ARPpMQxGXAVlf66lApBII0o9YTZX1TL0"
+  },
+  {
+   "id": "README-06_operations",
+   "label": "README",
+   "region": "06_operations",
+   "kind": "readme",
+   "lock": false,
+   "purpose": "Folder guide for 06_operations: Operations overview with SOP links; how we write SOPs.",
+   "read": "When you enter this folder.",
+   "drive": "1WTlfYzaOd71sookCO2uAwDBIVr-Sv28F91sB1hWuOs8"
+  },
+  {
+   "id": "README-07_team",
+   "label": "README",
+   "region": "07_team",
+   "kind": "readme",
+   "lock": false,
+   "purpose": "Folder guide for 07_team: How we talk to each other, roles, hiring.",
+   "read": "When you enter this folder.",
+   "drive": "1ZfvqFM3wchxBR1hYxuwcAgSdOlWm2IUdYecm2mqW8Ds"
+  },
+  {
+   "id": "README-08_finance-and-legal",
+   "label": "README",
+   "region": "08_finance-and-legal",
+   "kind": "readme",
+   "lock": false,
+   "purpose": "Folder guide for 08_finance-and-legal: Banks and QuickBooks, pricing, entities and legal.",
+   "read": "When you enter this folder.",
+   "drive": "1rbJWaWZ0vqdhdE_bB830ChHJEqSwKieZEg424-VoJBk"
+  },
+  {
+   "id": "README-09_growth",
+   "label": "README",
+   "region": "09_growth",
+   "kind": "readme",
+   "lock": false,
+   "purpose": "Folder guide for 09_growth: How we launch; acquisitions.",
+   "read": "When you enter this folder.",
+   "drive": "19-u8SCX__AD7pCG-jCL6CI0DbQXQLtZwcxkYK8FVVwA"
+  },
+  {
+   "id": "README-99_archive",
+   "label": "README",
+   "region": "99_archive",
+   "kind": "readme",
+   "lock": false,
+   "purpose": "Folder guide for 99_archive: Old versions and past activity logs.",
+   "read": "When you enter this folder.",
+   "drive": "1zoAYx70tVVUTgKGBLXLIWBXhwKLky64KCbA0U0pX78w"
+  },
+  {
+   "id": "AGENTS.md",
+   "label": "AGENTS",
+   "region": "root",
+   "kind": "root",
+   "lock": true,
+   "lockNote": null,
+   "purpose": "Read first, every session: what the brain is, read order, folder map, rules.",
+   "read": "Always, at the start of every session.",
+   "sources": "Written by the founders.",
+   "drive": "1lOexGbknHpHh18XHCmpkhnJsUJsW4SbWrxq0JMvLY-k"
+  },
+  {
+   "id": "DRIVE-MAP.md",
+   "label": "DRIVE-MAP",
+   "region": "root",
+   "kind": "root",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "Where every real file lives in the NirvanaStay shared drive, outside the brain.",
+   "read": "When you need an actual file: a photo, SOP, contract, sheet or quote.",
+   "sources": "PLEASE READ- Google Drive organization structure (09 AI Documents).",
+   "drive": "1BqZJboehndvLUbkAZ5GxsL7nJ-7jsx61pkza0tLeMKM"
+  },
+  {
+   "id": "PROJECTS.md",
+   "label": "PROJECTS",
+   "region": "root",
+   "kind": "root",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "Every Claude, Grok and ChatGPT project, its workspace folder, and the brain files it loads.",
+   "read": "Right after AGENTS.md, to find what your project should load.",
+   "sources": "Founders.",
+   "drive": "1tOQBZDG8G6jtC1dQaHfOp797nkrPDyia5L3yXCe-fKI"
+  },
+  {
+   "id": "BRAIN-RULES.md",
+   "label": "BRAIN-RULES",
+   "region": "root",
+   "kind": "root",
+   "lock": true,
+   "lockNote": null,
+   "purpose": "File format, lock list, nightly sync, approvals and the update-line rule.",
+   "read": "Before writing or proposing any change to the brain.",
+   "sources": "Written by the founders.",
+   "drive": "1qQGMCn-O2SCLBGTTT12ZxAdGFZ-sOOtqCfGIy7bItjw"
+  },
+  {
+   "id": "ACTIVITY-LOG.md",
+   "label": "ACTIVITY-LOG",
+   "region": "root",
+   "kind": "root",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "The one log every tool writes to. The nightly sync reads it and posts its summary and proposals here.",
+   "read": "Whenever you do or propose something; the nightly sync reads it every night.",
+   "sources": "Every AI tool and team member.",
+   "drive": "1aiVrDU_RSwTm2ZPdak2Tt7EmQfB-hA436gQz1jE8D70"
+  },
+  {
+   "id": "company-overview.md",
+   "label": "company-overview",
+   "region": "01_company",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "Entities, mission, portfolio, goals, KPIs and glossary of tags and terms.",
+   "read": "For any question about who we are, what we own, or what we're aiming for.",
+   "sources": "Business Brain Design Session FINAL (2026-10-23); 2025 financial reports (summary level only).",
+   "drive": "17fB0BXLGoGFj0ZAr9jbenamasP8QRsi3afAl7RnfRMc"
+  },
+  {
+   "id": "tools-and-systems.md",
+   "label": "tools-and-systems",
+   "region": "01_company",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "Every platform we use, what it's for, who owns it, and which one is the source of truth.",
+   "read": "Before using or recommending a tool, or when data conflicts between two systems.",
+   "sources": "Tech stack audit (Klaviyo, StayFi, Webflow, Hospitable, GoDaddy, ManyChat, ClickUp, PriceLabs, Happy Guest, QuickBooks).",
+   "drive": "1APTgMLOLcaGhnB2cMbsz9pa29HZh3YSG41hEukb6ths"
+  },
+  {
+   "id": "decisions-and-lessons.md",
+   "label": "decisions-and-lessons",
+   "region": "01_company",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "Settled decisions and lessons learned, each with date, reason and who decided.",
+   "read": "Before reopening a question, or when you need to know why something is the way it is.",
+   "sources": "ACTIVITY-LOG approvals; meeting notes; founder decisions.",
+   "drive": "1B30qrGQcrS9_tYbHRT180cBhQDQjNjFwPo8UGafhLuQ"
+  },
+  {
+   "id": "how-we-talk.md",
+   "label": "how-we-talk",
+   "region": "02_brand",
+   "kind": "file",
+   "lock": true,
+   "lockNote": null,
+   "purpose": "Writing rules every brand inherits: tone principles, words we use and avoid, formatting.",
+   "read": "Before writing anything public or guest-facing, together with the brand file for that brand.",
+   "sources": "Founders; brand guidelines for each brand.",
+   "drive": "1s8ajEyZpV-aenmE6vA-N6TJNE8oh3RT0RCwk1pjwroE"
+  },
+  {
+   "id": "brand-umbrella.md",
+   "label": "brand-umbrella",
+   "region": "02_brand",
+   "kind": "file",
+   "lock": true,
+   "lockNote": "Lock once the umbrella brand is final; editable until then.",
+   "purpose": "The parent (umbrella) brand's voice and visuals. In development.",
+   "read": "When writing for the parent brand, or deciding how the houses sit under it.",
+   "sources": "Umbrella brand work in progress (Polished Code / The Weber Co. proposal).",
+   "drive": "1C8laIuwpOyKhwxsKkErEP-dONcLECCYGfrpQlgPZ-h0"
+  },
+  {
+   "id": "brand-samaya.md",
+   "label": "brand-samaya",
+   "region": "02_brand",
+   "kind": "file",
+   "lock": true,
+   "lockNote": null,
+   "purpose": "Samaya's voice and visuals in short form, linking to the full brand guideline PDF.",
+   "read": "Before writing or designing anything for Samaya.",
+   "sources": "Samaya Sedona Brand Guidelines PDF (02 Marketing & Media / Samaya / Brand Guidelines).",
+   "drive": "17HGa7qRxIWGy67UqI-dP1UA5GfEb3ob7-LzjLHE5oOM"
+  },
+  {
+   "id": "brand-altitude-22.md",
+   "label": "brand-altitude-22",
+   "region": "02_brand",
+   "kind": "file",
+   "lock": true,
+   "lockNote": null,
+   "purpose": "Altitude 22's voice and visuals in short form, linking to the full brand guideline.",
+   "read": "Before writing or designing anything for Altitude 22.",
+   "sources": "Altitude 22 brand guidelines (02 Marketing & Media / Altitude 22 / BRAND ASSETS).",
+   "drive": "1LQLrq6KDx_qOcWBb9IcLJVpp2_tq2uPA0C9C5d_p81U"
+  },
+  {
+   "id": "brand-yash-personal.md",
+   "label": "brand-yash-personal",
+   "region": "02_brand",
+   "kind": "file",
+   "lock": true,
+   "lockNote": null,
+   "purpose": "Yash's personal brand voice, kept separate from the house brands.",
+   "read": "Before writing personal-brand posts or bios.",
+   "sources": "Personal Brand folder (02_Marketing workspace).",
+   "drive": "1PFvP25TrTA5yEoicz_ZND7YmwjiKebT-uNtDR-pijQI"
+  },
+  {
+   "id": "samaya.md",
+   "label": "samaya",
+   "region": "03_properties",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "Lean core facts for Samaya Sedona (205 Grounds Dr), synced from 03 SOPs & Policies / 03_References.",
+   "read": "For any question about Samaya Sedona (205 Grounds Dr).",
+   "sources": "SAM - Property Brain; REFERENCE - SAM - Property Profile and Refresh Summary; 12 Properties / 205 Grounds Dr - Samaya.",
+   "drive": "1aVeG3l2B5q6GkSVl5K4cU7R3AaYKko8uTUiVZMUK3fY"
+  },
+  {
+   "id": "altitude-22.md",
+   "label": "altitude-22",
+   "region": "03_properties",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "Lean core facts for Altitude 22 (53 E View Dr, Bethel), synced from 03 SOPs & Policies / 03_References.",
+   "read": "For any question about Altitude 22 (53 E View Dr, Bethel).",
+   "sources": "REFERENCE - A22 - House Information; ALTITUDE 22 - PROPERTY PROFILE; 12 Properties / 53 E View Dr - Altitude 22.",
+   "drive": "1l_cPg_Q_jXWDuSdQy03NxCre0ur7XEyRb-qePXMQji4"
+  },
+  {
+   "id": "sylvia-st.md",
+   "label": "sylvia-st",
+   "region": "03_properties",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "Lean core facts for Sylvia St (standard rental), synced from 03 SOPs & Policies / 03_References.",
+   "read": "For any question about Sylvia St (standard rental).",
+   "sources": "Founders; 12 Properties (Sylvia St folder when created).",
+   "drive": "1zhNgP3swbrXPtH5UCHl2bx1iIUyJboEEA1Y_uy71MXs"
+  },
+  {
+   "id": "samaya-upsells.md",
+   "label": "samaya-upsells",
+   "region": "03_properties",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "Samaya's current upsell menu: item, price, partner, how it's offered. Changes often, so kept apart from the fact file.",
+   "read": "When offering, pricing or changing an upsell at Samaya.",
+   "sources": "Samaya upsell menu doc; Happy Guest upsell items.",
+   "drive": "1VzYBcMtbc4ng3Vu9c0Aw5MJxptt_NRS3GU6QrcMA9tw"
+  },
+  {
+   "id": "altitude-22-upsells.md",
+   "label": "altitude-22-upsells",
+   "region": "03_properties",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "Altitude 22's current upsell menu: item, price, partner, how it's offered. Changes often, so kept apart from the fact file.",
+   "read": "When offering, pricing or changing an upsell at Altitude 22.",
+   "sources": "Altitude 22: Guest Upsell Opportunities; Guest Experience Upsell Opportunities; Happy Guest upsell items.",
+   "drive": "1zIx86Cxkdu2490UQ-pDQ0AZlqXEPf95Z99x1gTmtaAk"
+  },
+  {
+   "id": "marketing-strategy.md",
+   "label": "marketing-strategy",
+   "region": "04_marketing",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "Positioning per brand, budget, priorities and marketing KPIs.",
+   "read": "Before planning any marketing work.",
+   "sources": "Vacation Rental Marketing playbook (09 AI Documents / _Skills); founder priorities.",
+   "drive": "18S_tHeeQKNjzZ2PFQyCDlnXywwGLwHyhR8lTEeBBQWo"
+  },
+  {
+   "id": "channels.md",
+   "label": "channels",
+   "region": "04_marketing",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "Registry of every account and listing: social handles, ad accounts, OTA listings, websites, email lists.",
+   "read": "When you need to know where we show up and who owns each account.",
+   "sources": "Account owners; listing URLs.",
+   "drive": "17TMuwvMSJlhtbXUkEN2DSw4gnPIhHzwUlyc-WZzpeSg"
+  },
+  {
+   "id": "social-content.md",
+   "label": "social-content",
+   "region": "04_marketing",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "How we post: content pillars per brand, cadence, platforms, approval flow.",
+   "read": "Before planning or writing social posts.",
+   "sources": "Social Strategy doc (02_SOP LIBRARY); social media manager expectations.",
+   "drive": "1BC030DkrN3YY3NkaA7n9LTTZNkJIj79xZVZK_HuuZ1E"
+  },
+  {
+   "id": "direct-booking.md",
+   "label": "direct-booking",
+   "region": "04_marketing",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "Turning guests into direct bookers: retargeting, past-guest data, contact capture from check-in sources, email and SMS flows.",
+   "read": "When working on retargeting, past guests, or the guest contact list.",
+   "sources": "HostBuddy Alternative Build Plan (2026-11-15); Klaviyo Flow Guide; Guest Profiles sheet (06 Guests).",
+   "drive": "12fMXYB0PM0Mu2RU2nXB7v0oTWIs0MDUKy1xva2DiNkA"
+  },
+  {
+   "id": "influencers-and-creators.md",
+   "label": "influencers-and-creators",
+   "region": "04_marketing",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "How we find creators, the agreements we use, how we pitch them, their goals, and the content guide for each house.",
+   "read": "When finding, signing or briefing a creator or influencer.",
+   "sources": "Outreach to Magazines Letters; creator agreements (11 Legal & Insurance).",
+   "drive": "1H523YRFdKMluwhMYUe8GN4zThLbYEqyUN-vEXWByPec"
+  },
+  {
+   "id": "campaigns.md",
+   "label": "campaigns",
+   "region": "04_marketing",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "Live and upcoming campaigns: goal, dates, budget, status, owner.",
+   "read": "When starting, checking or reporting on a campaign.",
+   "sources": "ClickUp; ad platforms.",
+   "drive": "1yeFwV559uNNDf_8pkkukrIcCvGemjVIADE621xkif3g"
+  },
+  {
+   "id": "hospitality-standard.md",
+   "label": "hospitality-standard",
+   "region": "05_guest-experience",
+   "kind": "file",
+   "lock": true,
+   "lockNote": null,
+   "purpose": "The Four Seasons bar, made specific: what every guest must feel and receive at every house.",
+   "read": "Before designing any guest touchpoint, or judging whether something is good enough.",
+   "sources": "Founders.",
+   "drive": "1O895Nb-b-ypDmKm1pNhGKiLo0UdtvvfWbTT0zIzje3E"
+  },
+  {
+   "id": "guest-journey.md",
+   "label": "guest-journey",
+   "region": "05_guest-experience",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "The spine of the guest experience: each stage, from inquiry to return, with what happens, which message or upsell fires, who owns it, and links to the detailed docs.",
+   "read": "When changing anything a guest experiences, or checking what happens at a given stage.",
+   "sources": "Hospitable messaging rules; upsell menus; Olive Jar Guest Journey Map; check-in/out SOPs.",
+   "drive": "1f2MVlyOFvxw9gh-7B3NchvULZieCN04kRuFQBaOgvng"
+  },
+  {
+   "id": "guest-communication.md",
+   "label": "guest-communication",
+   "region": "05_guest-experience",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "How we handle guest conversations: response times, escalation, what we never say, review replies, and links to the message templates.",
+   "read": "Before replying to a guest or a review.",
+   "sources": "MESSAGING RESPONSE-TIME SOP; Escalation SOP; Guest Requests & Complaints SOP; Handling Guest Reviews SOP.",
+   "drive": "1MvniXuSaPMHZtE8YPRLjLt02ItH0jaVX4ZaYWNuJX40"
+  },
+  {
+   "id": "operations-overview.md",
+   "label": "operations-overview",
+   "region": "06_operations",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "Short summary of each operations area, each linking to its SOP: turnovers, inspections, maintenance, restocking, vendors, inbox, crisis escalation.",
+   "read": "For any operations question; follow the link to the SOP for detail.",
+   "sources": "03 SOPs & Policies (01_POLICY LIBRARY, 02_SOP LIBRARY); Vendor Management & Spend Authority SOP; Email Management System; 04 Vendors master sheet.",
+   "drive": "1sX5MkiKA85QfYBXlOZa2NzfHeSQ6rvY2UhTBowreVMg"
+  },
+  {
+   "id": "how-we-write-sops-and-policies.md",
+   "label": "how-we-write-sops-and-policies",
+   "region": "06_operations",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "How SOPs and policies are written, named, approved and stored in 03 SOPs & Policies.",
+   "read": "Before drafting or changing any SOP or policy.",
+   "sources": "SOP & Policy Cleanup Checklist; SOP & Policy Audit (2026-11-16).",
+   "drive": "1ufnQi7kUH-gUF_5E4NEQG3Gq1CJs62MIK16h4UAhaRs"
+  },
+  {
+   "id": "how-we-talk-to-each-other.md",
+   "label": "how-we-talk-to-each-other",
+   "region": "07_team",
+   "kind": "file",
+   "lock": true,
+   "lockNote": null,
+   "purpose": "Internal communication: what goes in Slack vs ClickUp vs email, response times, meetings.",
+   "read": "Before messaging the team or deciding where something belongs.",
+   "sources": "Founders.",
+   "drive": "1hfgyRaA1zjonTdGfIYG71Oy9VmflPD9wnQ43QJFY1F8"
+  },
+  {
+   "id": "team-and-roles.md",
+   "label": "team-and-roles",
+   "region": "07_team",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "Who does what: roles, VA duties, decision rights, spend limits and the meeting rhythm.",
+   "read": "When assigning work, checking who decides, or onboarding someone.",
+   "sources": "VA Master Responsibilities; Vendor Management & Spend Authority SOP.",
+   "drive": "1cOtH3K2QcPevyh6XgOWkXurhLDwEIbnEkPg_LeNJB84"
+  },
+  {
+   "id": "hiring-and-onboarding.md",
+   "label": "hiring-and-onboarding",
+   "region": "07_team",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "How we hire and bring people on: job post, trial task, scorecard, contracts, onboarding checklist.",
+   "read": "When hiring or onboarding anyone, employee or contractor.",
+   "sources": "05 Team & Hiring (onboarding plans, contractor agreements).",
+   "drive": "1eN7dM9eR-fkK5CEjy9QPybgRBwA2uApDMKlFnakVLoo"
+  },
+  {
+   "id": "finance-overview.md",
+   "label": "finance-overview",
+   "region": "08_finance-and-legal",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "Which banks and cards we use and for what, the QuickBooks link, the bookkeeping flow, budgets and approval limits.",
+   "read": "For any money question: where it's paid from, where it's recorded, who approves.",
+   "sources": "QuickBooks; 10 Finance (locked); bookkeeper.",
+   "drive": "1X55ogzV9Z4YEKKzXzDpRXJQFBM9juygrdnx4KJmgOwg"
+  },
+  {
+   "id": "revenue-management.md",
+   "label": "revenue-management",
+   "region": "08_finance-and-legal",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "How we price: PriceLabs setup, minimum stays, seasonality and revenue targets by property.",
+   "read": "Before changing prices, minimum stays or revenue targets.",
+   "sources": "PriceLabs; PriceLabs Reporting SOP; Revenue Meeting Prep.",
+   "drive": "1RkGgS-mNSQI8ORUudxdabOSHhmsYYdi6b0dS_Dzpa0M"
+  },
+  {
+   "id": "legal-and-entities.md",
+   "label": "legal-and-entities",
+   "region": "08_finance-and-legal",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "Business legal in short form: LLCs and what each owns, CPA, lawyer and insurance contacts (roles), agreement list and renewal dates. Documents stay locked in 11 Legal & Insurance.",
+   "read": "For questions about entities, contracts, insurance or who our advisors are.",
+   "sources": "11 Legal & Insurance (locked); 2025 financial reports (entity names).",
+   "drive": "1PMEVE2mOYa7KksJdeORiQtZON7qWFef5LVjz8_8cdV4"
+  },
+  {
+   "id": "how-we-launch.md",
+   "label": "how-we-launch",
+   "region": "09_growth",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "Playbook for launching a property or product, built from the Samaya launch.",
+   "read": "When planning any launch.",
+   "sources": "Samaya pre-launch work; Vacation Rental Marketing launch-and-validation.",
+   "drive": "15AmFg7thl9H87C55yJoxKU9P164XxVJZ3tIgsmLdu1s"
+  },
+  {
+   "id": "acquisitions-playbook.md",
+   "label": "acquisitions-playbook",
+   "region": "09_growth",
+   "kind": "file",
+   "lock": false,
+   "lockNote": null,
+   "purpose": "How we buy: buy box, markets, cash-on-cash targets, underwriting method and deal pipeline stages.",
+   "read": "When finding, underwriting or deciding on a deal.",
+   "sources": "ClickUp Deal Pipeline; past underwriting.",
+   "drive": "1b9h91LcVdBUvx6FzU9mRNFEmVmuVLJ1H4giM0eVZVSI"
+  }
+ ],
+ "edges": [
+  {
+   "s": "AGENTS.md",
+   "t": "README-01_company",
+   "type": "route"
+  },
+  {
+   "s": "README-01_company",
+   "t": "company-overview.md",
+   "type": "route"
+  },
+  {
+   "s": "README-01_company",
+   "t": "tools-and-systems.md",
+   "type": "route"
+  },
+  {
+   "s": "README-01_company",
+   "t": "decisions-and-lessons.md",
+   "type": "route"
+  },
+  {
+   "s": "AGENTS.md",
+   "t": "README-02_brand",
+   "type": "route"
+  },
+  {
+   "s": "README-02_brand",
+   "t": "how-we-talk.md",
+   "type": "route"
+  },
+  {
+   "s": "README-02_brand",
+   "t": "brand-umbrella.md",
+   "type": "route"
+  },
+  {
+   "s": "README-02_brand",
+   "t": "brand-samaya.md",
+   "type": "route"
+  },
+  {
+   "s": "README-02_brand",
+   "t": "brand-altitude-22.md",
+   "type": "route"
+  },
+  {
+   "s": "README-02_brand",
+   "t": "brand-yash-personal.md",
+   "type": "route"
+  },
+  {
+   "s": "AGENTS.md",
+   "t": "README-03_properties",
+   "type": "route"
+  },
+  {
+   "s": "README-03_properties",
+   "t": "samaya.md",
+   "type": "route"
+  },
+  {
+   "s": "README-03_properties",
+   "t": "altitude-22.md",
+   "type": "route"
+  },
+  {
+   "s": "README-03_properties",
+   "t": "sylvia-st.md",
+   "type": "route"
+  },
+  {
+   "s": "README-03_properties",
+   "t": "samaya-upsells.md",
+   "type": "route"
+  },
+  {
+   "s": "README-03_properties",
+   "t": "altitude-22-upsells.md",
+   "type": "route"
+  },
+  {
+   "s": "AGENTS.md",
+   "t": "README-04_marketing",
+   "type": "route"
+  },
+  {
+   "s": "README-04_marketing",
+   "t": "marketing-strategy.md",
+   "type": "route"
+  },
+  {
+   "s": "README-04_marketing",
+   "t": "channels.md",
+   "type": "route"
+  },
+  {
+   "s": "README-04_marketing",
+   "t": "social-content.md",
+   "type": "route"
+  },
+  {
+   "s": "README-04_marketing",
+   "t": "direct-booking.md",
+   "type": "route"
+  },
+  {
+   "s": "README-04_marketing",
+   "t": "influencers-and-creators.md",
+   "type": "route"
+  },
+  {
+   "s": "README-04_marketing",
+   "t": "campaigns.md",
+   "type": "route"
+  },
+  {
+   "s": "AGENTS.md",
+   "t": "README-05_guest-experience",
+   "type": "route"
+  },
+  {
+   "s": "README-05_guest-experience",
+   "t": "hospitality-standard.md",
+   "type": "route"
+  },
+  {
+   "s": "README-05_guest-experience",
+   "t": "guest-journey.md",
+   "type": "route"
+  },
+  {
+   "s": "README-05_guest-experience",
+   "t": "guest-communication.md",
+   "type": "route"
+  },
+  {
+   "s": "AGENTS.md",
+   "t": "README-06_operations",
+   "type": "route"
+  },
+  {
+   "s": "README-06_operations",
+   "t": "operations-overview.md",
+   "type": "route"
+  },
+  {
+   "s": "README-06_operations",
+   "t": "how-we-write-sops-and-policies.md",
+   "type": "route"
+  },
+  {
+   "s": "AGENTS.md",
+   "t": "README-07_team",
+   "type": "route"
+  },
+  {
+   "s": "README-07_team",
+   "t": "how-we-talk-to-each-other.md",
+   "type": "route"
+  },
+  {
+   "s": "README-07_team",
+   "t": "team-and-roles.md",
+   "type": "route"
+  },
+  {
+   "s": "README-07_team",
+   "t": "hiring-and-onboarding.md",
+   "type": "route"
+  },
+  {
+   "s": "AGENTS.md",
+   "t": "README-08_finance-and-legal",
+   "type": "route"
+  },
+  {
+   "s": "README-08_finance-and-legal",
+   "t": "finance-overview.md",
+   "type": "route"
+  },
+  {
+   "s": "README-08_finance-and-legal",
+   "t": "revenue-management.md",
+   "type": "route"
+  },
+  {
+   "s": "README-08_finance-and-legal",
+   "t": "legal-and-entities.md",
+   "type": "route"
+  },
+  {
+   "s": "AGENTS.md",
+   "t": "README-09_growth",
+   "type": "route"
+  },
+  {
+   "s": "README-09_growth",
+   "t": "how-we-launch.md",
+   "type": "route"
+  },
+  {
+   "s": "README-09_growth",
+   "t": "acquisitions-playbook.md",
+   "type": "route"
+  },
+  {
+   "s": "AGENTS.md",
+   "t": "README-99_archive",
+   "type": "route"
+  },
+  {
+   "s": "AGENTS.md",
+   "t": "PROJECTS.md",
+   "type": "route"
+  },
+  {
+   "s": "AGENTS.md",
+   "t": "DRIVE-MAP.md",
+   "type": "route"
+  },
+  {
+   "s": "AGENTS.md",
+   "t": "BRAIN-RULES.md",
+   "type": "route"
+  },
+  {
+   "s": "AGENTS.md",
+   "t": "ACTIVITY-LOG.md",
+   "type": "route"
+  },
+  {
+   "s": "DRIVE-MAP.md",
+   "t": "AGENTS.md",
+   "type": "link"
+  },
+  {
+   "s": "PROJECTS.md",
+   "t": "AGENTS.md",
+   "type": "link"
+  },
+  {
+   "s": "BRAIN-RULES.md",
+   "t": "ACTIVITY-LOG.md",
+   "type": "link"
+  },
+  {
+   "s": "BRAIN-RULES.md",
+   "t": "how-we-write-sops-and-policies.md",
+   "type": "link"
+  },
+  {
+   "s": "ACTIVITY-LOG.md",
+   "t": "BRAIN-RULES.md",
+   "type": "link"
+  },
+  {
+   "s": "company-overview.md",
+   "t": "samaya.md",
+   "type": "link"
+  },
+  {
+   "s": "company-overview.md",
+   "t": "altitude-22.md",
+   "type": "link"
+  },
+  {
+   "s": "company-overview.md",
+   "t": "sylvia-st.md",
+   "type": "link"
+  },
+  {
+   "s": "company-overview.md",
+   "t": "legal-and-entities.md",
+   "type": "link"
+  },
+  {
+   "s": "company-overview.md",
+   "t": "team-and-roles.md",
+   "type": "link"
+  },
+  {
+   "s": "company-overview.md",
+   "t": "brand-umbrella.md",
+   "type": "link"
+  },
+  {
+   "s": "company-overview.md",
+   "t": "revenue-management.md",
+   "type": "link"
+  },
+  {
+   "s": "tools-and-systems.md",
+   "t": "channels.md",
+   "type": "link"
+  },
+  {
+   "s": "tools-and-systems.md",
+   "t": "finance-overview.md",
+   "type": "link"
+  },
+  {
+   "s": "tools-and-systems.md",
+   "t": "operations-overview.md",
+   "type": "link"
+  },
+  {
+   "s": "tools-and-systems.md",
+   "t": "guest-journey.md",
+   "type": "link"
+  },
+  {
+   "s": "decisions-and-lessons.md",
+   "t": "acquisitions-playbook.md",
+   "type": "link"
+  },
+  {
+   "s": "decisions-and-lessons.md",
+   "t": "how-we-launch.md",
+   "type": "link"
+  },
+  {
+   "s": "decisions-and-lessons.md",
+   "t": "company-overview.md",
+   "type": "link"
+  },
+  {
+   "s": "how-we-talk.md",
+   "t": "brand-umbrella.md",
+   "type": "link"
+  },
+  {
+   "s": "how-we-talk.md",
+   "t": "brand-samaya.md",
+   "type": "link"
+  },
+  {
+   "s": "how-we-talk.md",
+   "t": "brand-altitude-22.md",
+   "type": "link"
+  },
+  {
+   "s": "how-we-talk.md",
+   "t": "brand-yash-personal.md",
+   "type": "link"
+  },
+  {
+   "s": "how-we-talk.md",
+   "t": "guest-communication.md",
+   "type": "link"
+  },
+  {
+   "s": "how-we-talk.md",
+   "t": "social-content.md",
+   "type": "link"
+  },
+  {
+   "s": "brand-umbrella.md",
+   "t": "how-we-talk.md",
+   "type": "link"
+  },
+  {
+   "s": "brand-umbrella.md",
+   "t": "company-overview.md",
+   "type": "link"
+  },
+  {
+   "s": "brand-umbrella.md",
+   "t": "brand-samaya.md",
+   "type": "link"
+  },
+  {
+   "s": "brand-umbrella.md",
+   "t": "brand-altitude-22.md",
+   "type": "link"
+  },
+  {
+   "s": "brand-samaya.md",
+   "t": "samaya.md",
+   "type": "link"
+  },
+  {
+   "s": "brand-samaya.md",
+   "t": "how-we-talk.md",
+   "type": "link"
+  },
+  {
+   "s": "brand-samaya.md",
+   "t": "social-content.md",
+   "type": "link"
+  },
+  {
+   "s": "brand-altitude-22.md",
+   "t": "altitude-22.md",
+   "type": "link"
+  },
+  {
+   "s": "brand-altitude-22.md",
+   "t": "how-we-talk.md",
+   "type": "link"
+  },
+  {
+   "s": "brand-altitude-22.md",
+   "t": "social-content.md",
+   "type": "link"
+  },
+  {
+   "s": "brand-yash-personal.md",
+   "t": "how-we-talk.md",
+   "type": "link"
+  },
+  {
+   "s": "brand-yash-personal.md",
+   "t": "social-content.md",
+   "type": "link"
+  },
+  {
+   "s": "samaya.md",
+   "t": "samaya-upsells.md",
+   "type": "link"
+  },
+  {
+   "s": "samaya.md",
+   "t": "brand-samaya.md",
+   "type": "link"
+  },
+  {
+   "s": "samaya.md",
+   "t": "how-we-launch.md",
+   "type": "link"
+  },
+  {
+   "s": "samaya.md",
+   "t": "guest-journey.md",
+   "type": "link"
+  },
+  {
+   "s": "samaya.md",
+   "t": "revenue-management.md",
+   "type": "link"
+  },
+  {
+   "s": "samaya.md",
+   "t": "legal-and-entities.md",
+   "type": "link"
+  },
+  {
+   "s": "samaya.md",
+   "t": "operations-overview.md",
+   "type": "link"
+  },
+  {
+   "s": "altitude-22.md",
+   "t": "altitude-22-upsells.md",
+   "type": "link"
+  },
+  {
+   "s": "altitude-22.md",
+   "t": "brand-altitude-22.md",
+   "type": "link"
+  },
+  {
+   "s": "altitude-22.md",
+   "t": "guest-journey.md",
+   "type": "link"
+  },
+  {
+   "s": "altitude-22.md",
+   "t": "revenue-management.md",
+   "type": "link"
+  },
+  {
+   "s": "altitude-22.md",
+   "t": "legal-and-entities.md",
+   "type": "link"
+  },
+  {
+   "s": "altitude-22.md",
+   "t": "operations-overview.md",
+   "type": "link"
+  },
+  {
+   "s": "sylvia-st.md",
+   "t": "guest-journey.md",
+   "type": "link"
+  },
+  {
+   "s": "sylvia-st.md",
+   "t": "revenue-management.md",
+   "type": "link"
+  },
+  {
+   "s": "sylvia-st.md",
+   "t": "legal-and-entities.md",
+   "type": "link"
+  },
+  {
+   "s": "sylvia-st.md",
+   "t": "operations-overview.md",
+   "type": "link"
+  },
+  {
+   "s": "samaya-upsells.md",
+   "t": "samaya.md",
+   "type": "link"
+  },
+  {
+   "s": "samaya-upsells.md",
+   "t": "guest-journey.md",
+   "type": "link"
+  },
+  {
+   "s": "samaya-upsells.md",
+   "t": "direct-booking.md",
+   "type": "link"
+  },
+  {
+   "s": "altitude-22-upsells.md",
+   "t": "altitude-22.md",
+   "type": "link"
+  },
+  {
+   "s": "altitude-22-upsells.md",
+   "t": "guest-journey.md",
+   "type": "link"
+  },
+  {
+   "s": "altitude-22-upsells.md",
+   "t": "direct-booking.md",
+   "type": "link"
+  },
+  {
+   "s": "marketing-strategy.md",
+   "t": "social-content.md",
+   "type": "link"
+  },
+  {
+   "s": "marketing-strategy.md",
+   "t": "direct-booking.md",
+   "type": "link"
+  },
+  {
+   "s": "marketing-strategy.md",
+   "t": "influencers-and-creators.md",
+   "type": "link"
+  },
+  {
+   "s": "marketing-strategy.md",
+   "t": "campaigns.md",
+   "type": "link"
+  },
+  {
+   "s": "marketing-strategy.md",
+   "t": "channels.md",
+   "type": "link"
+  },
+  {
+   "s": "marketing-strategy.md",
+   "t": "company-overview.md",
+   "type": "link"
+  },
+  {
+   "s": "channels.md",
+   "t": "tools-and-systems.md",
+   "type": "link"
+  },
+  {
+   "s": "channels.md",
+   "t": "social-content.md",
+   "type": "link"
+  },
+  {
+   "s": "channels.md",
+   "t": "direct-booking.md",
+   "type": "link"
+  },
+  {
+   "s": "social-content.md",
+   "t": "how-we-talk.md",
+   "type": "link"
+  },
+  {
+   "s": "social-content.md",
+   "t": "brand-samaya.md",
+   "type": "link"
+  },
+  {
+   "s": "social-content.md",
+   "t": "brand-altitude-22.md",
+   "type": "link"
+  },
+  {
+   "s": "social-content.md",
+   "t": "brand-yash-personal.md",
+   "type": "link"
+  },
+  {
+   "s": "social-content.md",
+   "t": "campaigns.md",
+   "type": "link"
+  },
+  {
+   "s": "social-content.md",
+   "t": "influencers-and-creators.md",
+   "type": "link"
+  },
+  {
+   "s": "direct-booking.md",
+   "t": "guest-journey.md",
+   "type": "link"
+  },
+  {
+   "s": "direct-booking.md",
+   "t": "channels.md",
+   "type": "link"
+  },
+  {
+   "s": "direct-booking.md",
+   "t": "tools-and-systems.md",
+   "type": "link"
+  },
+  {
+   "s": "direct-booking.md",
+   "t": "samaya-upsells.md",
+   "type": "link"
+  },
+  {
+   "s": "direct-booking.md",
+   "t": "altitude-22-upsells.md",
+   "type": "link"
+  },
+  {
+   "s": "influencers-and-creators.md",
+   "t": "legal-and-entities.md",
+   "type": "link"
+  },
+  {
+   "s": "influencers-and-creators.md",
+   "t": "samaya.md",
+   "type": "link"
+  },
+  {
+   "s": "influencers-and-creators.md",
+   "t": "altitude-22.md",
+   "type": "link"
+  },
+  {
+   "s": "influencers-and-creators.md",
+   "t": "social-content.md",
+   "type": "link"
+  },
+  {
+   "s": "influencers-and-creators.md",
+   "t": "campaigns.md",
+   "type": "link"
+  },
+  {
+   "s": "campaigns.md",
+   "t": "marketing-strategy.md",
+   "type": "link"
+  },
+  {
+   "s": "campaigns.md",
+   "t": "how-we-launch.md",
+   "type": "link"
+  },
+  {
+   "s": "campaigns.md",
+   "t": "social-content.md",
+   "type": "link"
+  },
+  {
+   "s": "hospitality-standard.md",
+   "t": "guest-journey.md",
+   "type": "link"
+  },
+  {
+   "s": "hospitality-standard.md",
+   "t": "guest-communication.md",
+   "type": "link"
+  },
+  {
+   "s": "hospitality-standard.md",
+   "t": "how-we-talk.md",
+   "type": "link"
+  },
+  {
+   "s": "guest-journey.md",
+   "t": "samaya-upsells.md",
+   "type": "link"
+  },
+  {
+   "s": "guest-journey.md",
+   "t": "altitude-22-upsells.md",
+   "type": "link"
+  },
+  {
+   "s": "guest-journey.md",
+   "t": "guest-communication.md",
+   "type": "link"
+  },
+  {
+   "s": "guest-journey.md",
+   "t": "operations-overview.md",
+   "type": "link"
+  },
+  {
+   "s": "guest-journey.md",
+   "t": "direct-booking.md",
+   "type": "link"
+  },
+  {
+   "s": "guest-journey.md",
+   "t": "tools-and-systems.md",
+   "type": "link"
+  },
+  {
+   "s": "guest-communication.md",
+   "t": "how-we-talk.md",
+   "type": "link"
+  },
+  {
+   "s": "guest-communication.md",
+   "t": "guest-journey.md",
+   "type": "link"
+  },
+  {
+   "s": "guest-communication.md",
+   "t": "operations-overview.md",
+   "type": "link"
+  },
+  {
+   "s": "operations-overview.md",
+   "t": "how-we-write-sops-and-policies.md",
+   "type": "link"
+  },
+  {
+   "s": "operations-overview.md",
+   "t": "team-and-roles.md",
+   "type": "link"
+  },
+  {
+   "s": "operations-overview.md",
+   "t": "tools-and-systems.md",
+   "type": "link"
+  },
+  {
+   "s": "operations-overview.md",
+   "t": "guest-communication.md",
+   "type": "link"
+  },
+  {
+   "s": "how-we-write-sops-and-policies.md",
+   "t": "BRAIN-RULES.md",
+   "type": "link"
+  },
+  {
+   "s": "how-we-write-sops-and-policies.md",
+   "t": "operations-overview.md",
+   "type": "link"
+  },
+  {
+   "s": "how-we-talk-to-each-other.md",
+   "t": "team-and-roles.md",
+   "type": "link"
+  },
+  {
+   "s": "how-we-talk-to-each-other.md",
+   "t": "hiring-and-onboarding.md",
+   "type": "link"
+  },
+  {
+   "s": "team-and-roles.md",
+   "t": "hiring-and-onboarding.md",
+   "type": "link"
+  },
+  {
+   "s": "team-and-roles.md",
+   "t": "operations-overview.md",
+   "type": "link"
+  },
+  {
+   "s": "team-and-roles.md",
+   "t": "finance-overview.md",
+   "type": "link"
+  },
+  {
+   "s": "team-and-roles.md",
+   "t": "how-we-talk-to-each-other.md",
+   "type": "link"
+  },
+  {
+   "s": "hiring-and-onboarding.md",
+   "t": "team-and-roles.md",
+   "type": "link"
+  },
+  {
+   "s": "hiring-and-onboarding.md",
+   "t": "legal-and-entities.md",
+   "type": "link"
+  },
+  {
+   "s": "hiring-and-onboarding.md",
+   "t": "how-we-talk-to-each-other.md",
+   "type": "link"
+  },
+  {
+   "s": "finance-overview.md",
+   "t": "legal-and-entities.md",
+   "type": "link"
+  },
+  {
+   "s": "finance-overview.md",
+   "t": "revenue-management.md",
+   "type": "link"
+  },
+  {
+   "s": "finance-overview.md",
+   "t": "team-and-roles.md",
+   "type": "link"
+  },
+  {
+   "s": "revenue-management.md",
+   "t": "samaya.md",
+   "type": "link"
+  },
+  {
+   "s": "revenue-management.md",
+   "t": "altitude-22.md",
+   "type": "link"
+  },
+  {
+   "s": "revenue-management.md",
+   "t": "sylvia-st.md",
+   "type": "link"
+  },
+  {
+   "s": "revenue-management.md",
+   "t": "company-overview.md",
+   "type": "link"
+  },
+  {
+   "s": "legal-and-entities.md",
+   "t": "company-overview.md",
+   "type": "link"
+  },
+  {
+   "s": "legal-and-entities.md",
+   "t": "finance-overview.md",
+   "type": "link"
+  },
+  {
+   "s": "how-we-launch.md",
+   "t": "campaigns.md",
+   "type": "link"
+  },
+  {
+   "s": "how-we-launch.md",
+   "t": "marketing-strategy.md",
+   "type": "link"
+  },
+  {
+   "s": "how-we-launch.md",
+   "t": "samaya.md",
+   "type": "link"
+  },
+  {
+   "s": "how-we-launch.md",
+   "t": "decisions-and-lessons.md",
+   "type": "link"
+  },
+  {
+   "s": "acquisitions-playbook.md",
+   "t": "decisions-and-lessons.md",
+   "type": "link"
+  },
+  {
+   "s": "acquisitions-playbook.md",
+   "t": "finance-overview.md",
+   "type": "link"
+  },
+  {
+   "s": "acquisitions-playbook.md",
+   "t": "legal-and-entities.md",
+   "type": "link"
+  },
+  {
+   "s": "acquisitions-playbook.md",
+   "t": "company-overview.md",
+   "type": "link"
+  }
+ ],
+ "projects": [
+  {
+   "tag": "GEN",
+   "name": "General Business",
+   "ws": "03_General Docs (becomes the GEN workspace)",
+   "loads": [
+    "AGENTS.md",
+    "PROJECTS.md",
+    "company-overview.md",
+    "tools-and-systems.md",
+    "decisions-and-lessons.md",
+    "operations-overview.md",
+    "how-we-write-sops-and-policies.md",
+    "team-and-roles.md",
+    "hiring-and-onboarding.md",
+    "how-we-talk-to-each-other.md",
+    "finance-overview.md",
+    "legal-and-entities.md"
+   ]
+  },
+  {
+   "tag": "MKT",
+   "name": "Marketing",
+   "ws": "02_Marketing BRAIN (becomes the MKT workspace)",
+   "loads": [
+    "AGENTS.md",
+    "PROJECTS.md",
+    "how-we-talk.md",
+    "brand-umbrella.md",
+    "brand-samaya.md",
+    "brand-altitude-22.md",
+    "brand-yash-personal.md",
+    "marketing-strategy.md",
+    "channels.md",
+    "social-content.md",
+    "direct-booking.md",
+    "influencers-and-creators.md",
+    "campaigns.md",
+    "samaya.md",
+    "altitude-22.md"
+   ]
+  },
+  {
+   "tag": "SAM",
+   "name": "Samaya Sedona",
+   "ws": "05_Samaya Sedona BRAIN (becomes the SAM workspace)",
+   "loads": [
+    "AGENTS.md",
+    "PROJECTS.md",
+    "samaya.md",
+    "samaya-upsells.md",
+    "brand-samaya.md",
+    "how-we-talk.md",
+    "hospitality-standard.md",
+    "guest-journey.md",
+    "guest-communication.md",
+    "operations-overview.md",
+    "revenue-management.md",
+    "how-we-launch.md",
+    "campaigns.md"
+   ]
+  },
+  {
+   "tag": "A22",
+   "name": "Altitude 22",
+   "ws": "04_Altitude 22 BRAIN (becomes the A22 workspace)",
+   "loads": [
+    "AGENTS.md",
+    "PROJECTS.md",
+    "altitude-22.md",
+    "altitude-22-upsells.md",
+    "brand-altitude-22.md",
+    "how-we-talk.md",
+    "hospitality-standard.md",
+    "guest-journey.md",
+    "guest-communication.md",
+    "operations-overview.md",
+    "revenue-management.md",
+    "campaigns.md"
+   ]
+  },
+  {
+   "tag": "SYL",
+   "name": "Sylvia St",
+   "ws": "06_Sylvia St (to create)",
+   "loads": [
+    "AGENTS.md",
+    "PROJECTS.md",
+    "sylvia-st.md",
+    "operations-overview.md",
+    "guest-communication.md",
+    "revenue-management.md"
+   ]
+  },
+  {
+   "tag": "ACQ",
+   "name": "Acquisitions",
+   "ws": "07_Acquisitions (to create)",
+   "loads": [
+    "AGENTS.md",
+    "PROJECTS.md",
+    "acquisitions-playbook.md",
+    "decisions-and-lessons.md",
+    "finance-overview.md",
+    "legal-and-entities.md",
+    "how-we-launch.md",
+    "company-overview.md"
+   ]
+  }
+ ],
+ "regions": [
+  {
+   "id": "root",
+   "name": "01_BUSINESS BRAIN (root)",
+   "desc": "Control files every tool reads first"
+  },
+  {
+   "id": "01_company",
+   "name": "01_company",
+   "desc": "Who we are, goals, tools, decisions"
+  },
+  {
+   "id": "02_brand",
+   "name": "02_brand",
+   "desc": "How we talk; one file per brand"
+  },
+  {
+   "id": "03_properties",
+   "name": "03_properties",
+   "desc": "One fact file and one upsell file per house"
+  },
+  {
+   "id": "04_marketing",
+   "name": "04_marketing",
+   "desc": "Strategy, channels, social, direct booking, creators, campaigns"
+  },
+  {
+   "id": "05_guest-experience",
+   "name": "05_guest-experience",
+   "desc": "Hospitality standard, guest journey, guest communication"
+  },
+  {
+   "id": "06_operations",
+   "name": "06_operations",
+   "desc": "Operations overview with SOP links; how we write SOPs"
+  },
+  {
+   "id": "07_team",
+   "name": "07_team",
+   "desc": "How we talk to each other, roles, hiring"
+  },
+  {
+   "id": "08_finance-and-legal",
+   "name": "08_finance-and-legal",
+   "desc": "Banks and QuickBooks, pricing, entities and legal"
+  },
+  {
+   "id": "09_growth",
+   "name": "09_growth",
+   "desc": "How we launch; acquisitions"
+  },
+  {
+   "id": "99_archive",
+   "name": "99_archive",
+   "desc": "Old versions and past activity logs"
+  }
+ ],
+ "external": [
+  {
+   "name": "02 Marketing & Media",
+   "desc": "Photos, video, brand guidelines and assets (brand files locked)"
+  },
+  {
+   "name": "03 SOPs & Policies",
+   "desc": "Full SOPs and policies; 03_References syncs into the brain"
+  },
+  {
+   "name": "04 Vendors",
+   "desc": "Master vendor sheet (Property column)"
+  },
+  {
+   "name": "05 Team & Hiring",
+   "desc": "Job posts, onboarding plans, contractor files"
+  },
+  {
+   "name": "06 Guests",
+   "desc": "Guest Profiles sheet, review learnings"
+  },
+  {
+   "name": "07 Meetings",
+   "desc": "Meeting notes and transcripts"
+  },
+  {
+   "name": "08 Learning",
+   "desc": "Newsletters and course notes"
+  },
+  {
+   "name": "10 Finance",
+   "desc": "Statements, P&Ls, receipts (locked: owners only)"
+  },
+  {
+   "name": "11 Legal & Insurance",
+   "desc": "LLC docs, contracts, policies, permits (locked: owners only)"
+  },
+  {
+   "name": "12 Properties",
+   "desc": "Quotes, manuals, plans, project trackers per house"
+  }
+ ],
+ "brainFolder": "1dqVlWwciFUCKRYCj2n4r_QMu6tOLtL7G"
+}

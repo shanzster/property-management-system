@@ -1,0 +1,63 @@
+.brain { display: grid; grid-template-columns: minmax(0, 1fr) 340px; border-radius: 18px; overflow: hidden; border: 1px solid #1f2430; background: #0b0e14; color: #ecebe6; }
+.brain__stage { position: relative; min-height: 320px; background: radial-gradient(ellipse at 50% 45%, #182036 0%, #0d111a 55%, #080a0f 100%); overflow: hidden; }
+.brain__stage canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+.brain__labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.brain__region { position: absolute; left: 0; top: 0; pointer-events: auto; border: 0; background: none; color: var(--c); font: inherit; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; white-space: nowrap; padding: 0.18rem 0.55rem; border-radius: 999px; background: rgba(8, 10, 16, 0.72); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); transition: background-color 0.15s ease; will-change: transform; }
+.brain__region small { font-weight: 500; opacity: 0.7; letter-spacing: 0; margin-left: 2px; }
+.brain__region:hover, .brain__region.is-on { background: var(--c); color: #0b0e14; }
+.brain__region.is-dim { opacity: 0.25 !important; }
+.brain__tag { position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 3px; font-size: 0.66rem; font-weight: 600; color: #fff; background: rgba(8, 10, 16, 0.78); border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); padding: 0.12rem 0.45rem; border-radius: 999px; white-space: nowrap; will-change: transform; box-shadow: 0 0 12px color-mix(in srgb, var(--c) 35%, transparent); }
+.brain__tag.is-selected { background: var(--c); color: #0b0e14; }
+.brain__tools { position: absolute; top: 12px; left: 12px; display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.brain__seg { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.12); }
+.brain__seg .seg__btn { color: #cfd3dc; }
+.brain__seg .seg__btn.is-active { background: #ecebe6; color: #0b0e14; }
+.brain__tool { background: rgba(255, 255, 255, 0.08); color: #cfd3dc; border: 1px solid rgba(255, 255, 255, 0.12); }
+.brain__tool.is-on { background: #ecebe6; color: #0b0e14; }
+.brain__foot { position: absolute; left: 12px; right: 12px; bottom: 10px; font-size: 0.66rem; color: #8b93a3; text-align: center; pointer-events: none; }
+
+.brain__panel { background: #11151d; border-left: 1px solid #1f2430; padding: 0.9rem; overflow-y: auto; font-size: 0.8rem; color: #e6e5df; }
+.brain__search { display: flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.6rem; border-radius: 999px; background: #1a1f2a; border: 1px solid #262c38; color: #8b93a3; }
+.brain__input { flex: 1; border: 0; background: none; color: #ecebe6; font: inherit; font-size: 0.8rem; outline: none; min-width: 0; }
+.brain__x { border: 0; background: none; color: #8b93a3; cursor: pointer; display: inline-flex; }
+.brain__results { margin-top: 0.4rem; }
+.brain__card { margin-top: 0.8rem; }
+.brain__card h3 { margin: 0; font-size: 0.98rem; font-weight: 600; letter-spacing: -0.01em; word-break: break-word; color: #ecebe6; }
+.brain__card-head { display: flex; align-items: flex-start; gap: 0.6rem; margin-bottom: 0.6rem; }
+.brain__card-head > div { flex: 1; min-width: 0; }
+.brain__card-head .btn--light { background: #1a1f2a; color: #cfd3dc; border-color: #262c38; }
+.brain__card-sub { font-size: 0.7rem; margin-top: 2px; }
+.brain__intro { font-size: 0.78rem; line-height: 1.5; margin: 0.3rem 0 0.7rem; }
+.brain__lock { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.7rem; padding: 0.25rem 0.6rem; border-radius: 999px; background: rgba(242, 211, 79, 0.18); color: #f2d34f; margin-bottom: 0.6rem; }
+.brain__facts { font-size: 0.76rem; }
+.brain__facts dt { color: #8b93a3; }
+.brain__facts dd { color: #e6e5df; }
+.brain__rel { margin-top: 0.7rem; }
+.brain__rel .eyebrow { margin-bottom: 0.25rem; }
+.brain__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.brain__list button { width: 100%; display: flex; align-items: center; gap: 0.45rem; text-align: left; border: 0; background: none; color: inherit; font: inherit; font-size: 0.76rem; padding: 0.3rem 0.45rem; border-radius: 8px; cursor: pointer; }
+.brain__list button:hover, .brain__list button.is-on { background: #1a1f2a; }
+.brain__list button .muted { font-size: 0.68rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.brain__list--regions .muted { flex: 1; }
+.brain__count { margin-left: auto; font-size: 0.66rem; color: #8b93a3; }
+.brain__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); flex: none; display: inline-block; }
+.brain__dot--lg { width: 14px; height: 14px; margin-top: 3px; }
+.brain__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
+.brain__stats div { display: flex; flex-direction: column; padding: 0.45rem 0.5rem; border-radius: 10px; background: #1a1f2a; }
+.brain__stats strong { font-size: 1.1rem; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; }
+.brain__stats small { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.06em; color: #8b93a3; }
+.brain__chipbtn { cursor: pointer; border: 1px solid #262c38; background: #1a1f2a; color: #e6e5df; font: inherit; }
+.brain__chipbtn small { color: #8b93a3; margin-left: 3px; }
+.brain__chip--yellow { background: #f2d34f; color: #0b0e14; }
+.brain__open { margin-top: 0.8rem; justify-content: center; gap: 0.35rem; background: #ecebe6; color: #0b0e14; }
+.brain__ext { margin-top: 0.9rem; }
+.brain__ext summary { cursor: pointer; }
+.brain__ext-item { display: flex; flex-direction: column; padding: 0.3rem 0.45rem; font-size: 0.74rem; }
+.brain__ext-item .muted { font-size: 0.68rem; }
+.brain .muted, .brain .eyebrow { color: #8b93a3; }
+
+@media (max-width: 960px) {
+  .brain { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(360px, 1fr) auto; height: auto !important; }
+  .brain__stage { height: 60vh; }
+  .brain__panel { border-left: 0; border-top: 1px solid #1f2430; max-height: 50vh; }
+}

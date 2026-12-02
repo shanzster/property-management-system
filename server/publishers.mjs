@@ -1,6 +1,8 @@
 /**
  * Platform publishers. Each takes a calendar post ({ platform, format, caption,
- * title, media: [{ id, url }] }) and returns { id, permalink }.
+ * title, media: [{ id, url }] }) and returns { id, permalink }. An Instagram
+ * story with several frames returns { id, ids, permalink, count } after posting
+ * one story per frame, in order.
  *
  *   Threads     THREADS_USER_ID + THREADS_ACCESS_TOKEN        (graph.threads.net)
  *   Instagram   IG_USER_ID + META_PAGE_ACCESS_TOKEN            (graph.facebook.com)
@@ -15,11 +17,15 @@ const CONTAINER_WAIT_MS = 120000;
 
 const env = (k) => (process.env[k] || '').trim();
 
+/** AUTO_POST=off in .env keeps every token but posts nothing: the calendar says "post by hand, then mark it published". */
+export const autoPostOff = () => env('AUTO_POST').toLowerCase() === 'off';
+
 export function publisherStatus() {
+  const off = autoPostOff();
   return {
-    threads: Boolean(env('THREADS_USER_ID') && env('THREADS_ACCESS_TOKEN')),
-    instagram: Boolean(env('IG_USER_ID') && env('META_PAGE_ACCESS_TOKEN')),
-    facebook: Boolean(env('FB_PAGE_ID') && env('META_PAGE_ACCESS_TOKEN')),
+    threads: !off && Boolean(env('THREADS_USER_ID') && env('THREADS_ACCESS_TOKEN')),
+    instagram: !off && Boolean(env('IG_USER_ID') && env('META_PAGE_ACCESS_TOKEN')),
+    facebook: !off && Boolean(env('FB_PAGE_ID') && env('META_PAGE_ACCESS_TOKEN')),
     tiktok: false,
     pinterest: false,
   };
@@ -29,6 +35,28 @@ export function publisherStatus() {
 export function mediaKind(url = '') {
   if (/\/video\/upload\//.test(url) || /\.(mp4|mov|webm|m4v)(\?|$)/i.test(url)) return 'video';
   return 'image';
+}
+
+/** Instagram's own caps for a photo sent by URL: JPEG only, at most 8 MB. */
+const IG_IMAGE_MAX_BYTES = 8 * 1024 * 1024;
+
+/**
+ * The URL Instagram downloads. The stored file is the original Sean uploaded,
+ * and that is what goes when Instagram can take it. Instagram only accepts JPEG
+ * photos up to 8 MB, so a PNG, HEIC or WebP, or a JPEG over the cap, is served
+ * through a Cloudinary transformation instead: same pixels, JPEG at
+ * q_auto:best (or, over the cap, a 4000px long edge, still far above the 1440px
+ * Instagram keeps). Videos always go as stored.
+ */
+export function instagramUrl(m) {
+  const url = m.url ?? '';
+  if (mediaKind(url) === 'video' || !url.includes('/image/upload/')) return url;
+  const fmt = (m.format ?? url.split('?')[0].split('.').pop() ?? '').toLowerCase();
+  const isJpeg = fmt === 'jpg' || fmt === 'jpeg';
+  const tooBig = typeof m.bytes === 'number' && m.bytes > IG_IMAGE_MAX_BYTES;
+  if (isJpeg && !tooBig) return url;
+  const t = tooBig ? 'f_jpg,q_auto:best,c_limit,w_4000,h_4000' : 'f_jpg,q_auto:best';
+  return url.replace('/image/upload/', `/image/upload/${t}/`).replace(/\.(png|heic|heif|webp|avif|tiff?|bmp|gif)(\?|$)/i, '.jpg$2');
 }
 
 async function graph(url, params = {}, method = 'POST') {
@@ -46,6 +74,22 @@ async function graph(url, params = {}, method = 'POST') {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Posting to a Page needs a Page access token. META_PAGE_ACCESS_TOKEN is a
+ * System User token (one token for Instagram, the Page and ads), so swap it for
+ * the Page's own token on first use. The swap is cached for the process.
+ */
+const pageTokens = new Map();
+async function pageToken(page, userToken) {
+  const key = `${page}:${userToken.slice(-12)}`;
+  if (!pageTokens.has(key)) {
+    const data = await graph(`${GRAPH}/${page}`, { fields: 'access_token', access_token: userToken }, 'GET');
+    if (!data.access_token) throw new Error('Could not get a Page token for FB_PAGE_ID. Check that the System User is assigned to the Page.');
+    pageTokens.set(key, data.access_token);
+  }
+  return pageTokens.get(key);
+}
 
 /** Poll a media container until the platform has finished processing it. */
 async function waitForContainer(url, token, statusField) {
@@ -117,13 +161,39 @@ export async function publishInstagram(post) {
   if (media.length === 0) throw new Error('Instagram needs at least one image or video attached.');
   const caption = text(post);
 
+  // A story with several frames is a sequence: each frame is its own story,
+  // published in order, so the account shows them as one tappable set.
+  // storyIds carries the frames already up, so a retry after a failure
+  // resumes instead of posting the first frames twice.
+  if (post.format === 'story') {
+    const frames = media.slice(0, 10);
+    const ids = Array.isArray(post.storyIds) ? [...post.storyIds] : [];
+    let permalink = post.permalink ?? null;
+    for (let i = ids.length; i < frames.length; i += 1) {
+      const kind = mediaKind(frames[i].url);
+      try {
+        const c = await graph(`${GRAPH}/${user}/media`, { media_type: 'STORIES', [kind === 'video' ? 'video_url' : 'image_url']: instagramUrl(frames[i]), access_token: token });
+        await waitForContainer(`${GRAPH}/${c.id}`, token, 'status_code');
+        const pub = await graph(`${GRAPH}/${user}/media_publish`, { creation_id: c.id, access_token: token });
+        ids.push(pub.id);
+        if (!permalink) {
+          const info = await graph(`${GRAPH}/${pub.id}`, { fields: 'permalink', access_token: token }, 'GET').catch(() => ({}));
+          permalink = info.permalink ?? null;
+        }
+      } catch (err) {
+        throw Object.assign(new Error(`Story frame ${i + 1} of ${frames.length} failed: ${err.message}${ids.length ? ` (${ids.length} already up; a retry continues from frame ${ids.length + 1})` : ''}`), { status: err.status, code: err.code, partial: ids });
+      }
+    }
+    return { id: ids[0], ids, permalink, count: ids.length };
+  }
+
   let container;
   if (post.format === 'carousel' || media.length > 1) {
     const children = [];
     for (const m of media.slice(0, 10)) {
       const kind = mediaKind(m.url);
       const item = await graph(`${GRAPH}/${user}/media`, {
-        [kind === 'video' ? 'video_url' : 'image_url']: m.url,
+        [kind === 'video' ? 'video_url' : 'image_url']: instagramUrl(m),
         media_type: kind === 'video' ? 'VIDEO' : undefined,
         is_carousel_item: 'true',
         access_token: token,
@@ -135,15 +205,12 @@ export async function publishInstagram(post) {
   } else {
     const kind = mediaKind(media[0].url);
     const params = { caption, access_token: token };
-    if (post.format === 'story') {
-      params.media_type = 'STORIES';
-      params[kind === 'video' ? 'video_url' : 'image_url'] = media[0].url;
-    } else if (kind === 'video' || post.format === 'reel') {
+    if (kind === 'video' || post.format === 'reel') {
       if (kind !== 'video') throw new Error('A Reel needs a video, this frame is an image.');
       params.media_type = 'REELS';
       params.video_url = media[0].url;
     } else {
-      params.image_url = media[0].url;
+      params.image_url = instagramUrl(media[0]);
     }
     container = await graph(`${GRAPH}/${user}/media`, params);
   }
@@ -158,8 +225,9 @@ export async function publishInstagram(post) {
 
 export async function publishFacebook(post) {
   const page = env('FB_PAGE_ID');
-  const token = env('META_PAGE_ACCESS_TOKEN');
-  if (!page || !token) throw new Error('Facebook is not connected. Put FB_PAGE_ID and META_PAGE_ACCESS_TOKEN in .env.');
+  const userToken = env('META_PAGE_ACCESS_TOKEN');
+  if (!page || !userToken) throw new Error('Facebook is not connected. Put FB_PAGE_ID and META_PAGE_ACCESS_TOKEN in .env.');
+  const token = await pageToken(page, userToken);
   const message = text(post);
   const media = post.media ?? [];
   let result;
@@ -189,5 +257,6 @@ export async function publishFacebook(post) {
 export const PUBLISHERS = { threads: publishThreads, instagram: publishInstagram, facebook: publishFacebook };
 
 export function publisherFor(platform) {
+  if (autoPostOff()) return null;
   return PUBLISHERS[platform] ?? null;
 }

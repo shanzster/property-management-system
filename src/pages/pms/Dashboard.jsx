@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Panel from '../../components/pms/Panel/Panel';
+import ReportHighlights from '../../components/pms/ReportHighlights/ReportHighlights';
 import Icon from '../../components/pms/Icon/Icon';
 import MiniCalendar from '../../components/pms/MiniCalendar/MiniCalendar';
 import { useAuth } from '../../context/AuthContext';
@@ -384,6 +385,8 @@ function CeoHome({ user }) {
         </div>
 
         <TeamScorecards />
+
+        <ReportHighlights tone="white" />
 
         <ApprovalsList />
 

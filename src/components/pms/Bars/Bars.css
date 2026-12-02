@@ -1,0 +1,28 @@
+/* ---------- daily bars: one series, hover tooltip, recessive axis ---------- */
+
+.sa-bars__plot { display: flex; align-items: flex-end; gap: 2px; height: 120px; padding-bottom: 1px; border-bottom: 1px solid var(--cc-line); }
+.sa-bars__col { flex: 1; height: 100%; display: flex; align-items: flex-end; min-width: 0; cursor: default; }
+.sa-bars__bar { display: block; width: 100%; border-radius: 4px 4px 0 0; transition: opacity 0.12s ease; }
+.sa-bars__bar--green { background: var(--cc-green); }
+.sa-bars__bar--blue { background: var(--cc-blue); }
+.sa-bars__bar--yellow { background: var(--cc-yellow); }
+.sa-bars__bar--pink { background: var(--cc-pink); }
+.sa-bars__plot:hover .sa-bars__col:not(.is-hover) .sa-bars__bar { opacity: 0.45; }
+.sa-bars__axis { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.68rem; color: var(--cc-muted); margin-top: 0.3rem; }
+.sa-bars__tip { color: var(--cc-text); font-size: 0.74rem; text-align: center; }
+
+/* ---------- horizontal bars: one hue, label and value in text tokens ---------- */
+
+.sa-hbars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+.sa-hbar { display: grid; grid-template-columns: 110px minmax(0, 1fr) 96px; align-items: center; gap: 0.6rem; font-size: 0.78rem; }
+.sa-hbar__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sa-hbar__track { height: 10px; border-radius: 5px; background: var(--cc-beige); overflow: hidden; }
+.sa-hbar__fill { display: block; height: 100%; border-radius: 5px; min-width: 2px; }
+.sa-hbar__fill--pink { background: var(--cc-pink); }
+.sa-hbar__fill--yellow { background: var(--cc-yellow); }
+.sa-hbar__fill--green { background: var(--cc-green); }
+.sa-hbar__fill--blue { background: var(--cc-blue); }
+.sa-hbar__value { text-align: right; font-weight: 600; }
+.sa-hbar__value small { font-weight: 400; color: var(--cc-muted); }
+
+@media (max-width: 560px) { .sa-hbar { grid-template-columns: 84px minmax(0, 1fr) 80px; } }

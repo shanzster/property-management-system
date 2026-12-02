@@ -38,6 +38,9 @@ const ITEMS = {
   properties: { to: '/pms/properties', label: 'Properties', icon: 'home' },
   social: { to: '/pms/social', label: 'Content calendar', icon: 'calendar' },
   campaigns: { to: '/pms/campaigns', label: 'Campaigns', icon: 'flag' },
+  feed: { to: '/pms/feed', label: 'Feed grid', icon: 'grid' },
+  reports: { to: '/pms/reports', label: 'Reports', icon: 'chart' },
+  analytics: { to: '/pms/analytics', label: 'Social analytics', icon: 'trend' },
   inbox: { to: '/pms/social-inbox', label: 'Social inbox', icon: 'message', count: 5, tone: 'pink' },
   ads: { to: '/pms/ads', label: 'Ads', icon: 'megaphone' },
   website: { to: '/pms/website', label: 'Website', icon: 'globe', count: 3, tone: 'blue' },
@@ -54,25 +57,28 @@ const ITEMS = {
   finance: { to: '/pms/finance', label: 'Finance', icon: 'dollar' },
   triage: { to: '/pms/email', label: 'Email triage', icon: 'inbox' },
   settings: { to: '/pms/settings', label: 'Settings', icon: 'settings' },
+  brain: { to: '/pms/brain', label: 'Business Brain', icon: 'sparkle' },
   chat: { to: '/pms/chat', label: 'Team chat', icon: 'message', live: 'chat' },
   bookings: { to: '/pms/bookings', label: 'Bookings', icon: 'bed' },
+  time: { to: '/pms/time', label: 'Timesheet', icon: 'clock' },
+  timesheets: { to: '/pms/time', label: 'Timesheets', icon: 'clock', live: 'time', tone: 'green' },
 };
 
 export const NAV_BY_ROLE = {
   marketing: [
-    { group: 'Marketing', items: [ITEMS.dashboard, ITEMS.chat, ITEMS.homes, ITEMS.bookings, ITEMS.social, ITEMS.campaigns, ITEMS.inbox, ITEMS.globe] },
+    { group: 'Marketing', items: [ITEMS.dashboard, ITEMS.chat, ITEMS.homes, ITEMS.bookings, ITEMS.social, ITEMS.feed, ITEMS.campaigns, ITEMS.inbox, ITEMS.analytics, ITEMS.reports, ITEMS.globe] },
     { group: 'Channels', items: [ITEMS.website, ITEMS.email, ITEMS.ads, ITEMS.crm] },
-    { group: 'You', items: [ITEMS.newsletter, ITEMS.scorecard, { ...ITEMS.tasks, count: 3 }, ITEMS.ask, ITEMS.library] },
+    { group: 'You', items: [ITEMS.time, ITEMS.newsletter, ITEMS.scorecard, { ...ITEMS.tasks, count: 3 }, ITEMS.ask, ITEMS.library, ITEMS.brain] },
   ],
   ops: [
     { group: 'Operations', items: [ITEMS.dashboard, ITEMS.chat, ITEMS.schedule, ITEMS.reservations, ITEMS.turnovers, ITEMS.incidents, ITEMS.properties, ITEMS.triage] },
-    { group: 'You', items: [ITEMS.ask, ITEMS.scorecard, { ...ITEMS.tasks, count: 4 }, ITEMS.library] },
+    { group: 'You', items: [ITEMS.time, ITEMS.ask, ITEMS.scorecard, { ...ITEMS.tasks, count: 4 }, ITEMS.library] },
   ],
   ceo: [
-    { group: 'General', items: [ITEMS.dashboard, ITEMS.chat, ITEMS.approvals, ITEMS.finance, ITEMS.scorecards, ITEMS.tasks] },
+    { group: 'General', items: [ITEMS.dashboard, ITEMS.chat, ITEMS.approvals, ITEMS.finance, ITEMS.scorecards, ITEMS.timesheets, ITEMS.tasks] },
     { group: 'Operations', items: [ITEMS.schedule, ITEMS.reservations, ITEMS.turnovers, ITEMS.incidents, ITEMS.properties, ITEMS.triage] },
-    { group: 'Marketing', items: [ITEMS.homes, ITEMS.bookings, ITEMS.social, ITEMS.campaigns, ITEMS.inbox, ITEMS.globe, ITEMS.website, ITEMS.email, ITEMS.ads, ITEMS.crm, ITEMS.newsletter] },
-    { group: 'Tools', items: [ITEMS.ask, ITEMS.library, ITEMS.settings] },
+    { group: 'Marketing', items: [ITEMS.homes, ITEMS.bookings, ITEMS.social, ITEMS.feed, ITEMS.campaigns, ITEMS.inbox, ITEMS.analytics, ITEMS.reports, ITEMS.globe, ITEMS.website, ITEMS.email, ITEMS.ads, ITEMS.crm, ITEMS.newsletter] },
+    { group: 'Tools', items: [ITEMS.ask, ITEMS.library, ITEMS.brain, ITEMS.settings] },
   ],
 };
 

@@ -1,12 +1,15 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import Panel from '../../components/pms/Panel/Panel';
 import Icon from '../../components/pms/Icon/Icon';
 import { PLATFORMS } from '../../data/social';
 import { INTEGRATIONS, USERS, TARGETS, SPEND_RULES, ATTRIBUTION, JOBS } from '../../data/admin';
 import { ago, money, pct } from '../../utils/format';
+import CloudinaryMeter from '../../components/pms/CloudinaryMeter/CloudinaryMeter';
+const Brain3D = lazy(() => import('../../components/pms/Brain3D/Brain3D'));
+import { Link } from 'react-router-dom';
 import './Settings.css';
 
-const TABS = [['integrations', 'Integrations'], ['users', 'Users'], ['targets', 'Targets'], ['spend', 'Spend & pricing'], ['attribution', 'Attribution'], ['automations', 'Automations']];
+const TABS = [['brain', 'Business Brain'], ['integrations', 'Integrations'], ['users', 'Users'], ['targets', 'Targets'], ['spend', 'Spend & pricing'], ['attribution', 'Attribution'], ['automations', 'Automations']];
 const STATUS_TONE = { Connected: 'green', 'Needs reconnect': 'yellow', 'Not connected': 'white' };
 
 function Toggle({ on, onChange, label }) {
@@ -26,6 +29,7 @@ function Integrations() {
         <span className="chip chip--yellow chip--lg">{needs} need attention</span>
       </div>
       <div className="set-grid">
+        <CloudinaryMeter />
         {INTEGRATIONS.map((i) => (
           <Panel key={i.id} tone={i.status === 'Connected' ? 'white' : i.status === 'Needs reconnect' ? 'yellow' : 'beige'} className="set-int">
             <div className="spread" style={{ marginBottom: '0.4rem' }}>
@@ -170,14 +174,26 @@ function Automations() {
   );
 }
 
+function BrainTab() {
+  return (
+    <>
+      <div className="spread" style={{ marginBottom: '0.6rem' }}>
+        <p className="muted" style={{ margin: 0, fontSize: '0.8rem' }}>Every file in 01_BUSINESS BRAIN and how they link, as the brain it is. Drag to turn, scroll to zoom, click a file to see what it points to and what points to it, or pick a project to see what it loads.</p>
+        <Link to="/pms/brain" className="btn btn--light btn--sm"><Icon name="arrowUpRight" size={12} /> Full screen</Link>
+      </div>
+      <Suspense fallback={<div className="empty" style={{ height: 680 }}>Waking the brain…</div>}><Brain3D height={680} /></Suspense>
+    </>
+  );
+}
+
 function Settings() {
-  const [tab, setTab] = useState('integrations');
+  const [tab, setTab] = useState('brain');
   return (
     <div className="page set">
       <div className="page-head">
         <div>
           <h1 className="page-head__title">Settings</h1>
-          <p className="page-head__lede">Integrations, users, targets, spend and pricing authority, attribution rules and the automation jobs. CEO only.</p>
+          <p className="page-head__lede">The Business Brain, integrations, users, targets, spend and pricing authority, attribution rules and the automation jobs. CEO only.</p>
         </div>
         <div className="page-head__tools">
           <div className="seg">
@@ -186,6 +202,7 @@ function Settings() {
         </div>
       </div>
 
+      {tab === 'brain' && <BrainTab />}
       {tab === 'integrations' && <Integrations />}
       {tab === 'users' && <Users />}
       {tab === 'targets' && <Targets />}

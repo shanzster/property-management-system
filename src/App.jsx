@@ -30,6 +30,11 @@ import Bookings from './pages/pms/Bookings';
 import PmsNotFound from './pages/pms/PmsNotFound';
 import PostReview from './pages/pms/PostReview';
 import AskSops from './pages/pms/AskSops';
+import Timesheet from './pages/pms/Timesheet';
+import FeedGrid from './pages/pms/FeedGrid';
+import Reports from './pages/pms/Reports';
+import SocialAnalytics from './pages/pms/SocialAnalytics';
+import BusinessBrain from './pages/pms/BusinessBrain';
 
 /**
  * Nirvana Stays PMS. This is an internal management system, not a customer
@@ -65,6 +70,11 @@ function App() {
         <Route path="tasks" element={<Tasks />} />
         <Route path="library" element={<Library />} />
         <Route path="ask" element={<AskSops />} />
+        <Route path="time" element={<Timesheet />} />
+        <Route path="feed" element={<FeedGrid />} />
+        <Route path="reports" element={<Reports />} />
+        <Route path="analytics" element={<SocialAnalytics />} />
+        <Route path="brain" element={<BusinessBrain />} />
         <Route path="finance" element={<Finance />} />
         <Route path="email" element={<EmailTriage />} />
         <Route path="settings" element={<Settings />} />
