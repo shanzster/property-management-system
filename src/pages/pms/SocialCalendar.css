@@ -577,3 +577,10 @@
 @media (max-width: 860px) {
   .soc-toast { left: 50%; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 32px); }
 }
+
+/* read-only drawer for the CEOs */
+.soc-readcap { white-space: pre-wrap; font-size: 0.84rem; line-height: 1.5; margin: 0; padding: 0.6rem 0.75rem; border-radius: var(--cc-r-tile); background: color-mix(in srgb, var(--cc-text) 5%, transparent); }
+.soc-readcap--tags { margin-top: 0.4rem; color: var(--cc-text-2); font-size: 0.76rem; }
+.soc-readmedia { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.4rem; }
+.soc-readmedia img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: color-mix(in srgb, var(--cc-text) 8%, transparent); }
+.check:disabled { cursor: default; opacity: 0.85; }

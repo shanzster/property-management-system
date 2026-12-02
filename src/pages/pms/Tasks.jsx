@@ -4,7 +4,7 @@ import Panel from '../../components/pms/Panel/Panel';
 import { useAuth } from '../../context/AuthContext';
 import { fmtDate, isToday, startOfDay, startOfWeek } from '../../utils/dates';
 import { PRIORITY, PEOPLE, PROPS } from '../../data/ops';
-import { useTasks, useTaskSync, addTask, toggleTask, removeTask, taskSnapshot, restoreTasks, loadSampleTasks, clearTasks } from '../../data/taskStore';
+import { useTasks, useTaskSync, addTask, toggleTask, removeTask, taskSnapshot, restoreTasks, clearTasks } from '../../data/taskStore';
 import './Tasks.css';
 
 /** CEOs see the team's tasks by person; Sean and Kimberly see their own first. */
@@ -195,7 +195,6 @@ function Tasks() {
             {sync.mode === 'firebase' && sync.status === 'error' && 'saved on this device'}
           </span>
           {tasks.length > 0 && <button type="button" className="link" onClick={() => { const before = taskSnapshot(); clearTasks(); notify(`Cleared ${before.length} tasks.`, () => restoreTasks(before)); }}>Clear all</button>}
-          {import.meta.env.DEV && <button type="button" className="link" onClick={() => { const before = taskSnapshot(); loadSampleTasks(); notify('Sample tasks loaded.', () => restoreTasks(before)); }}>Load sample tasks</button>}
         </div>
       </Panel>
 

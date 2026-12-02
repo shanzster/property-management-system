@@ -36,14 +36,8 @@ const VALUES = {
     { posts: 12, sla: 93, eng: 3.9, cpb: 97, open: 21.5, tasks: 80 },
     { posts: 14, sla: 95, eng: 4.2, cpb: 91, open: 22.8, tasks: 100 },
   ],
-  kim: [
-    { reply: 11, insp: 78, gate: 100, inc: 71, eod: 4, tasks: 80 },
-    { reply: 13, insp: 83, gate: 100, inc: 86, eod: 5, tasks: 100 },
-    { reply: 9, insp: 92, gate: 100, inc: 90, eod: 5, tasks: 100 },
-    { reply: 17, insp: 75, gate: 92, inc: 70, eod: 3, tasks: 75 },
-    { reply: 12, insp: 88, gate: 100, inc: 82, eod: 5, tasks: 90 },
-    { reply: 10, insp: 94, gate: 100, inc: 88, eod: 5, tasks: 100 },
-  ],
+  // Kim's numbers are not tracked in the PMS yet (reply times, inspections and the gate live in Hospitable and Slack), so her card stays empty until they are.
+  kim: [],
 };
 
 export const WEEKS_BACK = 6;
@@ -88,14 +82,15 @@ export function grade(score) {
 /** Full scorecard for a person and week offset. */
 export function scorecard(personId, offset = 0) {
   const defs = METRICS[personId];
-  const raw = VALUES[personId][offset] ?? {};
+  const raw = VALUES[personId]?.[offset] ?? {};
   const rows = defs.map((m) => {
     const value = raw[m.id];
     const score = metricScore(m, value);
     return { ...m, value, score, met: score >= 100, attainment: attainment(m, value) };
   });
   const total = Math.round(rows.reduce((s, r) => s + (r.score * r.weight) / 100, 0));
-  return { personId, week: weekInfo(offset), rows, score: total, grade: grade(total) };
+  const empty = rows.every((r) => r.value == null);
+  return { personId, week: weekInfo(offset), rows, score: total, grade: grade(total), empty };
 }
 
 export function history(personId) {
@@ -111,11 +106,6 @@ export const COMMENTS = [
   { id: 'c5', person: 'sean', week: weekKey(3), author: 'khush', at: 'Mon 9:00 AM', text: 'Nine posts is the lowest in two months. What happened?' },
   { id: 'c6', person: 'sean', week: weekKey(3), author: 'sean', at: 'Mon 11:20 AM', text: 'Photographer deliverables came in late. Library is restocked now.' },
 
-  { id: 'k1', person: 'kim', week: weekKey(0), author: 'khush', at: 'Tue 8:50 AM', text: 'Thank you Kim for catching the Patel verification before the code went out. That is exactly the gate working.' },
-  { id: 'k2', person: 'kim', week: weekKey(0), author: 'yash', at: 'Wed 7:55 AM', text: 'Kim, 78% first-pass inspections is below the 90% line two weeks running. Let\'s walk the Samaya outdoor checklist with Macie on Friday.' },
-  { id: 'k3', person: 'kim', week: weekKey(1), author: 'yash', at: 'Mon 8:15 AM', text: 'Solid. Same-day incident resolution back above 80.' },
-  { id: 'k4', person: 'kim', week: weekKey(3), author: 'khush', at: 'Mon 9:10 AM', text: 'The 17 minute reply median was the Okafor weekend, I know. Backup coverage for big groups, please.' },
-  { id: 'k5', person: 'kim', week: weekKey(3), author: 'kim', at: 'Mon 10:02 AM', text: 'Agreed. Rosa is now on standby for any group over 10.' },
 ];
 
 export const AUTHORS = {

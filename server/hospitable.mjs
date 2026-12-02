@@ -3,6 +3,9 @@
  *
  *   GET /api/hospitable/status     { enabled, fetchedAt, error }
  *   GET /api/hospitable/snapshot   { fetchedAt, properties: [...], reservations: [...] }
+ *   GET /api/hospitable/inbox      { fetchedAt, conversations: [...] }   guest threads for stays around today
+ *   GET /api/hospitable/thread/:id { reservation, messages, scheduled }  one stay, fresh
+ *   POST /api/hospitable/thread/:id/send { body }                        reply to the guest through Hospitable
  *
  * Reads the Public API v2 with the personal access token in HOSPITABLE_TOKEN
  * (server side only). The snapshot is cached for two minutes so a busy
@@ -32,6 +35,18 @@ async function api(path, params = {}) {
     const msg = r.status === 401 ? 'Hospitable rejected the token (HOSPITABLE_TOKEN). Create a new personal access token under Apps > API access.'
       : r.status === 429 ? 'Hospitable rate limit hit, showing the last snapshot.'
         : data.message ?? `Hospitable ${path} failed (${r.status}).`;
+    throw Object.assign(new Error(msg), { status: r.status });
+  }
+  return data;
+}
+
+async function post(path, body) {
+  const r = await fetch(`${BASE}${path}`, { method: 'POST', headers: { Authorization: `Bearer ${token()}`, Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const msg = r.status === 403 ? 'The Hospitable token cannot send messages. Create a token with the message:write scope.'
+      : r.status === 429 ? 'Hospitable allows two messages a minute per guest; wait a moment and send again.'
+        : data.reason_phrase ?? data.message ?? `Hospitable ${path} failed (${r.status}).`;
     throw Object.assign(new Error(msg), { status: r.status });
   }
   return data;
@@ -239,12 +254,142 @@ export function hospitableStatus() {
   return { enabled: hospitableEnabled, fetchedAt: cache.data?.fetchedAt ?? null, error: cache.error, properties: cache.data?.properties.length ?? null };
 }
 
+/* ---------- Guest inbox ---------- */
+
+const THREAD_TTL_MS = 60000;
+const INBOX_PAST_DAYS = 21; // stays that ended up to three weeks ago still get follow-ups and reviews
+const INBOX_FUTURE_DAYS = 60;
+const threads = new Map(); // reservation id -> { at, messages }
+
+/** A Hospitable message as the browser sees it: names and text, no contact details. */
+function normalizeMessage(m) {
+  const host = m.sender_type !== 'guest';
+  return {
+    id: m.id,
+    from: host ? 'host' : 'guest',
+    name: m.sender?.first_name || m.sender?.full_name || (host ? 'Host' : 'Guest'),
+    avatar: m.sender?.thumbnail_url ?? null,
+    body: m.body ?? '',
+    attachments: (m.attachments ?? []).map((a) => (typeof a === 'string' ? a : a?.url ?? null)).filter(Boolean),
+    at: m.created_at ?? null,
+    source: m.source ?? null, // platform | hospitable | automated | AI | api
+    automated: m.source === 'automated' || m.source === 'AI' || Boolean(m.integration),
+  };
+}
+
+async function thread(resId, force = false) {
+  const hit = threads.get(resId);
+  if (hit && !force && Date.now() - hit.at < THREAD_TTL_MS) return hit.messages;
+  const data = await all(`/reservations/${resId}/messages`);
+  const messages = data.map(normalizeMessage).sort((a, b) => new Date(a.at) - new Date(b.at));
+  threads.set(resId, { at: Date.now(), messages });
+  return messages;
+}
+
+async function scheduledFor(resId) {
+  try {
+    const res = await api(`/reservations/${resId}/scheduled-messages`);
+    return (res.data ?? []).filter((m) => !m.sent_at && !m.cancelled_at && !m.failed).map((m) => ({ id: m.id, title: m.title, body: m.message ?? '', at: m.scheduled_for ?? null }));
+  } catch {
+    return [];
+  }
+}
+
+/** The stays whose guests may still write: around today, accepted or still a request. */
+function inboxStays(snap) {
+  const today = new Date().toISOString().slice(0, 10);
+  const from = new Date(Date.now() - INBOX_PAST_DAYS * 86400000).toISOString().slice(0, 10);
+  const to = new Date(Date.now() + INBOX_FUTURE_DAYS * 86400000).toISOString().slice(0, 10);
+  return snap.reservations.filter((r) => r.arrival && r.departure && r.departure >= from && r.arrival <= to && (r.accepted || r.status === 'request' || r.status === 'pending'))
+    .map((r) => ({ ...r, phase: r.departure < today ? 'past' : r.arrival > today ? 'upcoming' : 'in-stay' }));
+}
+
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (i < items.length) { const k = i; i += 1; out[k] = await fn(items[k], k); }
+  }));
+  return out;
+}
+
+export async function inbox({ force = false } = {}) {
+  const snap = await snapshot();
+  const stays = inboxStays(snap);
+  const results = await mapLimit(stays, 4, async (r) => {
+    try {
+      const messages = await thread(r.id, force);
+      const last = messages[messages.length - 1] ?? null;
+      const lastGuest = [...messages].reverse().find((m) => m.from === 'guest') ?? null;
+      const lastHost = [...messages].reverse().find((m) => m.from === 'host') ?? null;
+      // A guest's last word counts as waiting while the stay is live or just ended; a thank-you three weeks after checkout does not.
+      const recentEnough = r.phase !== 'past' || (Date.now() - new Date(`${r.departure}T12:00:00Z`)) < 3 * 86400000;
+      const unanswered = recentEnough && Boolean(lastGuest) && (!lastHost || new Date(lastHost.at) < new Date(lastGuest.at));
+      return {
+        id: r.id, code: r.code, guest: r.guest, guests: r.guests, platform: r.platform, status: r.status, accepted: r.accepted,
+        localId: r.localId, propertyId: r.propertyId, arrival: r.arrival, departure: r.departure, checkIn: r.checkIn ?? null, checkOut: r.checkOut ?? null, nights: r.nights, phase: r.phase,
+        count: messages.length, last, unanswered, waitingSince: unanswered ? lastGuest.at : null, messages, error: null,
+      };
+    } catch (err) {
+      return { id: r.id, code: r.code, guest: r.guest, platform: r.platform, localId: r.localId, arrival: r.arrival, departure: r.departure, phase: r.phase, count: 0, last: null, unanswered: false, messages: [], error: err.message };
+    }
+  });
+  const order = { 'in-stay': 0, upcoming: 1, past: 2 };
+  results.sort((a, b) => (b.unanswered - a.unanswered) || (new Date(b.last?.at ?? 0) - new Date(a.last?.at ?? 0)) || (order[a.phase] - order[b.phase]));
+  return { fetchedAt: new Date().toISOString(), conversations: results, unanswered: results.filter((c) => c.unanswered).length };
+}
+
+export async function sendGuestMessage(resId, body) {
+  const text = String(body ?? '').trim();
+  if (!text) throw Object.assign(new Error('Write something first.'), { status: 400 });
+  if (text.length > 5000) throw Object.assign(new Error('Keep it under 5,000 characters.'), { status: 400 });
+  const res = await post(`/reservations/${resId}/messages`, { body: text });
+  threads.delete(resId);
+  return res;
+}
+
 /* ---------- Routes ---------- */
 
-export async function handleHospitable(req, res, { json }) {
+export async function handleHospitable(req, res, { json, readBody }) {
   const url = new URL(req.url, 'http://localhost');
   if (!url.pathname.startsWith('/api/hospitable')) return false;
+  const off = () => json(res, 503, { error: 'Hospitable is not connected. Put a personal access token in .env as HOSPITABLE_TOKEN and restart npm run api.', enabled: false });
+
+  const send = /^\/api\/hospitable\/thread\/([^/]+)\/send$/.exec(url.pathname);
+  if (send) {
+    if (req.method !== 'POST') { json(res, 405, { error: 'POST only' }); return true; }
+    if (!hospitableEnabled) { off(); return true; }
+    try {
+      const body = JSON.parse((await readBody(req)) || '{}');
+      const out = await sendGuestMessage(send[1], body.body);
+      json(res, 200, { ok: true, id: out?.data?.id ?? out?.id ?? null, messages: await thread(send[1], true) });
+    } catch (err) {
+      json(res, err.status === 400 ? 400 : err.status === 403 ? 403 : err.status === 429 ? 429 : 502, { error: err.message });
+    }
+    return true;
+  }
   if (req.method !== 'GET') { json(res, 405, { error: 'GET only' }); return true; }
+
+  const one = /^\/api\/hospitable\/thread\/([^/]+)$/.exec(url.pathname);
+  if (one) {
+    if (!hospitableEnabled) { off(); return true; }
+    try {
+      const [messages, scheduled] = await Promise.all([thread(one[1], url.searchParams.get('force') === '1'), scheduledFor(one[1])]);
+      json(res, 200, { id: one[1], messages, scheduled, fetchedAt: new Date().toISOString() });
+    } catch (err) {
+      json(res, err.status === 401 ? 401 : 502, { error: err.message });
+    }
+    return true;
+  }
+  if (url.pathname === '/api/hospitable/inbox') {
+    if (!hospitableEnabled) { off(); return true; }
+    try {
+      json(res, 200, await inbox({ force: url.searchParams.get('force') === '1' }));
+    } catch (err) {
+      json(res, err.status === 401 ? 401 : 502, { error: err.message });
+    }
+    return true;
+  }
 
   if (url.pathname === '/api/hospitable/status') {
     json(res, 200, hospitableStatus());

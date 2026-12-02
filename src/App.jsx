@@ -6,6 +6,7 @@ import Dashboard from './pages/pms/Dashboard';
 import Schedule from './pages/pms/Schedule';
 import Reservations from './pages/pms/Reservations';
 import Turnovers from './pages/pms/Turnovers';
+import GuestInbox from './pages/pms/GuestInbox';
 import Approvals from './pages/pms/Approvals';
 import Incidents from './pages/pms/Incidents';
 import Properties from './pages/pms/Properties';
@@ -59,6 +60,7 @@ function App() {
         <Route path="schedule" element={<Schedule />} />
         <Route path="reservations" element={<Reservations />} />
         <Route path="turnovers" element={<Turnovers />} />
+        <Route path="guests" element={<GuestInbox />} />
         <Route path="approvals" element={<Approvals />} />
         <Route path="incidents" element={<Incidents />} />
         <Route path="properties" element={<Properties />} />

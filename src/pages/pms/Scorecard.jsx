@@ -199,7 +199,7 @@ function Scorecard() {
                   <span className="sc-team__name">{p.name} <span className="muted">· {p.role === 'marketing' ? 'Marketing' : 'Operations'}</span></span>
                   <span className="sc-team__comment">{latest ? `“${latest.text}”` : 'No comment yet this week.'}</span>
                 </span>
-                <span className="sc-team__score"><strong>{c.score}</strong><span className={`chip ${c.grade.tone === 'green' ? 'chip--green' : c.grade.tone === 'coral' ? 'chip--coral' : 'chip--white'}`}>{c.grade.label}</span></span>
+                <span className="sc-team__score"><strong>{c.empty ? '–' : c.score}</strong><span className={`chip ${c.grade.tone === 'green' ? 'chip--green' : c.grade.tone === 'coral' ? 'chip--coral' : 'chip--white'}`}>{c.grade.label}</span></span>
               </button>
             );
           })}
@@ -208,11 +208,22 @@ function Scorecard() {
 
       <div className="page page--rail">
         <div className="page__main">
-          <div className="sc-top">
-            <ScorePanel person={person} card={card} hist={hist} />
-            <WinsMisses card={card} />
-          </div>
-          <MetricRows card={card} />
+          {card.empty ? (
+            <Panel tone={person.tone} shape="cross" className="sc-score">
+              <div className="eyebrow" style={{ color: 'var(--cc-text-2)' }}>{card.week.label}</div>
+              <h2 className="panel__title" style={{ marginTop: '0.3rem' }}>No score yet</h2>
+              <p className="muted" style={{ fontSize: '0.8rem', lineHeight: 1.5 }}>{person.name}&apos;s numbers are not tracked in the PMS yet: reply times, inspections and the direct-booking gate live in Hospitable and Slack. The metrics below are what the score will be built from once they are.</p>
+              <ul className="sc-list sc-list--muted" style={{ marginTop: '0.5rem' }}>{card.rows.map((r) => <li key={r.id}><strong>{r.label}</strong> · target {r.target}{r.unit ?? ''} · weight {r.weight}</li>)}</ul>
+            </Panel>
+          ) : (
+            <>
+              <div className="sc-top">
+                <ScorePanel person={person} card={card} hist={hist} />
+                <WinsMisses card={card} />
+              </div>
+              <MetricRows card={card} />
+            </>
+          )}
         </div>
         <aside className="page__rail">
           <Comments person={person} week={week} comments={comments} onAdd={(c) => setComments((cs) => [...cs, c])} me={me} ceo={ceo} />

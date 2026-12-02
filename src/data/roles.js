@@ -31,10 +31,11 @@ export const CEOS = [
 const ITEMS = {
   dashboard: { to: '/pms', label: 'Dashboard', icon: 'grid', end: true },
   schedule: { to: '/pms/schedule', label: 'Schedule', icon: 'calendar' },
-  reservations: { to: '/pms/reservations', label: 'Reservations', icon: 'bed', count: 7 },
-  turnovers: { to: '/pms/turnovers', label: 'Turnovers', icon: 'broom', count: 2 },
+  reservations: { to: '/pms/reservations', label: 'Reservations', icon: 'bed' },
+  turnovers: { to: '/pms/turnovers', label: 'Turnovers', icon: 'broom' },
+  guests: { to: '/pms/guests', label: 'Guest inbox', icon: 'inbox', live: 'guests', tone: 'coral' },
   approvals: { to: '/pms/approvals', label: 'Approvals', icon: 'checkCircle', count: 9, tone: 'yellow', live: 'approvals' },
-  incidents: { to: '/pms/incidents', label: 'Incidents', icon: 'alert', count: 4 },
+  incidents: { to: '/pms/incidents', label: 'Incidents', icon: 'alert', live: 'incidents', tone: 'coral' },
   properties: { to: '/pms/properties', label: 'Properties', icon: 'home' },
   social: { to: '/pms/social', label: 'Content calendar', icon: 'calendar' },
   campaigns: { to: '/pms/campaigns', label: 'Campaigns', icon: 'flag' },
@@ -71,22 +72,24 @@ export const NAV_BY_ROLE = {
     { group: 'You', items: [ITEMS.time, ITEMS.newsletter, ITEMS.scorecard, { ...ITEMS.tasks, count: 3 }, ITEMS.ask, ITEMS.library, ITEMS.brain] },
   ],
   ops: [
-    { group: 'Operations', items: [ITEMS.dashboard, ITEMS.chat, ITEMS.schedule, ITEMS.reservations, ITEMS.turnovers, ITEMS.incidents, ITEMS.properties, ITEMS.triage] },
-    { group: 'You', items: [ITEMS.time, ITEMS.ask, ITEMS.scorecard, { ...ITEMS.tasks, count: 4 }, ITEMS.library] },
+    // Kim's sidebar follows her master responsibilities: the day's work, the homes, and her own pages.
+    { group: 'Operations', items: [ITEMS.dashboard, ITEMS.guests, ITEMS.chat, ITEMS.reservations, ITEMS.turnovers, ITEMS.incidents, ITEMS.schedule, ITEMS.homes] },
+    { group: 'You', items: [ITEMS.time, { ...ITEMS.tasks, count: undefined }, ITEMS.library, ITEMS.ask] },
   ],
+  // Yash and Khush see only what needs them: decisions, the money, the people. Every other page still
+  // opens from a link (see EXTRA_PATHS); it just does not sit in their sidebar.
   ceo: [
-    { group: 'General', items: [ITEMS.dashboard, ITEMS.chat, ITEMS.approvals, ITEMS.finance, ITEMS.scorecards, ITEMS.timesheets, ITEMS.tasks] },
-    { group: 'Operations', items: [ITEMS.schedule, ITEMS.reservations, ITEMS.turnovers, ITEMS.incidents, ITEMS.properties, ITEMS.triage] },
-    { group: 'Marketing', items: [ITEMS.homes, ITEMS.bookings, ITEMS.social, ITEMS.feed, ITEMS.campaigns, ITEMS.inbox, ITEMS.analytics, ITEMS.reports, ITEMS.globe, ITEMS.website, ITEMS.email, ITEMS.ads, ITEMS.crm, ITEMS.newsletter] },
-    { group: 'Tools', items: [ITEMS.ask, ITEMS.library, ITEMS.brain, ITEMS.settings] },
+    { group: 'Today', items: [ITEMS.dashboard, ITEMS.approvals, { ...ITEMS.social, label: 'Content calendar' }, ITEMS.chat] },
+    { group: 'Business', items: [ITEMS.finance, ITEMS.bookings, ITEMS.scorecards, ITEMS.timesheets] },
+    { group: 'Tools', items: [ITEMS.brain, ITEMS.library, ITEMS.settings] },
   ],
 };
 
 /** The one-click "create" button at the top of the sidebar, per role. */
 export const QUICK_BY_ROLE = {
   marketing: { label: 'New post', to: '/pms/social' },
-  ops: { label: 'New reservation', to: '/pms/reservations' },
-  ceo: { label: 'New task', to: '/pms/tasks' },
+  ops: { label: 'Log incident', to: '/pms/incidents?new=1' },
+  ceo: { label: 'Approvals', to: '/pms/approvals' },
 };
 
 /**
@@ -95,7 +98,7 @@ export const QUICK_BY_ROLE = {
  */
 export const TABS_BY_ROLE = {
   marketing: [{ ...ITEMS.dashboard, short: 'Home' }, { ...ITEMS.social, short: 'Calendar' }, ITEMS.campaigns, { ...ITEMS.chat, short: 'Chat' }],
-  ops: [{ ...ITEMS.dashboard, short: 'Home' }, ITEMS.schedule, { ...ITEMS.reservations, short: 'Stays' }, { ...ITEMS.chat, short: 'Chat' }],
+  ops: [{ ...ITEMS.dashboard, short: 'Home' }, { ...ITEMS.guests, short: 'Guests' }, { ...ITEMS.reservations, short: 'Stays' }, { ...ITEMS.chat, short: 'Chat' }],
   ceo: [{ ...ITEMS.dashboard, short: 'Home' }, ITEMS.approvals, { ...ITEMS.social, short: 'Calendar' }, { ...ITEMS.chat, short: 'Chat' }],
 };
 
@@ -110,9 +113,17 @@ export function navFor(role) {
  */
 export const SHARED_PATHS = ['/pms/review'];
 
+/** Pages a role may open from a link even though they are kept out of its sidebar. The CEOs can open everything. */
+export const EXTRA_PATHS = {
+  ceo: Object.values(ITEMS).map((it) => it.to),
+  // Kim's scorecard (empty until her numbers are tracked) and the property profiles open from links.
+  ops: ['/pms/scorecard', '/pms/properties'],
+  marketing: ['/pms/guests'],
+};
+
 /** Paths a role may open. Anything else redirects to the dashboard. */
 export function allowedPaths(role) {
-  const set = new Set(['/pms', ...SHARED_PATHS]);
+  const set = new Set(['/pms', ...SHARED_PATHS, ...(EXTRA_PATHS[role] ?? [])]);
   navFor(role).forEach((g) => g.items.forEach((it) => set.add(it.to)));
   return set;
 }

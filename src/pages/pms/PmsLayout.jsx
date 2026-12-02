@@ -14,6 +14,9 @@ import { useAlerts, useAlertWatcher } from '../../services/alerts';
 import { usePublishStatus } from '../../services/publish';
 import { useInstall, promptInstall } from '../../services/install';
 import { APPROVAL_QUEUE } from '../../data/ops';
+import { useIncidents, openIncidents } from '../../data/incidentStore';
+import { useGuestInbox, useNewGuestMessages } from '../../services/guestInbox';
+import { show as showAlert } from '../../services/alerts';
 import './pms-theme.css';
 import './PmsLayout.css';
 import './cc.css';
@@ -50,6 +53,13 @@ function PmsLayout() {
   const unread = useUnread(me);
   const waitingPosts = awaitingApproval(useSocialPosts()).length;
   const onShift = useShifts().filter((s) => !s.outAt).length;
+  const openInc = openIncidents(useIncidents()).length;
+  // Kim's guest inbox polls Hospitable every minute while she is signed in; a new guest message rings the desktop.
+  const guestInbox = useGuestInbox(role === 'ops');
+  useNewGuestMessages(role === 'ops' ? (fresh) => {
+    const m = fresh[0];
+    showAlert(fresh.length === 1 ? `${m.name} wrote (${m.conversation.code})` : `${fresh.length} new guest messages`, (m.body || 'Sent a photo').slice(0, 140), `/pms/guests?stay=${m.conversation.id}`, navigate, 'guest-msg');
+  } : null);
 
   // Slack-style presence: a heartbeat while the PMS is open, so the team sees who is active.
   useEffect(() => startPresence(memberFor(user)), [user?.username]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -99,10 +109,11 @@ function PmsLayout() {
         : 'Turn on desktop alerts for chat messages and approvals. No Firebase Cloud Messaging needed; works while a PMS tab is open.';
   const quick = QUICK_BY_ROLE[role] ?? QUICK_BY_ROLE.ceo;
   const tabs = TABS_BY_ROLE[role] ?? TABS_BY_ROLE.ceo;
-  const countFor = (it) => (it.live === 'chat' ? unread.total : it.live === 'approvals' ? APPROVAL_QUEUE.length + waitingPosts : it.live === 'time' ? onShift : it.count);
+  const countFor = (it) => (it.live === 'chat' ? unread.total : it.live === 'approvals' ? APPROVAL_QUEUE.length + waitingPosts : it.live === 'time' ? onShift : it.live === 'incidents' ? (openInc || undefined) : it.live === 'guests' ? (guestInbox.unanswered || undefined) : it.count);
   const toneFor = (it) => (it.live === 'chat' ? (unread.mentions ? 'coral' : 'yellow') : it.tone);
   const personId = personFor(user);
-  const week = personId ? scorecard(personId, 0) : null;
+  const weekCard = personId ? scorecard(personId, 0) : null;
+  const week = weekCard && !weekCard.empty ? weekCard : null;
 
   return (
     <div className={`pms-theme shell ${collapsed ? 'shell--collapsed' : ''} ${drawer ? 'shell--drawer' : ''}`} data-skin={skin}>

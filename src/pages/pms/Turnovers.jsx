@@ -1,37 +1,36 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Icon from '../../components/pms/Icon/Icon';
 import Panel from '../../components/pms/Panel/Panel';
-import { fmtDate, isToday } from '../../utils/dates';
-import {
-  TURNOVERS, TURNOVER_STAGES, CLEANERS, CLEANER_WEEK, INSPECTION_SECTIONS, INSPECTION_RESULTS, PROPS, PEOPLE,
-} from '../../data/ops';
+import { useAuth } from '../../context/AuthContext';
+import { memberFor } from '../../data/team';
+import { fmtDate } from '../../utils/dates';
+import { TURNOVER_STAGES, INSPECTION_SECTIONS, PROPS } from '../../data/ops';
+import { useHospitable } from '../../services/hospitable';
+import { useTurnoverState, turnoversFrom, setTurnoverStage, setTurnoverNote, STAGE_IDS } from '../../data/turnoverStore';
+import { fmtTimeIn, zoneOf } from '../../utils/zones';
 import './Turnovers.css';
 
 const STAGE_TONE = { scheduled: '', cleaning: 'yellow', inspection: 'blue', passed: 'green' };
-
-function cleaner(id) {
-  return CLEANERS.find((c) => c.id === id);
-}
+const fmtDay = (s) => fmtDate(new Date(`${s}T12:00:00`));
+/** Check-in and checkout times on the home's own clock (Bethel for A22, Sedona for Samaya). */
+const fmtT = (iso, localId) => (iso ? fmtTimeIn(new Date(iso), zoneOf(localId ?? 'a22')) : null);
 
 function TurnoverCard({ t, selected, onSelect }) {
-  const c = cleaner(t.cleaner);
+  const p = PROPS[t.localId];
   return (
     <button type="button" className={`kcard trn-card ${selected ? 'is-selected' : ''}`} onClick={() => onSelect(t.id)}>
       <div className="spread">
-        <span className={`chip chip--${PROPS[t.property].tone}`}>{PROPS[t.property].short}</span>
-        <span className="kcard__meta">{isToday(t.date) ? 'Today' : fmtDate(t.date)}</span>
+        {p ? <span className={`chip chip--${p.tone}`}>{p.short}</span> : <span className="chip chip--white">Home</span>}
+        <span className="kcard__meta">{t.isToday ? 'Today' : fmtDay(t.date)}</span>
       </div>
-      <div className="kcard__title">{t.id} · {t.nextGuest}</div>
-      <div className="kcard__meta">Window {t.window}{t.started ? ` · started ${t.started}` : ''}{t.finished ? ` · done ${t.finished}` : ''}</div>
+      <div className="kcard__title">{t.guest} out{fmtT(t.checkOut, t.localId) ? ` ${fmtT(t.checkOut, t.localId)}` : ''}</div>
+      <div className="kcard__meta">{t.next ? `Next: ${t.next.guest}, ${t.next.guests ?? '?'} guests, ${t.next.sameDay ? 'same day' : fmtDay(t.next.arrival)}${fmtT(t.next.checkIn, t.localId) ? ` at ${fmtT(t.next.checkIn, t.localId)}` : ''}` : 'No arrival booked after this yet'}</div>
       {t.note && <div className="kcard__meta trn-card__note"><Icon name="flag" size={11} /> {t.note}</div>}
       <div className="kcard__foot">
+        <span className="chip chip--white">{t.code}</span>
         <span className="hstack" style={{ gap: '0.3rem' }}>
-          <span className={`avatar avatar--sm avatar--${c.tone}`} title={c.name}>{c.initials}</span>
-          <span className={`avatar avatar--sm avatar--${PEOPLE[t.inspector].tone}`} title={PEOPLE[t.inspector].name}>{PEOPLE[t.inspector].initials}</span>
-        </span>
-        <span className="hstack" style={{ gap: '0.3rem' }}>
-          <span className="chip chip--white"><Icon name="camera" size={11} /> {t.photos}</span>
-          {t.failed > 0 && <span className="chip chip--coral">{t.failed} failed</span>}
+          {t.next?.sameDay && t.stage !== 'passed' && <span className="chip chip--coral">Same-day</span>}
           {t.stage === 'passed' && <span className="chip chip--green">Guest ready</span>}
         </span>
       </div>
@@ -40,34 +39,40 @@ function TurnoverCard({ t, selected, onSelect }) {
 }
 
 function Turnovers() {
-  const [selectedId, setSelectedId] = useState('TO-411');
-  const selected = TURNOVERS.find((t) => t.id === selectedId) ?? TURNOVERS[0];
-  const results = INSPECTION_RESULTS[selectedId];
+  const { user } = useAuth();
+  const me = memberFor(user);
+  const h = useHospitable();
+  const state = useTurnoverState();
+  const list = useMemo(() => turnoversFrom(h.data?.reservations ?? [], state), [h.data, state]);
+  const [selectedId, setSelectedId] = useState(null);
+  const selected = list.find((t) => t.id === selectedId) ?? list.find((t) => t.isToday) ?? list[0] ?? null;
+  const [note, setNote] = useState('');
+  const live = h.status === 'live';
   const totalItems = INSPECTION_SECTIONS.reduce((s, x) => s + x.items, 0);
-  const failedTotal = results ? Object.values(results).reduce((s, n) => s + n, 0) : 0;
 
   return (
     <div className="page">
       <div className="page-head">
         <div>
           <h1 className="page-head__title">Turnovers</h1>
-          <p className="page-head__lede">Every departure runs through clean, inspection and sign-off before the next guest&apos;s code goes out. Early check-in is only offered after a pass.</p>
+          <p className="page-head__lede">Every departure in Hospitable is a turnover. Move it through clean, inspection and sign-off before the next guest&apos;s code goes out. Early check-in is only offered after a pass.</p>
         </div>
         <div className="page-head__tools">
-          <button type="button" className="btn btn--light"><Icon name="send" size={14} /> Post Monday calendar to Slack</button>
-          <button type="button" className="btn"><Icon name="plus" size={14} strokeWidth={2.4} /> Schedule clean</button>
+          <button type="button" className="btn btn--light" onClick={() => h.reload()} disabled={h.status === 'loading'}><Icon name="refresh" size={14} /> {h.status === 'loading' ? 'Syncing…' : 'Sync Hospitable'}</button>
+          <Link to="/pms/schedule" className="btn btn--light"><Icon name="calendar" size={14} /> Week schedule</Link>
         </div>
       </div>
 
+      {!live && <Panel tone="yellow"><strong>{h.status === 'off' ? 'Hospitable is not connected.' : h.status === 'loading' ? 'Fetching Hospitable…' : 'Hospitable is not answering.'}</strong> <span className="muted">{h.status === 'off' ? 'Turnovers come from the departures there; put HOSPITABLE_TOKEN in .env and restart the API.' : h.note}</span></Panel>}
+
       <div className="grid-4">
         {TURNOVER_STAGES.map((s) => {
-          const n = TURNOVERS.filter((t) => t.stage === s.id).length;
-          const tone = STAGE_TONE[s.id] || 'beige';
+          const n = list.filter((t) => t.stage === s.id).length;
           return (
-            <Panel key={s.id} tone={tone} shape={s.id === 'passed' ? 'star' : s.id === 'cleaning' ? 'cross' : undefined}>
+            <Panel key={s.id} tone={STAGE_TONE[s.id] || 'beige'} shape={s.id === 'passed' ? 'star' : s.id === 'cleaning' ? 'cross' : undefined}>
               <div className="eyebrow" style={{ color: 'var(--cc-text-2)' }}>{s.label}</div>
-              <div className="stat__value">{n}</div>
-              <div className="panel__sub">{s.id === 'scheduled' ? 'next 7 days' : s.id === 'passed' ? 'this week' : 'right now'}</div>
+              <div className="stat__value">{live ? n : '–'}</div>
+              <div className="panel__sub">{s.id === 'scheduled' ? 'departures in the next 10 days' : s.id === 'passed' ? 'signed off' : 'right now'}</div>
             </Panel>
           );
         })}
@@ -78,88 +83,62 @@ function Turnovers() {
           <div key={s.id} className="kanban__col">
             <div className="kanban__head">
               <span><span className={`dot ${STAGE_TONE[s.id] ? `dot--${STAGE_TONE[s.id]}` : ''}`} style={{ marginRight: 6 }} />{s.label}</span>
-              <span className="chip chip--white">{TURNOVERS.filter((t) => t.stage === s.id).length}</span>
+              <span className="chip chip--white">{list.filter((t) => t.stage === s.id).length}</span>
             </div>
-            {TURNOVERS.filter((t) => t.stage === s.id).sort((a, b) => a.date - b.date).map((t) => (
-              <TurnoverCard key={t.id} t={t} selected={t.id === selectedId} onSelect={setSelectedId} />
-            ))}
-            {TURNOVERS.filter((t) => t.stage === s.id).length === 0 && <div className="empty">Nothing here.</div>}
+            {list.filter((t) => t.stage === s.id).map((t) => <TurnoverCard key={t.id} t={t} selected={selected?.id === t.id} onSelect={setSelectedId} />)}
+            {list.filter((t) => t.stage === s.id).length === 0 && <div className="empty">{live ? 'Nothing here.' : '—'}</div>}
           </div>
         ))}
       </div>
 
-      <div className="grid-split">
-        <Panel tone="white" title="Inspection checklist" sub={`${selected.id} · ${PROPS[selected.property].name} · inspector ${PEOPLE[selected.inspector].name}`} action={
-          results === null || results === undefined
-            ? <span className="chip chip--yellow">{selected.stage === 'scheduled' ? 'Not started' : 'Clean in progress'}</span>
-            : failedTotal === 0 ? <span className="chip chip--green">Passed {selected.passedAt ?? ''}</span> : <span className="chip chip--coral">{failedTotal} failed</span>
-        }>
-          <ul className="trn-sections">
-            {INSPECTION_SECTIONS.map((sec) => {
-              const failed = results?.[sec.id] ?? 0;
-              const checked = results ? sec.items : 0;
-              return (
+      {selected && (
+        <div className="grid-split">
+          <Panel tone="white" title={`${selected.guest} · ${PROPS[selected.localId]?.name ?? 'Home'}`} sub={`Checkout ${selected.isToday ? 'today' : fmtDay(selected.date)}${fmtT(selected.checkOut, selected.localId) ? ` at ${fmtT(selected.checkOut, selected.localId)} ${PROPS[selected.localId]?.short === 'A22' ? 'Bethel time' : 'Sedona time'}` : ''}${selected.next ? ` · next guest ${selected.next.sameDay ? 'arrives the same day' : `arrives ${fmtDay(selected.next.arrival)}`}` : ''}`} action={<span className={`chip chip--${STAGE_TONE[selected.stage] || 'white'}`}>{TURNOVER_STAGES.find((s) => s.id === selected.stage)?.label}</span>}>
+            <div className="eyebrow" style={{ marginBottom: '0.4rem' }}>Stage</div>
+            <div className="hstack" style={{ flexWrap: 'wrap' }}>
+              {TURNOVER_STAGES.map((s) => (
+                <button type="button" key={s.id} className={`chip chip--lg ${selected.stage === s.id ? 'chip--ink' : 'chip--white'}`} onClick={() => setTurnoverStage(selected.id, s.id, me?.id)}>
+                  {s.label}{selected.stamps?.[s.id] && <span className="muted" style={{ marginLeft: 4, fontSize: '0.66rem' }}>{new Date(selected.stamps[s.id]).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>}
+                </button>
+              ))}
+            </div>
+            <div className="eyebrow" style={{ margin: '0.9rem 0 0.3rem' }}>Inspection, {totalItems} items in {INSPECTION_SECTIONS.length} sections</div>
+            <ul className="trn-sections">
+              {INSPECTION_SECTIONS.map((sec) => (
                 <li key={sec.id} className="trn-section">
-                  <span className={`row__icon ${failed ? 'row__icon--coral' : results ? 'row__icon--green' : ''}`} style={{ width: 30, height: 30 }}>
-                    <Icon name={failed ? 'x' : results ? 'check' : 'clock'} size={14} strokeWidth={2.4} />
-                  </span>
-                  <span className="row__main">
-                    <span className="row__title">{sec.label}</span>
-                    <span className="row__meta">{checked - failed}/{sec.items} passed{failed ? ` · ${failed} corrective task${failed > 1 ? 's' : ''} created` : ''}</span>
-                  </span>
-                  {failed > 0 && <span className="chip chip--coral">Task due {fmtDate(selected.date)}</span>}
-                </li>
-              );
-            })}
-          </ul>
-          <div className="trn-foot">
-            <span className="muted" style={{ fontSize: '0.72rem' }}>{totalItems} items · required photo set {selected.photos >= 10 ? 'complete' : `${selected.photos}/10`}</span>
-            <span className="hstack">
-              {failedTotal > 0 && <button type="button" className="btn btn--light btn--sm">Reinspect</button>}
-              <button type="button" className="btn btn--sm" disabled={!results || failedTotal > 0}>Sign off, guest ready</button>
-            </span>
-          </div>
-        </Panel>
-
-        <div className="stack">
-          <Panel tone="beige" title="Cleaner schedule this week" action={<span className="chip chip--white">Request a change</span>}>
-            <ul className="trn-week">
-              {CLEANER_WEEK.map((dRow) => (
-                <li key={dRow.day} className="trn-week__row">
-                  <span className="trn-week__day">{dRow.day}</span>
-                  <span className="trn-week__cleans">
-                    {dRow.cleans.length === 0 && <span className="muted" style={{ fontSize: '0.74rem' }}>No cleans</span>}
-                    {dRow.cleans.map((c) => {
-                      const cl = cleaner(c.cleaner);
-                      return (
-                        <span key={c.property + c.window} className="trn-week__clean">
-                          <span className={`avatar avatar--sm avatar--${cl.tone}`}>{cl.initials}</span>
-                          <span className={`chip chip--${PROPS[c.property].tone}`}>{PROPS[c.property].short}</span>
-                          <span className="muted" style={{ fontSize: '0.7rem' }}>{c.window}</span>
-                        </span>
-                      );
-                    })}
-                  </span>
+                  <span className={`row__icon ${selected.stage === 'passed' ? 'row__icon--green' : ''}`} style={{ width: 30, height: 30 }}><Icon name={selected.stage === 'passed' ? 'check' : 'clock'} size={14} strokeWidth={2.4} /></span>
+                  <span className="row__main"><span className="row__title">{sec.label}</span><span className="row__meta">{sec.items} items</span></span>
                 </li>
               ))}
             </ul>
+            <div className="eyebrow" style={{ margin: '0.9rem 0 0.3rem' }}>Note for this turnover</div>
+            <div className="hstack">
+              <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={selected.note || 'Cleaner confirmed, keys with Maria, hot tub to check'} onKeyDown={(e) => { if (e.key === 'Enter') { setTurnoverNote(selected.id, note); setNote(''); } }} />
+              <button type="button" className="btn btn--light btn--sm" onClick={() => { setTurnoverNote(selected.id, note); setNote(''); }} disabled={!note.trim() && !selected.note}>Save</button>
+            </div>
+            <div className="trn-foot">
+              <span className="muted" style={{ fontSize: '0.72rem' }}>{STAGE_IDS.indexOf(selected.stage) < 3 ? 'Sign off only after the inspection photos are in Slack.' : `Signed off${selected.stamps?.passed ? ` ${new Date(selected.stamps.passed).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}.`}</span>
+              {selected.stage !== 'passed' && <button type="button" className="btn btn--sm" onClick={() => setTurnoverStage(selected.id, STAGE_IDS[Math.min(3, STAGE_IDS.indexOf(selected.stage) + 1)], me?.id)}>{selected.stage === 'inspection' ? 'Sign off, guest ready' : `Move to ${TURNOVER_STAGES[STAGE_IDS.indexOf(selected.stage) + 1].label.toLowerCase()}`}</button>}
+            </div>
           </Panel>
-          <Panel tone="white" title="Cleaners">
+
+          <Panel tone="beige" title="Coming up" sub="Departures in the next 10 days, from Hospitable">
             <ul className="rows">
-              {CLEANERS.map((c) => (
-                <li key={c.id} className="row row--static">
-                  <span className={`avatar avatar--${c.tone}`}>{c.initials}</span>
-                  <span className="row__main">
-                    <span className="row__title">{c.name} <span className="muted" style={{ fontWeight: 400 }}>· {c.phone}</span></span>
-                    <span className="row__meta">{c.properties.map((p) => PROPS[p].short).join(', ')} · reports via Slack</span>
-                  </span>
-                  <span className="row__side"><span className="chip chip--white">{TURNOVERS.filter((t) => t.cleaner === c.id && t.stage !== 'passed').length} upcoming</span></span>
+              {list.filter((t) => !t.isPast).map((t) => (
+                <li key={t.id}>
+                  <button type="button" className={`row ${selected.id === t.id ? 'is-selected' : ''}`} onClick={() => setSelectedId(t.id)}>
+                    <span className={`row__icon row__icon--${PROPS[t.localId]?.tone ?? ''}`}><Icon name="broom" size={14} /></span>
+                    <span className="row__main"><span className="row__title">{t.isToday ? 'Today' : fmtDay(t.date)} · {PROPS[t.localId]?.short ?? 'Home'}</span><span className="row__meta">{t.guest} out{t.next ? ` · ${t.next.guest} in ${t.next.sameDay ? 'same day' : fmtDay(t.next.arrival)}` : ''}</span></span>
+                    <span className="row__side"><span className={`chip chip--${STAGE_TONE[t.stage] || 'white'}`}>{TURNOVER_STAGES.find((s) => s.id === t.stage)?.label}</span></span>
+                  </button>
                 </li>
               ))}
+              {live && list.filter((t) => !t.isPast).length === 0 && <li className="muted" style={{ fontSize: '0.76rem' }}>No departures in the next 10 days.</li>}
             </ul>
           </Panel>
         </div>
-      </div>
+      )}
+      {live && list.length === 0 && <div className="empty">No departures between two days ago and ten days out. Nothing to turn over.</div>}
     </div>
   );
 }

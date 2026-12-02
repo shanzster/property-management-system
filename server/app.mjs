@@ -183,7 +183,7 @@ export async function handle(req, res) {
   if (await handleSop(req, res, { json, readBody })) return undefined;
   if (await handleMedia(req, res, { json, readBody })) return undefined;
   if (await handlePublish(req, res, { json, readBody })) return undefined;
-  if (await handleHospitable(req, res, { json })) return undefined;
+  if (await handleHospitable(req, res, { json, readBody })) return undefined;
   if (await handleKlaviyo(req, res, { json })) return undefined;
   if (await handleMeta(req, res, { json, readBody })) return undefined;
   if (await handleGoogle(req, res, { json, readBody })) return undefined;

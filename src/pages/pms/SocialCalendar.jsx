@@ -153,10 +153,10 @@ function WeekGrid({ anchor, posts, onOpen, onCreate, onMove, avail, now, tzLabel
     const id = e.dataTransfer.getData('text/plain');
     const mins = minutesAt(e, e.currentTarget, 15, dayStart, dayEnd);
     setOver(null);
-    if (id) onMove(id, withMinutes(d, mins));
+    if (id && onMove) onMove(id, withMinutes(d, mins));
   };
   const clickEmpty = (e, d) => {
-    if (e.target !== e.currentTarget) return; // a card took the click
+    if (!onCreate || e.target !== e.currentTarget) return; // read-only, or a card took the click
     onCreate(withMinutes(d, minutesAt(e, e.currentTarget, 30, dayStart, dayEnd)));
   };
 
@@ -201,7 +201,7 @@ function WeekGrid({ anchor, posts, onOpen, onCreate, onMove, avail, now, tzLabel
                 const width = 100 / siblings.length;
                 return (
                   <div key={p.id} className="soc-col__slot" style={{ top, height: CARD_H, left: `${k * width}%`, width: `${width}%`, zIndex: idx + 1 }}>
-                    <PostCard post={p} compact={siblings.length > 1} onOpen={onOpen} draggable />
+                    <PostCard post={p} compact={siblings.length > 1} onOpen={onOpen} draggable={Boolean(onMove)} />
                   </div>
                 );
               })}
@@ -234,7 +234,7 @@ function DayList({ anchor, posts, onOpen, onCreate }) {
         <strong>{anchor.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</strong>
         <div className="hstack">
           <span className="muted">{dayPosts.length} post{dayPosts.length === 1 ? '' : 's'}</span>
-          <button type="button" className="btn btn--light btn--sm" onClick={() => onCreate(at(anchor, 10, 0))}><Icon name="plus" size={12} strokeWidth={2.6} /> Add post this day</button>
+          {onCreate && <button type="button" className="btn btn--light btn--sm" onClick={() => onCreate(at(anchor, 10, 0))}><Icon name="plus" size={12} strokeWidth={2.6} /> Add post this day</button>}
         </div>
       </div>
       {dayPosts.length === 0 && <div className="empty">Nothing planned for this day. Gaps against the cadence show in the left rail.</div>}
@@ -278,7 +278,7 @@ function MonthGrid({ anchor, posts, onPick, onMoveDay, avail, now }) {
                 onClick={() => onPick(d)}
                 onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (over !== key) setOver(key); }}
                 onDragLeave={() => setOver(null)}
-                onDrop={(e) => { e.preventDefault(); setOver(null); const id = e.dataTransfer.getData('text/plain'); if (id) onMoveDay(id, d); }}
+                onDrop={(e) => { e.preventDefault(); setOver(null); const id = e.dataTransfer.getData('text/plain'); if (id && onMoveDay) onMoveDay(id, d); }}
               >
                 <span className="soc-month__num">{d.getDate()}{avail && <AvailMark avail={avail} date={d} compact />}</span>
                 <span className="soc-month__pills">
@@ -286,7 +286,7 @@ function MonthGrid({ anchor, posts, onPick, onMoveDay, avail, now }) {
                     <span
                       key={p.id}
                       className={`soc-month__pill soc-month__pill--${PLATFORM[p.platform].tone}`}
-                      draggable
+                      draggable={Boolean(onMoveDay)}
                       onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData('text/plain', p.id); e.dataTransfer.effectAllowed = 'move'; }}
                     >
                       <Icon name={PLATFORM[p.platform].icon} size={10} /> {p.title}
@@ -452,6 +452,13 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
             </Panel>
           )}
 
+          {ceo ? (
+            <div>
+              <div className="eyebrow" style={{ marginBottom: '0.3rem' }}>Caption</div>
+              {caption.trim() ? <p className="soc-readcap">{caption}</p> : <div className="muted soc-note">No caption yet.</div>}
+              {hashtags.trim() && <p className="soc-readcap soc-readcap--tags">{hashtags}</p>}
+            </div>
+          ) : (
           <div>
             <div className="eyebrow" style={{ marginBottom: '0.3rem' }}>Caption</div>
             <textarea
@@ -492,12 +499,13 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
               <button type="button" className="btn btn--ghost btn--sm" onClick={() => copyText(hashtags.trim())} disabled={!hashtags.trim()}>Hashtags only</button>
             </div>
           </div>
+          )}
 
           <dl className="facts">
             <dt>Publishing path</dt>
             <dd>{autoPost ? <span className="chip chip--green">Auto-posts at the scheduled time</span> : <>{p.publish}{apiOnline ? ' · post by hand, then mark it published' : ''}</>}</dd>
             <dt>Campaign</dt><dd>{post.campaign ?? <span className="muted">none</span>}</dd>
-            <dt>Pillar</dt><dd>{pillarOf(post) && PILLAR[pillarOf(post)] ? <><span className={`dot dot--${PILLAR[pillarOf(post)].tone}`} /> {PILLAR[pillarOf(post)].label} <span className="muted">· {PILLAR[pillarOf(post)].job}</span></> : <span className="muted">not set · pick one in Edit</span>}</dd>
+            <dt>Pillar</dt><dd>{pillarOf(post) && PILLAR[pillarOf(post)] ? <><span className={`dot dot--${PILLAR[pillarOf(post)].tone}`} /> {PILLAR[pillarOf(post)].label} <span className="muted">· {PILLAR[pillarOf(post)].job}</span></> : <span className="muted">not set</span>}</dd>
             <dt>Owner</dt><dd>{post.owner}</dd>
             <dt>Media</dt><dd>{post.media?.length ? `${post.media.length} frame${post.media.length === 1 ? '' : 's'} attached${post.format === 'story' && post.media.length > 1 ? ` · goes up as ${post.media.length} stories, in this order` : ''}` : `${post.assets} asset${post.assets === 1 ? '' : 's'} planned`}</dd>
             <dt>Source</dt><dd>{post.ugc ? 'UGC, permission required' : 'Own content'}</dd>
@@ -517,18 +525,28 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
                       <span className="soc-link__title">{l.title}</span>
                       <span className="soc-link__kind">{l.kind}</span>
                     </a>
-                    <button type="button" className="soc-link__x" aria-label="Remove link" onClick={() => onUnlink(post.id, l.url)}><Icon name="x" size={11} strokeWidth={2.6} /></button>
+                    {!ceo && <button type="button" className="soc-link__x" aria-label="Remove link" onClick={() => onUnlink(post.id, l.url)}><Icon name="x" size={11} strokeWidth={2.6} /></button>}
                   </li>
                 ))}
               </ul>
             )}
-            <div className="soc-linkform">
+            {!post.links?.length && ceo && <div className="muted soc-note">No files attached.</div>}
+            {!ceo && <div className="soc-linkform">
               <input className="input" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="Paste a Drive, Canva or Dropbox link" aria-label="File link" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submitLink(); } }} />
               <input className="input" value={linkTitle} onChange={(e) => setLinkTitle(e.target.value)} placeholder="Label (optional)" aria-label="Link label" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submitLink(); } }} />
               <button type="button" className="btn btn--light btn--sm" onClick={submitLink} disabled={!/^https?:\/\//i.test(linkUrl.trim())}>Add</button>
-            </div>
+            </div>}
           </div>
 
+          {ceo ? (
+            <div>
+              <div className="eyebrow" style={{ marginBottom: '0.3rem' }}>Media</div>
+              {post.media?.length
+                ? <div className="soc-readmedia">{post.media.map((m) => (m.preview || m.url) ? <img key={m.id} src={m.preview || m.url} alt="" /> : null)}</div>
+                : <div className="muted soc-note">No frames attached yet.</div>}
+              <Link to={`/pms/review/${encodeURIComponent(post.id)}`} className="link" style={{ fontSize: '0.76rem' }}>See the mockups as they will look on {p.label}</Link>
+            </div>
+          ) : (
           <div>
             <div className="spread" style={{ marginBottom: '0.3rem' }}>
               <span className="eyebrow">Media</span>
@@ -540,11 +558,13 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
             {post.format === 'story' && post.media?.length > 0 && <div className="muted soc-note">A story sequence: each frame is published as its own story, in this order, so viewers tap through them like a slideshow. Drag the tiles to reorder. Up to 10 frames.</div>}
           </div>
 
+          )}
+
           <div>
-            <div className="eyebrow" style={{ marginBottom: '0.3rem' }}>Brand check before scheduling</div>
+            <div className="eyebrow" style={{ marginBottom: '0.3rem' }}>{ceo ? "Sean's brand check" : 'Brand check before scheduling'}</div>
             <Panel tone="beige" style={{ padding: '0.3rem 0.9rem' }}>
               {CHECKLIST_BRAND.filter((c) => c.id !== 'ugc' || post.ugc).map((c) => (
-                <button type="button" key={c.id} className={`check ${checks[c.id] ? 'is-on' : ''}`} onClick={() => onPatch({ checks: { ...checks, [c.id]: !checks[c.id] } })}>
+                <button type="button" key={c.id} className={`check ${checks[c.id] ? 'is-on' : ''}`} disabled={ceo} onClick={() => { if (!ceo) onPatch({ checks: { ...checks, [c.id]: !checks[c.id] } }); }}>
                   <span className="check__box">{checks[c.id] && <Icon name="check" size={11} strokeWidth={3} />}</span>
                   <span className="check__label">{c.label}</span>
                 </button>
@@ -575,7 +595,7 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
             </div>
           </div>
 
-          <div>
+          {!ceo && <div>
             <div className="eyebrow" style={{ marginBottom: '0.3rem' }}>Status</div>
             <div className="hstack" style={{ flexWrap: 'wrap' }}>
               {STATUSES.map((s) => {
@@ -587,8 +607,8 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
                 );
               })}
             </div>
-            {!ceo && <div className="muted soc-note">Scheduled and Declined come from Yash or Khush. Send for review when it is ready; once it is live, mark it Published.</div>}
-          </div>
+            <div className="muted soc-note">Scheduled and Declined come from Yash or Khush. Send for review when it is ready; once it is live, mark it Published.</div>
+          </div>}
         </div>
 
         {dupOpen && (
@@ -614,23 +634,24 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
         )}
 
         <div className="drawer__foot soc-foot">
-          <button type="button" className={`btn btn--ghost btn--sm soc-delete ${confirm ? 'is-armed' : ''}`} onClick={() => (confirm ? onDelete(post.id) : setConfirm(true))}>
+          {!ceo && <button type="button" className={`btn btn--ghost btn--sm soc-delete ${confirm ? 'is-armed' : ''}`} onClick={() => (confirm ? onDelete(post.id) : setConfirm(true))}>
             {confirm ? 'Click again to delete' : 'Delete'}
-          </button>
-          <button type="button" className="btn btn--light btn--sm" onClick={() => setDupOpen((v) => !v)}><Icon name="copy" size={13} /> Duplicate</button>
+          </button>}
+          {!ceo && <button type="button" className="btn btn--light btn--sm" onClick={() => setDupOpen((v) => !v)}><Icon name="copy" size={13} /> Duplicate</button>}
           {ceo
             ? <Link to={`/pms/review/${encodeURIComponent(post.id)}`} className="btn btn--light btn--sm" title="Mockups and the comment thread, nothing else"><Icon name="image" size={13} /> Mockups & comment</Link>
             : <button type="button" className="btn btn--light btn--sm" onClick={() => onEdit(post)} title="Full view: edit, mockups per platform, comments"><Icon name="edit" size={13} /> Edit & preview</button>}
-          {(post.status === 'idea' || post.status === 'draft' || post.status === 'declined') && <button type="button" className="btn" onClick={() => onReview(post.id)}>Send for review</button>}
+          {!ceo && (post.status === 'idea' || post.status === 'draft' || post.status === 'declined') && <button type="button" className="btn" onClick={() => onReview(post.id)}>Send for review</button>}
           {post.status === 'review' && !ceo && <span className="chip chip--pink">Waiting for approval</span>}
+          {post.status === 'review' && ceo && <button type="button" className="btn btn--light btn--sm" onClick={() => onDecide(post.id, 'declined', decision)}>Decline</button>}
           {post.status === 'review' && ceo && <button type="button" className="btn" onClick={() => onDecide(post.id, 'approved', decision)}>Approve</button>}
-          {(post.status === 'scheduled' || post.status === 'failed') && autoPost && (
+          {!ceo && (post.status === 'scheduled' || post.status === 'failed') && autoPost && (
             <button type="button" className="btn" disabled={publishing} onClick={publishNowClick}><Icon name="send" size={13} /> {publishing ? 'Publishing…' : 'Publish now'}</button>
           )}
-          {(post.status === 'scheduled' || post.status === 'failed' || post.status === 'publishing') && !autoPost && (
+          {!ceo && (post.status === 'scheduled' || post.status === 'failed' || post.status === 'publishing') && !autoPost && (
             <button type="button" className="btn" onClick={() => setMarking((v) => !v)}><Icon name="check" size={13} strokeWidth={2.6} /> Mark as published</button>
           )}
-          {post.status === 'failed' && autoPost && <button type="button" className="btn btn--light btn--sm" onClick={() => onStatus(post.id, 'scheduled')}>Retry</button>}
+          {!ceo && post.status === 'failed' && autoPost && <button type="button" className="btn btn--light btn--sm" onClick={() => onStatus(post.id, 'scheduled')}>Retry</button>}
         </div>
       </aside>
     </>
@@ -884,7 +905,7 @@ function SocialCalendar() {
               {sync.mode === 'firebase' && sync.status === 'error' && 'saved on this device'}
               {sync.note && <> · {sync.note}</>}
             </span>
-            {posts.length > 0 && <button type="button" className="link" onClick={clearAll}>Clear all</button>}
+            {posts.length > 0 && !ceo && <button type="button" className="link" onClick={clearAll}>Clear all</button>}
           </div>
         </Panel>
 
@@ -932,7 +953,7 @@ function SocialCalendar() {
         <div className="page-head">
           <div>
             <h1 className="page-head__title">Content calendar</h1>
-            <p className="page-head__lede">Plan, review and publish across Instagram, Facebook, TikTok, Pinterest and Threads. Every post passes the brand check before it can be scheduled.</p>
+            <p className="page-head__lede">{ceo ? 'What Sean has planned across Instagram, Facebook, TikTok, Pinterest and Threads. Open a post to approve or decline it, or leave him a note; the rest is his.' : 'Plan, review and publish across Instagram, Facebook, TikTok, Pinterest and Threads. Every post passes the brand check before it can be scheduled.'}</p>
           </div>
           <div className="page-head__tools soc-headstats">
             <div className="soc-headstat">
@@ -944,7 +965,7 @@ function SocialCalendar() {
               <span className="soc-headstat__label">Cadence gaps</span>
               <span className="soc-headstat__value">{gaps} <small>to fill</small></span>
             </div>
-            <button type="button" className="btn" onClick={() => create(at(anchor, 10, 0))}><Icon name="plus" size={14} strokeWidth={2.4} /> Add post</button>
+            {!ceo && <button type="button" className="btn" onClick={() => create(at(anchor, 10, 0))}><Icon name="plus" size={14} strokeWidth={2.4} /> Add post</button>}
           </div>
         </div>
 
@@ -966,8 +987,8 @@ function SocialCalendar() {
             <h2 className="soc-toolbar__range">{home !== 'all' && <span className={`soc-toolbar__home soc-toolbar__home--${home}`}>{PROPS[home].short}</span>}{rangeLabel}</h2>
             {campaignFilter && <Link to={`/pms/social?home=${home}&view=${view}`} className="chip chip--yellow" title="Showing one campaign. Click to show everything."><Icon name="flag" size={10} /> {campaignFilter} <Icon name="x" size={10} /></Link>}
             <span className="muted soc-toolbar__hint">
-              {view === 'weekly' && 'Click an empty slot to add a post, drag a card to move it.'}
-              {view === 'monthly' && 'Drag a pill to another day, click a day to open it.'}
+              {view === 'weekly' && (ceo ? 'Click a card to open it.' : 'Click an empty slot to add a post, drag a card to move it.')}
+              {view === 'monthly' && (ceo ? 'Click a day to open it.' : 'Drag a pill to another day, click a day to open it.')}
               {view === 'daily' && 'Click a card to open it.'}
             </span>
             <span className={`soc-clock soc-clock--${viewHome}`} title={`The grid, the day list and the month all run on ${placeOf(viewHome)} time (${zoneLabel(viewZone)}), never on the Philippine clock. Each post also shows its PH equivalent.${home === 'all' ? ' Pick Samaya to see its day on Sedona time.' : ''}`}>
@@ -982,19 +1003,19 @@ function SocialCalendar() {
                 <button type="button" key={v} className={`seg__btn ${view === v ? 'is-active' : ''}`} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
               ))}
             </div>
-            <label className="btn btn--light btn--sm" title="Load a month from the planning spreadsheet (.xlsx). Importing the same month again refreshes the briefs and keeps your edits.">
+            {!ceo && <label className="btn btn--light btn--sm" title="Load a month from the planning spreadsheet (.xlsx). Importing the same month again refreshes the briefs and keeps your edits.">
               <Icon name="file" size={13} /> Import sheet
               <input type="file" accept=".xlsx,.xlsm,.xls" hidden onChange={(e) => { importSheet(e.target.files?.[0]); e.target.value = ''; }} />
-            </label>
+            </label>}
             <button type="button" className="btn btn--ghost btn--sm" onClick={() => setAnchor(now)} style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>Today</button>
             <button type="button" className="btn btn--icon btn--light btn--sm" aria-label="Previous" onClick={() => move(-1)}><Icon name="chevronLeft" size={14} strokeWidth={2.4} /></button>
             <button type="button" className="btn btn--icon btn--light btn--sm" aria-label="Next" onClick={() => move(1)}><Icon name="chevronRight" size={14} strokeWidth={2.4} /></button>
           </div>
         </div>
 
-        {view === 'weekly' && <WeekGrid anchor={anchor} posts={visible} onOpen={(p) => setOpenId(p.id)} onCreate={create} onMove={moveTo} avail={avail} now={now} tzLabel={`${placeOf(viewHome)} ${zoneLabel(viewZone)}`} />}
-        {view === 'daily' && <DayList anchor={anchor} posts={visible} onOpen={(p) => setOpenId(p.id)} onCreate={create} />}
-        {view === 'monthly' && <MonthGrid anchor={anchor} posts={visible} onPick={(d) => { setAnchor(d); setView('daily'); }} onMoveDay={moveDay} avail={avail} now={now} />}
+        {view === 'weekly' && <WeekGrid anchor={anchor} posts={visible} onOpen={(p) => setOpenId(p.id)} onCreate={ceo ? null : create} onMove={ceo ? null : moveTo} avail={avail} now={now} tzLabel={`${placeOf(viewHome)} ${zoneLabel(viewZone)}`} />}
+        {view === 'daily' && <DayList anchor={anchor} posts={visible} onOpen={(p) => setOpenId(p.id)} onCreate={ceo ? null : create} />}
+        {view === 'monthly' && <MonthGrid anchor={anchor} posts={visible} onPick={(d) => { setAnchor(d); setView('daily'); }} onMoveDay={ceo ? null : moveDay} avail={avail} now={now} />}
 
         <div className="soc-legend">
           {PLATFORMS.map((pl) => (

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import Icon from '../../components/pms/Icon/Icon';
 import Panel from '../../components/pms/Panel/Panel';
 import { useAuth } from '../../context/AuthContext';
@@ -6,11 +6,46 @@ import {
   addDays, fmtDayMonth, fmtTime, isToday, isoWeek, minutesOf, weekDays, monthGrid,
   WEEKDAYS_LONG, fmtDate, isSameDay,
 } from '../../utils/dates';
-import { WEEK_EVENTS, KINDS, HOURS } from '../../data/schedule';
+import { KINDS, HOURS } from '../../data/schedule';
+import { useHospitable } from '../../services/hospitable';
+import { useTurnoverState } from '../../data/turnoverStore';
+import { PROPS } from '../../data/ops';
+import { zoneOf, wallClock, placeOf } from '../../utils/zones';
 import './Schedule.css';
 
 const PX_PER_MIN = 1.5; // 90px per hour
 const DAY_START = HOURS[0] * 60;
+
+const EventsCtx = createContext([]);
+const useEvents = () => useContext(EventsCtx);
+
+const KIM = { id: 'kim', initials: 'KI', tone: 'pink' };
+const addMin = (d, n) => new Date(d.getTime() + n * 60000);
+
+/**
+ * The week as Hospitable sees it: every accepted arrival and departure, and a
+ * turnover clean between a checkout and the next check-in. Times are on the
+ * home's own clock (Bethel for A22, Sedona for Samaya), like the content
+ * calendar, because that is when the cleaner and the guest are there.
+ */
+function eventsFrom(reservations, turnovers) {
+  const out = [];
+  const accepted = reservations.filter((r) => r.accepted && r.arrival && r.departure);
+  accepted.forEach((r) => {
+    const p = PROPS[r.localId] ?? { id: r.localId ?? 'home', short: 'Home' };
+    const tz = zoneOf(r.localId ?? 'a22');
+    const checkIn = wallClock(r.checkIn ? new Date(r.checkIn) : new Date(`${r.arrival}T16:00:00`), tz);
+    const checkOut = wallClock(r.checkOut ? new Date(r.checkOut) : new Date(`${r.departure}T10:00:00`), tz);
+    out.push({ id: `arr-${r.id}`, kind: 'arrival', title: `${r.guest} arrives`, property: p, place: placeOf(r.localId ?? 'a22'), note: `${r.guests ?? '?'} guests · ${r.platform ?? 'direct'}`, start: checkIn, end: addMin(checkIn, 30), people: [KIM], mine: false, tone: 'beige' });
+    out.push({ id: `dep-${r.id}`, kind: 'departure', title: `${r.guest} checks out`, property: p, place: placeOf(r.localId ?? 'a22'), note: `${r.guests ?? '?'} guests`, start: checkOut, end: addMin(checkOut, 30), people: [KIM], mine: false, tone: 'beige' });
+    const next = accepted.filter((x) => x.propertyId === r.propertyId && x.id !== r.id && x.arrival >= r.departure).sort((a, b) => a.arrival.localeCompare(b.arrival))[0];
+    const st = turnovers.find((t) => t.id === r.id);
+    const sameDay = next && next.arrival === r.departure;
+    const cleanEnd = sameDay ? addMin(wallClock(next.checkIn ? new Date(next.checkIn) : new Date(`${next.arrival}T16:00:00`), tz), -60) : addMin(checkOut, 210);
+    out.push({ id: `cln-${r.id}`, kind: 'clean', title: `Turnover clean${sameDay ? ' · same-day' : ''}`, property: p, place: placeOf(r.localId ?? 'a22'), note: next ? `before ${next.guest}` : 'no arrival booked yet', start: addMin(checkOut, 30), end: cleanEnd > addMin(checkOut, 60) ? cleanEnd : addMin(checkOut, 180), people: [], mine: true, tone: 'yellow', status: st?.stage === 'passed' ? 'Passed' : st?.stage === 'cleaning' || st?.stage === 'inspection' ? 'In progress' : null });
+  });
+  return out.sort((a, b) => a.start - b.start);
+}
 
 function useNow() {
   const [now, setNow] = useState(() => new Date());
@@ -30,7 +65,6 @@ function EventCard({ e, compact = false }) {
     <article className={`sch-card sch-card--${tone} ${compact ? 'sch-card--compact' : ''}`}>
       <div className="sch-card__top">
         <span className="sch-card__icon"><Icon name={kind.icon} size={13} /></span>
-        <button type="button" className="sch-card__more" aria-label="More"><Icon name="more" size={14} /></button>
       </div>
       <div className="sch-card__title">{e.title}</div>
       <div className="sch-card__meta">{e.property.short} · {e.place}</div>
@@ -53,6 +87,7 @@ function EventCard({ e, compact = false }) {
 /* ---------- Week view (reference image 2) ---------- */
 
 function WeekView({ anchor, filter }) {
+  const WEEK_EVENTS = useEvents();
   const now = useNow();
   const days = weekDays(anchor);
   const nowTop = (minutesOf(now) - DAY_START) * PX_PER_MIN;
@@ -60,7 +95,7 @@ function WeekView({ anchor, filter }) {
 
   const byDay = useMemo(
     () => days.map((d) => WEEK_EVENTS.filter((e) => isSameDay(e.start, d) && (filter === 'all' || (filter === 'mine' ? e.mine : e.property.id === filter)))),
-    [days, filter]
+    [days, filter, WEEK_EVENTS]
   );
 
   return (
@@ -114,6 +149,7 @@ function WeekView({ anchor, filter }) {
 /* ---------- Day view ---------- */
 
 function DayView({ anchor, filter }) {
+  const WEEK_EVENTS = useEvents();
   const events = WEEK_EVENTS.filter((e) => isSameDay(e.start, anchor) && (filter === 'all' || (filter === 'mine' ? e.mine : e.property.id === filter))).sort((a, b) => a.start - b.start);
   return (
     <Panel tone="white" className="sch-dayview">
@@ -137,6 +173,7 @@ function DayView({ anchor, filter }) {
 /* ---------- Month view ---------- */
 
 function MonthView({ anchor, filter, onPick }) {
+  const WEEK_EVENTS = useEvents();
   const rows = monthGrid(anchor);
   return (
     <Panel tone="white" flush className="sch-month">
@@ -170,6 +207,9 @@ function MonthView({ anchor, filter, onPick }) {
 
 function Schedule() {
   const { user } = useAuth();
+  const h = useHospitable();
+  const turnovers = useTurnoverState();
+  const events = useMemo(() => eventsFrom(h.data?.reservations ?? [], turnovers), [h.data, turnovers]);
   const [view, setView] = useState('week');
   const [anchor, setAnchor] = useState(() => new Date());
   const [filter, setFilter] = useState('all');
@@ -193,12 +233,11 @@ function Schedule() {
       <div className="page-head">
         <div>
           <h1 className="page-head__title">Stay up to date, {user?.name}</h1>
-          <p className="page-head__lede">Arrivals, departures, cleans, inspections, vendor visits and meetings across all three homes. Yellow cards are the ones you are part of.</p>
+          <p className="page-head__lede">Every arrival, checkout and turnover clean from Hospitable, on each home&apos;s own clock. Yellow cards are the cleans; their stage comes from the Turnovers page.</p>
         </div>
         <div className="page-head__tools">
-          <button type="button" className="btn">Add event</button>
-          <button type="button" className="btn btn--icon btn--light" aria-label="Refresh"><Icon name="refresh" size={15} /></button>
-          <button type="button" className="btn btn--icon btn--light" aria-label="Edit schedule"><Icon name="edit" size={15} /></button>
+          <span className={`chip ${h.status === 'live' ? 'chip--green' : h.status === 'off' ? 'chip--white' : 'chip--yellow'}`}><span className={`dot ${h.status === 'live' ? 'dot--green dot--live' : ''}`} style={{ marginRight: 4 }} />{h.status === 'live' ? 'Hospitable live' : h.status === 'off' ? 'Hospitable not connected' : h.status === 'loading' ? 'Fetching…' : 'Hospitable not answering'}</span>
+          <button type="button" className="btn btn--icon btn--light" aria-label="Refresh" onClick={() => h.reload()}><Icon name="refresh" size={15} /></button>
         </div>
       </div>
 
@@ -212,7 +251,6 @@ function Schedule() {
         <div className="hstack">
           <select className="input select" style={{ width: 'auto', padding: '0.35rem 2rem 0.35rem 0.8rem', fontSize: '0.74rem' }} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter events">
             <option value="all">All homes</option>
-            <option value="mine">Mine only</option>
             <option value="a22">Altitude 22</option>
             <option value="samaya">Samaya</option>
           </select>
@@ -224,15 +262,18 @@ function Schedule() {
         </div>
       </div>
 
-      {view === 'week' && <WeekView anchor={anchor} filter={filter} />}
-      {view === 'day' && <DayView anchor={anchor} filter={filter} />}
-      {view === 'month' && <MonthView anchor={anchor} filter={filter} onPick={(d) => { setAnchor(d); setView('day'); }} />}
+      {h.status === 'off' && <div className="empty">Put HOSPITABLE_TOKEN in .env and restart the API; the week fills itself from the bookings.</div>}
+      <EventsCtx.Provider value={events}>
+        {view === 'week' && <WeekView anchor={anchor} filter={filter} />}
+        {view === 'day' && <DayView anchor={anchor} filter={filter} />}
+        {view === 'month' && <MonthView anchor={anchor} filter={filter} onPick={(d) => { setAnchor(d); setView('day'); }} />}
+      </EventsCtx.Provider>
 
       <div className="sch-legend">
-        {Object.entries(KINDS).map(([k, v]) => (
+        {Object.entries(KINDS).filter(([k]) => ['arrival', 'departure', 'clean'].includes(k)).map(([k, v]) => (
           <span key={k} className="sch-legend__item"><span className={`sch-legend__swatch sch-legend__swatch--${v.tone}`} /><Icon name={v.icon} size={12} /> {v.label}</span>
         ))}
-        <span className="sch-legend__item"><span className="sch-legend__swatch sch-legend__swatch--yellow" /> You are a participant</span>
+        <span className="sch-legend__item muted">Times on the home&apos;s clock: Bethel for A22, Sedona for Samaya</span>
       </div>
     </div>
   );

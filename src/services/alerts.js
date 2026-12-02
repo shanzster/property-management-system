@@ -58,7 +58,7 @@ export function useAlerts() {
   return { ...s, toggle };
 }
 
-function show(title, body, to, navigate, tag) {
+export function show(title, body, to, navigate, tag) {
   if (!snapshot().on) return;
   try {
     const n = new Notification(title, { body, tag, icon: '/icons/icon-192.png', silent: false });

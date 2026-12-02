@@ -1,0 +1,57 @@
+/* .gi has an explicit height; it must not be a flex item with flex-basis, or the basis would win over the height. */
+.gi { display: grid; grid-template-columns: 340px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 0.75rem; height: calc(100dvh - 11.5rem); min-height: 480px; }
+.gi-list, .gi-main { background: var(--cc-panel, var(--cc-paper)); border: 1px solid var(--cc-line); border-radius: var(--cc-r-panel, 18px); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.gi-list__tools { padding: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; border-bottom: 1px solid var(--cc-line); }
+.gi-list__scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0.4rem; display: flex; flex-direction: column; gap: 0.2rem; }
+.gi-count { margin-left: 0.3rem; font-size: 0.64rem; padding: 0 0.35rem; border-radius: 999px; background: color-mix(in srgb, var(--cc-text) 10%, transparent); }
+.gi-count--coral { background: var(--cc-coral); color: var(--cc-on-pastel, #0e1013); }
+
+.gi-row { display: flex; gap: 0.6rem; align-items: flex-start; width: 100%; text-align: left; padding: 0.6rem 0.65rem; border: 0; border-radius: var(--cc-r-tile); background: transparent; cursor: pointer; color: inherit; font: inherit; }
+.gi-row:hover { background: color-mix(in srgb, var(--cc-text) 5%, transparent); }
+.gi-row.is-selected { background: color-mix(in srgb, var(--cc-yellow) 18%, transparent); }
+.gi-row__avatar { flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.74rem; font-weight: 700; background: color-mix(in srgb, var(--cc-text) 10%, transparent); }
+.gi-row__avatar--waiting { background: var(--cc-coral); color: var(--cc-on-pastel, #0e1013); }
+.gi-row__main { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; flex: 1; }
+.gi-row__top { display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline; }
+.gi-row__name { font-weight: 600; font-size: 0.86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gi-row__time { font-size: 0.68rem; color: var(--cc-text-2); white-space: nowrap; }
+.gi-row__meta { display: flex; gap: 0.35rem; align-items: center; font-size: 0.68rem; color: var(--cc-text-2); flex-wrap: wrap; }
+.gi-row__meta .chip { font-size: 0.6rem; height: 16px; line-height: 16px; }
+.gi-row__snippet { font-size: 0.76rem; color: var(--cc-text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; }
+.gi-row.is-waiting .gi-row__snippet { color: var(--cc-text); }
+.gi-row__wait { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.66rem; font-weight: 600; color: var(--cc-coral); margin-top: 0.1rem; }
+
+.gi-thread { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.gi-thread__head { display: flex; justify-content: space-between; gap: 0.75rem; align-items: flex-start; padding: 0.85rem 1rem; border-bottom: 1px solid var(--cc-line); flex-wrap: wrap; }
+.gi-thread__name { font-weight: 700; font-size: 1.05rem; }
+.gi-thread__facts { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; margin-top: 0.3rem; font-size: 0.74rem; }
+.gi-thread__scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.gi-main__empty { margin: auto; }
+
+.gi-msg { display: flex; gap: 0.5rem; align-items: flex-end; max-width: 78%; }
+.gi-msg--host { align-self: flex-end; flex-direction: row-reverse; }
+.gi-msg__avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.gi-msg__avatar--text { display: inline-flex; align-items: center; justify-content: center; font-size: 0.64rem; font-weight: 700; background: color-mix(in srgb, var(--cc-text) 10%, transparent); }
+.gi-msg__bubble { background: color-mix(in srgb, var(--cc-raise) 70%, transparent); border-radius: 16px 16px 16px 4px; padding: 0.55rem 0.8rem; font-size: 0.84rem; line-height: 1.45; }
+.gi-msg--host .gi-msg__bubble { background: var(--cc-yellow); color: var(--cc-on-pastel, #0e1013); border-radius: 16px 16px 4px 16px; }
+.gi-msg__who { font-size: 0.64rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.7; margin-bottom: 0.15rem; }
+.gi-msg__body { white-space: pre-wrap; word-break: break-word; }
+.gi-msg__atts { display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.4rem; }
+.gi-msg__atts img { width: 120px; height: 90px; object-fit: cover; border-radius: 8px; }
+.gi-msg__time { font-size: 0.62rem; opacity: 0.65; margin-top: 0.25rem; }
+
+.gi-sched { align-self: stretch; margin-top: 0.4rem; padding: 0.6rem 0.8rem; border: 1px dashed var(--cc-line); border-radius: var(--cc-r-tile); font-size: 0.76rem; }
+.gi-sched__row { display: flex; gap: 0.4rem; align-items: center; padding: 0.15rem 0; }
+
+.gi-compose { border-top: 1px solid var(--cc-line); padding: 0.75rem 1rem; display: flex; flex-direction: column; gap: 0.45rem; }
+.gi-compose__box { resize: vertical; border-radius: var(--cc-r-tile); }
+.gi-compose__foot { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.gi-error { font-size: 0.76rem; color: var(--cc-coral); }
+.gi-toast { align-self: flex-start; }
+
+@media (max-width: 900px) {
+  .gi { grid-template-columns: 1fr; height: auto; }
+  .gi-list__scroll { max-height: 40vh; }
+  .gi-thread__scroll { max-height: 50vh; }
+  .gi-msg { max-width: 92%; }
+}
