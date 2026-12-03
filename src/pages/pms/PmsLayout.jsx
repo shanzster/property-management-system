@@ -19,6 +19,7 @@ import { useGuestInbox, useNewGuestMessages } from '../../services/guestInbox';
 import { show as showAlert } from '../../services/alerts';
 import ChangePassword from '../../components/pms/ChangePassword/ChangePassword';
 import Search from '../../components/pms/Search/Search';
+import InstallBanner, { InstallSteps } from '../../components/pms/InstallBanner/InstallBanner';
 import './pms-theme.css';
 import './PmsLayout.css';
 import './cc.css';
@@ -179,22 +180,18 @@ function PmsLayout() {
                   setIosHelp((v) => !v);
                 }
               }}
-              aria-expanded={install.ios ? iosHelp : undefined}
+              aria-expanded={install.canPrompt ? undefined : iosHelp}
               title="Put the PMS on your home screen or desktop. It opens full screen, without the browser bar."
             >
               <span className="side__link-icon"><Icon name="download" size={15} /></span>
               <span className="side__install-main">
                 <span className="side__install-label">Install app</span>
-                <span className="side__install-sub">{install.ios ? 'Add to Home Screen' : 'Home screen, full screen'}</span>
+                <span className="side__install-sub">{install.ios ? 'Add to Home Screen' : 'Home screen, same icon, full screen'}</span>
               </span>
             </button>
           )}
-          {install.available && install.ios && iosHelp && (
-            <ol className="side__ios">
-              <li>Tap <strong>Share</strong> in Safari (the square with the arrow).</li>
-              <li>Choose <strong>Add to Home Screen</strong>.</li>
-              <li>Tap <strong>Add</strong>. Nirvana opens like an app.</li>
-            </ol>
+          {install.available && !install.canPrompt && iosHelp && (
+            <div className="side__ios"><InstallSteps ios={install.ios} /></div>
           )}
 
           <div className="side__foot">
@@ -245,6 +242,7 @@ function PmsLayout() {
           </header>
 
           <main className="shell__main">
+            <InstallBanner />
             <Outlet />
           </main>
         </div>

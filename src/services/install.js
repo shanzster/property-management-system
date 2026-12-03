@@ -19,6 +19,16 @@ const isIos = () => typeof navigator !== 'undefined'
   && /iphone|ipad|ipod/i.test(navigator.userAgent)
   && !/crios|fxios|edgios/i.test(navigator.userAgent); // Safari only; other iOS browsers cannot add to Home Screen
 
+const isAndroid = () => typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
+
+/** Which install path this browser takes: 'prompt' (native), 'ios' (Safari steps), 'android' (Chrome menu steps) or null. */
+export function installPath() {
+  if (deferred) return 'prompt';
+  if (isIos()) return 'ios';
+  if (isAndroid()) return 'android';
+  return null;
+}
+
 if (typeof window !== 'undefined') {
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -36,9 +46,10 @@ const compute = () => {
   const installed = isStandalone();
   return {
     installed,
-    /** true when there is something to offer: a native prompt, or iOS steps */
-    available: !installed && (Boolean(deferred) || isIos()),
+    /** true when there is something to offer: a native prompt, iOS steps, or Android (Chrome menu) steps */
+    available: !installed && (Boolean(deferred) || isIos() || isAndroid()),
     ios: isIos(),
+    android: isAndroid(),
     canPrompt: Boolean(deferred),
   };
 };

@@ -1,0 +1,12 @@
+/* Phone-only install banner at the top of the page. */
+.inst { display: none; margin: 0.35rem 0 0.9rem; padding: 0.7rem 0.75rem; border: 1px solid color-mix(in srgb, var(--cc-yellow) 45%, var(--cc-line)); border-radius: var(--cc-r-card); background: color-mix(in srgb, var(--cc-yellow) 10%, var(--cc-paper)); }
+@media (max-width: 860px) { .inst { display: block; } }
+.inst__row { display: flex; align-items: center; gap: 0.65rem; }
+.inst__icon { width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; }
+.inst__main { flex: 1; min-width: 0; line-height: 1.25; }
+.inst__title { font-weight: 700; font-size: 0.86rem; }
+.inst__sub { font-size: 0.7rem; color: var(--cc-muted); }
+.inst__go { flex-shrink: 0; }
+.inst__x { flex-shrink: 0; width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: var(--cc-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.inst__steps { margin: 0.6rem 0 0; padding: 0 0 0 1.3rem; font-size: 0.78rem; line-height: 1.5; color: var(--cc-text); }
+.inst__steps li + li { margin-top: 0.2rem; }

@@ -274,7 +274,7 @@
 .side__install-sub { font-size: 0.62rem; color: var(--cc-side-fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .side__ios {
   margin: 0.4rem 0 0;
-  padding: 0.6rem 0.7rem 0.6rem 1.6rem;
+  padding: 0.6rem 0.7rem 0.6rem 0.7rem;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.05);
   font-size: 0.7rem;
@@ -659,3 +659,4 @@
 
 .top__icon.is-on { color: var(--cc-yellow); }
 .top__icon:disabled { opacity: 0.45; cursor: not-allowed; }
+.side__ios .inst__steps { margin: 0; padding-left: 1.1rem; color: inherit; font-size: 0.72rem; }
