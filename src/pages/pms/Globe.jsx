@@ -130,7 +130,13 @@ function GlobeView({ selected, onSelect, layer, target }) {
       idle.current = window.setTimeout(spin, 30000);
     };
     const rest = () => { window.clearTimeout(idle.current); idle.current = window.setTimeout(spin, 15000); };
-    map.on('movestart', (e) => { if (e.originalEvent) { map.stop(); rest(); } });
+    // A real gesture already interrupts the spin (MapLibre stops camera animations when a handler
+    // takes over). Calling map.stop() here as well cut the wheel's own zoom animation short on
+    // every notch, which made zooming out a slog. Only the idle timer needs resetting.
+    map.on('movestart', (e) => { if (e.originalEvent) rest(); });
+    // Snappier wheel and trackpad zoom than the defaults (1/450 and 1/100): the planet is a long way from a house.
+    map.scrollZoom.setWheelZoomRate(1 / 220);
+    map.scrollZoom.setZoomRate(1 / 60);
 
     // First look: from space down to the selected home.
     map.once('load', () => {

@@ -59,6 +59,14 @@ function subscribe(l) {
 const get = () => state;
 
 /** { status: 'idle'|'loading'|'live'|'error'|'off', note, data, fetchedAt, enabled, reload } */
+/** The rendered email behind one campaign (its template HTML), for the preview drawer. */
+export async function campaignPreview(messageId) {
+  const r = await fetch(apiUrl(`/api/klaviyo/preview?message=${encodeURIComponent(messageId)}`), { signal: AbortSignal.timeout(30000) });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error ?? `Preview failed (${r.status}).`);
+  return body;
+}
+
 export function useKlaviyo() {
   const s = useSyncExternalStore(subscribe, get, get);
   return useMemo(() => ({ ...s, reload: () => loadKlaviyo(true) }), [s]);

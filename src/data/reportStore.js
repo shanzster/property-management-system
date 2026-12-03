@@ -58,6 +58,40 @@ export function addUploadedReport({ title, file, note = '', period = '', tags = 
   });
 }
 
+/* ---------- Loom walkthroughs ---------- */
+
+/**
+ * A Loom link in any of its shapes (share, embed, with ?sid=) -> { id, url, embed },
+ * or null when it is not a Loom link. The embed URL is what the player iframe loads.
+ */
+export function parseLoom(input) {
+  const raw = (input ?? '').trim();
+  const m = raw.match(/^https?:\/\/(?:www\.)?loom\.com\/(?:share|embed)\/([0-9a-f]{32})(?:\?([^#]*))?/i);
+  if (!m) return null;
+  const id = m[1].toLowerCase();
+  const params = new URLSearchParams(m[2] ?? '');
+  const sid = params.get('sid');
+  const qs = sid ? `?sid=${encodeURIComponent(sid)}` : '';
+  return { id, url: `https://www.loom.com/share/${id}${qs}`, embed: `https://www.loom.com/embed/${id}${qs}` };
+}
+
+export function addLoomReport({ title, url, note = '', createdBy }) {
+  const loom = parseLoom(url);
+  if (!loom) return null;
+  return reports.set({
+    id: newId('R'),
+    kind: 'loom',
+    title: (title ?? '').trim() || 'Loom walkthrough',
+    loom,
+    note,
+    period: '',
+    tags: [],
+    metrics: [],
+    createdBy: createdBy ?? null,
+    createdAt: new Date(),
+  });
+}
+
 /** The newest generated report, and the one before it for deltas. */
 export function latestGenerated(list) {
   const gen = list.filter((r) => r.kind === 'generated');

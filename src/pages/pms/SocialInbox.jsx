@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import Panel from '../../components/pms/Panel/Panel';
 import Icon from '../../components/pms/Icon/Icon';
@@ -141,8 +142,21 @@ function SocialInbox() {
   const live = meta.status === 'live' && meta.data;
   const [sampleItems, setSampleItems] = useState(() => normalizeSample(INBOX));
   const items = useMemo(() => (live ? normalizeLive(meta.data.inbox) : sampleItems), [live, meta.data, sampleItems]);
+  const [params, setParams] = useSearchParams();
   const [selectedId, setSelectedId] = useState(null);
   const [filter, setFilter] = useState('open');
+  const [type, setType] = useState('DM'); // DMs, comments and mentions each get their own list
+  // ?open=<id> from the top-bar search: land on that item, in its tab, whatever its state.
+  const wanted = params.get('open');
+  useEffect(() => {
+    if (!wanted) return;
+    const it = items.find((i) => i.id === wanted);
+    if (!it) return;
+    setType(it.kind === 'Comment' ? 'Comment' : it.kind === 'Mention' ? 'Mention' : 'DM');
+    setFilter(it.open ? 'open' : 'all');
+    setSelectedId(it.id);
+    setParams({}, { replace: true });
+  }, [wanted, items, setParams]);
   const [toast, setToast] = useState('');
 
   const open = items.filter((i) => i.open);
@@ -150,8 +164,15 @@ function SocialInbox() {
   const mentionsToday = items.filter((i) => i.kind === 'Mention' && hoursSince(i.receivedAt) < 24);
   const ugcPending = (live ? 0 : UGC_PENDING.filter((u) => u.status === 'Requested').length) + open.filter((i) => i.ugc).length;
 
-  const shown = items.filter((i) => (filter === 'open' ? i.open : filter === 'all' ? true : i.platform === filter));
-  const selected = items.find((i) => i.id === selectedId) ?? shown[0] ?? null;
+  const TYPES = [
+    { id: 'DM', label: 'DMs', icon: 'message', test: (i) => i.kind === 'DM' || i.kind === 'Reply', empty: 'No DMs waiting for a reply.' },
+    { id: 'Comment', label: 'Comments', icon: 'message', test: (i) => i.kind === 'Comment', empty: 'Every comment has an answer.' },
+    { id: 'Mention', label: 'Mentions', icon: 'link', test: (i) => i.kind === 'Mention', empty: 'Nobody has tagged you lately.' },
+  ];
+  const typeDef = TYPES.find((t) => t.id === type) ?? TYPES[0];
+  const openCount = (t) => open.filter(t.test).length;
+  const shown = items.filter((i) => typeDef.test(i) && (filter === 'open' ? i.open : filter === 'all' ? true : i.platform === filter));
+  const selected = items.find((i) => i.id === selectedId && typeDef.test(i)) ?? shown[0] ?? null;
 
   const flash = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3500); };
   const reply = async (item, text) => {
@@ -219,8 +240,20 @@ function SocialInbox() {
 
       <div className="grid-split">
         <div>
+          <div className="inb-types" role="tablist" aria-label="Kind of conversation">
+            {TYPES.map((t) => {
+              const n = openCount(t);
+              return (
+                <button type="button" key={t.id} role="tab" aria-selected={type === t.id} className={`inb-type ${type === t.id ? 'is-active' : ''}`} onClick={() => { setType(t.id); setSelectedId(null); }}>
+                  <Icon name={t.icon} size={14} />
+                  <span>{t.label}</span>
+                  {n > 0 && <span className={`inb-type__count ${open.filter(t.test).some((i) => hoursSince(i.receivedAt) >= 24) ? 'is-late' : ''}`}>{n}</span>}
+                </button>
+              );
+            })}
+          </div>
           <div className="section-head">
-            <h2>Conversations</h2>
+            <h2>{typeDef.label === 'DMs' ? 'Direct messages' : typeDef.label}</h2>
             <div className="seg" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               {[['open', 'Open'], ['all', 'All'], ...PLATFORMS.filter((p) => !live || CONNECTED.includes(p.id)).map((p) => [p.id, p.label])].map(([k, l]) => (
                 <button type="button" key={k} className={`seg__btn ${filter === k ? 'is-active' : ''}`} onClick={() => setFilter(k)}>{l}</button>
@@ -228,13 +261,13 @@ function SocialInbox() {
             </div>
           </div>
           <ul className="rows">
-            {shown.length === 0 && <li className="empty">{filter === 'open' ? 'Inbox zero. Nothing waiting for a reply.' : 'Nothing here.'}</li>}
+            {shown.length === 0 && <li className="empty">{filter === 'open' ? typeDef.empty : 'Nothing here.'}</li>}
             {shown.map((i) => (
               <li key={i.id}>
                 <button type="button" className={`row ${i.id === selected?.id ? 'is-selected' : ''}`} onClick={() => setSelectedId(i.id)}>
                   <Mark id={i.platform} size={34} />
                   <span className="row__main">
-                    <span className="row__title">{i.author} <span className="muted" style={{ fontWeight: 400 }}>· {i.kind}{i.viaComment ? ' · from a comment' : ''}</span></span>
+                    <span className="row__title">{i.author}{i.viaComment && <span className="muted" style={{ fontWeight: 400 }}> · started from a comment</span>}{i.kind === 'Reply' && <span className="muted" style={{ fontWeight: 400 }}> · reply</span>}</span>
                     <span className="row__meta">{i.snippet || <em>attachment</em>}</span>
                   </span>
                   <span className="row__side">

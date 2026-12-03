@@ -118,11 +118,11 @@ export function breakMsBetween(s, from, to, now = new Date()) {
 }
 export const breakMs = (s, now = new Date()) => breakMsBetween(s, 0, Infinity, now);
 
-/** Log a line on a shift. `taskId` links it to the Tasks page record it came from. */
-export function addShiftTask(shiftId, text, taskId = null) {
+/** Log a line on a shift: a work category (src/data/workCategories.js) and an optional note. `text` stays the readable form for tables and CSV. */
+export function addShiftTask(shiftId, text, category = null) {
   const body = text.trim();
   if (!body) return null;
-  return shifts.update(shiftId, (s) => ({ tasks: [...(s.tasks ?? []), { id: newId('t'), text: body.slice(0, 300), at: new Date(), taskId }] }));
+  return shifts.update(shiftId, (s) => ({ tasks: [...(s.tasks ?? []), { id: newId('t'), text: body.slice(0, 300), at: new Date(), category }] }));
 }
 
 export function removeShiftTask(shiftId, taskId) {

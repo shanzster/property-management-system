@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Panel from '../../components/pms/Panel/Panel';
 import Icon from '../../components/pms/Icon/Icon';
 import { useAuth } from '../../context/AuthContext';
-import { useKlaviyo } from '../../services/klaviyo';
+import { useKlaviyo, campaignPreview } from '../../services/klaviyo';
 import { EMAIL_STATS, DELIVERABILITY_LIMITS, FLOWS, EMAIL_CAMPAIGNS, SEGMENTS } from '../../data/klaviyo';
 import { DIGESTS, TOPICS } from '../../data/newsletter';
 import { useIdeas, addIdea, toggleIdea, removeIdea, ideaToTask } from '../../data/ideaStore';
@@ -110,10 +110,75 @@ function IdeasBoard({ channel = 'email' }) {
   );
 }
 
+/** One campaign's email as Klaviyo renders it, in a sandboxed frame. */
+function EmailPreview({ campaign, live, onClose }) {
+  const [state, setState] = useState({ status: 'loading', data: null, error: '' });
+  const [width, setWidth] = useState('desktop');
+  const st = CAMPAIGN_STATUS[campaign.status] ?? { label: campaign.status, tone: 'white' };
+  useEffect(() => {
+    let on = true;
+    if (!live || !campaign.messageId) { setState({ status: 'none', data: null, error: '' }); return undefined; }
+    setState({ status: 'loading', data: null, error: '' });
+    campaignPreview(campaign.messageId)
+      .then((d) => { if (on) setState({ status: d.html || d.text ? 'ready' : 'empty', data: d, error: '' }); })
+      .catch((e) => { if (on) setState({ status: 'error', data: null, error: e.message }); });
+    return () => { on = false; };
+  }, [campaign.messageId, live]);
+  const d = state.data;
+  return (
+    <>
+      <button type="button" className="drawer-scrim" aria-label="Close" onClick={onClose} />
+      <aside className="drawer email-mk__drawer" aria-label="Email preview">
+        <div className="drawer__head">
+          <div style={{ minWidth: 0 }}>
+            <div className="eyebrow">Email preview</div>
+            <h2 className="drawer__title email-mk__drawer-title">{d?.subject || campaign.subject}</h2>
+            <div className="muted email-mk__drawer-sub">
+              {(d?.from || campaign.from) && <span>From {d?.from || campaign.from}</span>}
+              {campaign.audience && <span>To {campaign.audience}</span>}
+              {campaign.sendTime && <span>{campaign.status === 'sent' ? 'Sent' : 'Goes'} {fmtShort(new Date(campaign.sendTime))}</span>}
+              <span className={`chip chip--${st.tone}`}>{st.label}</span>
+            </div>
+            {(d?.preview || campaign.preview) && <div className="email-mk__drawer-preview muted">Preview text: {d?.preview || campaign.preview}</div>}
+          </div>
+          <button type="button" className="btn btn--icon btn--light" aria-label="Close" onClick={onClose}><Icon name="x" size={16} /></button>
+        </div>
+        <div className="email-mk__drawer-tools">
+          <div className="seg">
+            <button type="button" className={`seg__btn ${width === 'desktop' ? 'is-active' : ''}`} onClick={() => setWidth('desktop')}>Desktop</button>
+            <button type="button" className={`seg__btn ${width === 'phone' ? 'is-active' : ''}`} onClick={() => setWidth('phone')}>Phone</button>
+          </div>
+          <span className="muted" style={{ fontSize: '0.72rem' }}>{d?.templateName ? `Template: ${d.templateName}` : ''}</span>
+          <a className="btn btn--light btn--sm" href="https://www.klaviyo.com/campaigns" target="_blank" rel="noreferrer"><Icon name="arrowUpRight" size={12} /> Open in Klaviyo</a>
+        </div>
+        <div className={`email-mk__frame-wrap is-${width}`}>
+          {state.status === 'loading' && <div className="empty">Fetching the email from Klaviyo…</div>}
+          {state.status === 'none' && <div className="empty">{live ? 'This campaign has no email message yet.' : 'Previews come from Klaviyo. Connect it (KLAVIYO_API_KEY) to see the real email here.'}</div>}
+          {state.status === 'empty' && <div className="empty">Klaviyo has no rendered content for this campaign yet. Open it in Klaviyo to finish the design.</div>}
+          {state.status === 'error' && (
+            <div className="empty email-mk__scope">
+              {/templates:read/.test(state.error) ? (
+                <>
+                  <strong>The Klaviyo key cannot read templates yet.</strong>
+                  <span>Previews need the <code>templates:read</code> scope. In Klaviyo go to Settings → API keys → Create private key, tick the read scopes you have now plus <em>Templates: read</em>, then put the new key in <code>.env</code> as <code>KLAVIYO_API_KEY</code> and on Vercel, and restart <code>npm run dev</code>.</span>
+                </>
+              ) : state.error}
+            </div>
+          )}
+          {state.status === 'ready' && (d.html
+            ? <iframe className="email-mk__frame" title={`Preview of ${campaign.subject}`} sandbox="" srcDoc={d.html} />
+            : <pre className="email-mk__text">{d.text}</pre>)}
+        </div>
+      </aside>
+    </>
+  );
+}
+
 /** Sean's email marketing page: Klaviyo numbers, read only, plus the ideas board. */
 function EmailMarketing() {
   const k = useKlaviyo();
   const [filter, setFilter] = useState('all');
+  const [preview, setPreview] = useState(null); // the campaign whose email is open
   const live = k.status === 'live' && k.data;
   const snap = useMemo(() => (live ? k.data : sampleSnapshot()), [live, k.data]);
   const t = snap.totals30;
@@ -213,7 +278,7 @@ function EmailMarketing() {
                   const st = CAMPAIGN_STATUS[c.status] ?? { label: c.status, tone: 'white' };
                   const under = c.openRate != null && c.openRate < OPEN_FLOOR;
                   return (
-                    <tr key={c.id}>
+                    <tr key={c.id} className="is-clickable" onClick={() => setPreview(c)} title="Preview the email">
                       <td>
                         <span className="email-mk__campaign">
                           <span className="email-mk__subject">{c.subject}</span>
@@ -354,6 +419,7 @@ function EmailMarketing() {
           </ul>
         </Panel>
       </div>
+      {preview && <EmailPreview campaign={preview} live={Boolean(live)} onClose={() => setPreview(null)} />}
     </div>
   );
 }

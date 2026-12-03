@@ -3,7 +3,7 @@ import Icon from '../Icon/Icon';
 import Panel from '../Panel/Panel';
 import { useShifts, openShiftFor, clockIn, clockOut, pauseShift, resumeShift, openBreak, breakMs, shiftHours, fmtElapsed, fmtHours, hoursBetween, isLongShift, phDayStart } from '../../../data/timeStore';
 import { useNow } from '../../../hooks/useNow';
-import { postSystem } from '../../../data/chatStore';
+
 import { PH_ZONE, fmtTimeIn } from '../../../utils/zones';
 import './ShiftCard.css';
 
@@ -25,29 +25,24 @@ function ShiftCard({ member, compact = false, onChange }) {
   const timeIn = () => {
     const s = clockIn(member.id);
     if (!s) return;
-    postSystem('general', `${member.name} timed in · ${fmtTimeIn(s.inAt, PH_ZONE)} PH`, member);
     onChange?.('in', s);
   };
   const timeOut = () => {
     if (!open) return;
     const s = clockOut(open.id);
     if (!s) return;
-    postSystem('general', `${member.name} timed out · ${fmtTimeIn(s.outAt, PH_ZONE)} PH · ${fmtHours((s.outAt - s.inAt) / 3600000)} today`, member);
     onChange?.('out', s);
   };
   const pause = () => {
     if (!open) return;
     const s = pauseShift(open.id);
     if (!s) return;
-    postSystem('general', `${member.name} is on a break · ${fmtTimeIn(new Date(), PH_ZONE)} PH`, member);
     onChange?.('pause', s);
   };
   const resume = () => {
     if (!open) return;
     const s = resumeShift(open.id);
     if (!s) return;
-    const last = s.breaks[s.breaks.length - 1];
-    postSystem('general', `${member.name} is back · ${fmtHours((last.endAt - last.startAt) / 3600000)} break`, member);
     onChange?.('resume', s);
   };
 

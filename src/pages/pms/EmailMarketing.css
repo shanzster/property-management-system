@@ -137,3 +137,18 @@
 .ideas__done li { display: grid; grid-template-columns: auto 1fr auto; gap: 0.5rem; align-items: baseline; color: var(--cc-muted); text-decoration: line-through; }
 .ideas__done .link { text-decoration: none; }
 @media (max-width: 640px) { .ideas__form { grid-template-columns: 1fr; } }
+
+/* ---------- email preview drawer ---------- */
+.email-mk__drawer { width: min(760px, calc(100vw - 32px)); display: flex; flex-direction: column; }
+.email-mk__drawer-title { white-space: normal; }
+.email-mk__drawer-sub { display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; align-items: center; font-size: 0.74rem; margin-top: 0.25rem; }
+.email-mk__drawer-preview { font-size: 0.74rem; margin-top: 0.3rem; }
+.email-mk__drawer-tools { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 1rem; border-bottom: 1px solid var(--cc-line); }
+.email-mk__drawer-tools .muted { flex: 1; }
+.email-mk__frame-wrap { flex: 1; min-height: 0; display: flex; justify-content: center; padding: 0.8rem; background: color-mix(in srgb, var(--cc-ink) 6%, var(--cc-paper)); overflow: hidden; }
+.email-mk__frame { width: 100%; height: 100%; border: 0; border-radius: var(--cc-r-tile); background: #fff; transition: width 0.2s; }
+.email-mk__frame-wrap.is-phone .email-mk__frame { width: 390px; max-width: 100%; }
+.email-mk__text { width: 100%; height: 100%; margin: 0; padding: 1rem; overflow: auto; border-radius: var(--cc-r-tile); background: #fff; color: #111; font: 0.8rem/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+.email-mk__frame-wrap .empty { align-self: center; }
+.email-mk__scope { display: flex; flex-direction: column; gap: 0.5rem; max-width: 460px; text-align: left; line-height: 1.5; }
+.email-mk__scope code { font-size: 0.78em; }

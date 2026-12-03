@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Panel from '../../components/pms/Panel/Panel';
 import Icon from '../../components/pms/Icon/Icon';
 import { DOCUMENTS, LAUNCH_COMPLETENESS } from '../../data/admin';
@@ -12,7 +13,8 @@ function Library() {
   const [tag, setTag] = useState('ALL');
   const [type, setType] = useState('all');
   const [status, setStatus] = useState('all');
-  const [query, setQuery] = useState('');
+  const [params] = useSearchParams();
+  const [query, setQuery] = useState(params.get('q') ?? '');
   const [docs, setDocs] = useState(DOCUMENTS);
 
   const shown = docs.filter((d) =>

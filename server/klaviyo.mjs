@@ -3,6 +3,7 @@
  *
  *   GET /api/klaviyo/status     { enabled, fetchedAt, error, account }
  *   GET /api/klaviyo/snapshot   { fetchedAt, account, totals30, campaigns, flows, lists, segments, listSize }
+ *   GET /api/klaviyo/preview?message=<campaign-message id>   { subject, preview, from, html, text, templateName }
  *
  * Uses the private key in KLAVIYO_API_KEY (server side only, read scopes).
  * One refresh = 4 list calls, 2 reporting calls, 2 metric aggregates and one
@@ -110,7 +111,7 @@ async function build() {
     get('/segments?fields[segment]=name,is_active,is_starred'),
     get('/metrics?fields[metric]=name,integration'),
     get('/flows?fields[flow]=name,status,trigger_type,created,updated'),
-    get("/campaigns?filter=equals(messages.channel,'email')&fields[campaign]=name,status,send_time,created_at,audiences&include=campaign-messages&fields[campaign-message]=definition.label,definition.content.subject,definition.content.preview_text&sort=-created_at"),
+    get("/campaigns?filter=equals(messages.channel,'email')&fields[campaign]=name,status,send_time,created_at,audiences&include=campaign-messages&fields[campaign-message]=definition.label,definition.content.subject,definition.content.preview_text,definition.content.from_label,definition.content.from_email&sort=-created_at"),
   ]);
 
   const acc = account.data?.[0]?.attributes ?? {};
@@ -161,9 +162,11 @@ async function build() {
     const st = campaignStats[c.id];
     return {
       id: c.id,
+      messageId: msgId ?? null,
       name: c.attributes.name,
       subject: def.content?.subject ?? c.attributes.name,
       preview: def.content?.preview_text ?? '',
+      from: def.content?.from_label ? `${def.content.from_label}${def.content.from_email ? ` <${def.content.from_email}>` : ''}` : def.content?.from_email ?? null,
       status: campaignStatus(c.attributes.status),
       sendTime: c.attributes.send_time ?? null,
       createdAt: c.attributes.created_at ?? null,
@@ -231,6 +234,31 @@ export async function snapshot({ force = false } = {}) {
   return cache.inflight;
 }
 
+/* ---------- one campaign's rendered email, for the preview drawer ---------- */
+
+const previews = new Map(); // messageId -> { at, data }
+const PREVIEW_TTL_MS = 30 * 60 * 1000;
+
+/** The template HTML behind a campaign message: { subject, preview, from, html, text, templateName }. */
+export async function campaignPreview(messageId) {
+  if (!/^[A-Za-z0-9]+$/.test(messageId)) throw Object.assign(new Error('Bad message id.'), { status: 400 });
+  const hit = previews.get(messageId);
+  if (hit && Date.now() - hit.at < PREVIEW_TTL_MS) return hit.data;
+  const r = await get(`/campaign-messages/${messageId}?include=template&fields[campaign-message]=definition.content&fields[template]=name,html,text`);
+  const content = r.data?.attributes?.definition?.content ?? {};
+  const tpl = (r.included ?? []).find((i) => i.type === 'template')?.attributes ?? {};
+  const data = {
+    subject: content.subject ?? '',
+    preview: content.preview_text ?? '',
+    from: content.from_label ? `${content.from_label}${content.from_email ? ` <${content.from_email}>` : ''}` : content.from_email ?? null,
+    html: tpl.html ?? null,
+    text: tpl.text ?? null,
+    templateName: tpl.name ?? null,
+  };
+  previews.set(messageId, { at: Date.now(), data });
+  return data;
+}
+
 export function klaviyoStatus() {
   return { enabled: klaviyoEnabled, fetchedAt: cache.data?.fetchedAt ?? null, error: cache.error, account: cache.data?.account?.name ?? null };
 }
@@ -242,6 +270,15 @@ export async function handleKlaviyo(req, res, { json }) {
 
   if (url.pathname === '/api/klaviyo/status') {
     json(res, 200, klaviyoStatus());
+    return true;
+  }
+  if (url.pathname === '/api/klaviyo/preview') {
+    if (!klaviyoEnabled) { json(res, 503, { error: 'Klaviyo is not connected.', enabled: false }); return true; }
+    try {
+      json(res, 200, await campaignPreview(url.searchParams.get('message') ?? ''));
+    } catch (err) {
+      json(res, err.status && err.status < 500 ? err.status : 502, { error: err.message });
+    }
     return true;
   }
   if (url.pathname === '/api/klaviyo/snapshot') {

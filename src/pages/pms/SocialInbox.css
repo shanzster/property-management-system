@@ -59,3 +59,11 @@
 .inb-window { display: flex; align-items: center; gap: 0.5rem; font-size: 0.74rem; line-height: 1.4; padding: 0.5rem 0.7rem; border-radius: var(--cc-r-tile); background: color-mix(in srgb, var(--cc-yellow) 22%, transparent); margin-bottom: 0.5rem; }
 .inb-window > span { flex: 1; }
 .inb-window .btn { flex: none; }
+
+/* ---------- DMs / Comments / Mentions tabs ---------- */
+.inb-types { display: flex; gap: 0.35rem; margin-bottom: 0.6rem; border-bottom: 1px solid var(--cc-line); }
+.inb-type { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.55rem 0.9rem; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: transparent; color: var(--cc-muted); font: inherit; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
+.inb-type:hover { color: var(--cc-text); }
+.inb-type.is-active { color: var(--cc-text); border-bottom-color: var(--cc-yellow); }
+.inb-type__count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--cc-yellow); color: var(--cc-on-pastel, #0e1013); font-size: 0.68rem; display: inline-flex; align-items: center; justify-content: center; }
+.inb-type__count.is-late { background: var(--cc-coral); }

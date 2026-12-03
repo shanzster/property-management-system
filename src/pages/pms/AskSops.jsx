@@ -5,7 +5,7 @@
  * that section's text beside the chat.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Panel from '../../components/pms/Panel/Panel';
 import Icon from '../../components/pms/Icon/Icon';
 import { useAuth } from '../../context/AuthContext';
@@ -138,6 +138,21 @@ function AskSops() {
   const inputRef = useRef(null);
 
   useEffect(() => { sopDocs().then(setDocs).catch(() => setDocs({ count: 0, docs: [], error: true })); }, []);
+  // From the top-bar search: ?q= asks it, ?doc=&section= opens that part of the library.
+  const [params, setParams] = useSearchParams();
+  const wantedQ = params.get('q');
+  const wantedDoc = params.get('doc');
+  const wantedSection = params.get('section');
+  useEffect(() => {
+    if (wantedQ) { setParams({}, { replace: true }); ask(wantedQ); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantedQ]);
+  useEffect(() => {
+    if (!wantedDoc || !docs) return;
+    const d = (docs.docs ?? []).find((x) => x.id === wantedDoc);
+    if (d) setOpen({ docId: d.id, sectionId: wantedSection || null, title: d.title });
+    setParams({}, { replace: true });
+  }, [wantedDoc, wantedSection, docs, setParams]);
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }); }, [turns]);
 
   const ask = async (text) => {

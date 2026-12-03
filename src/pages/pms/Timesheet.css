@@ -50,9 +50,11 @@
 .ts-tasks__add { display: flex; gap: 0.5rem; }
 .ts-tasks__add .input { flex: 1; }
 .ts-tasks__add .btn { white-space: nowrap; gap: 0.3rem; }
-.ts-suggest { display: flex; flex-direction: column; gap: 0.35rem; }
-.ts-suggest__chip { cursor: pointer; border: 1px solid var(--cc-line); }
-.ts-suggest__chip:hover { background: var(--cc-beige-2); }
+.ts-pick { display: flex; flex-direction: column; gap: 0.45rem; }
+.ts-pick__chip { cursor: pointer; border: 1px solid transparent; opacity: 0.8; transition: transform 0.12s, opacity 0.12s; }
+.ts-pick__chip:hover { opacity: 1; transform: translateY(-1px); }
+.ts-pick__chip.is-on { opacity: 1; outline: 2px solid var(--cc-text); outline-offset: 1px; font-weight: 700; }
+.ts-task__cat { margin-right: 0.2rem; }
 
 /* ---------- team cards ---------- */
 

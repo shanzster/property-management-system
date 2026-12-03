@@ -18,6 +18,7 @@ import { useIncidents, openIncidents } from '../../data/incidentStore';
 import { useGuestInbox, useNewGuestMessages } from '../../services/guestInbox';
 import { show as showAlert } from '../../services/alerts';
 import ChangePassword from '../../components/pms/ChangePassword/ChangePassword';
+import Search from '../../components/pms/Search/Search';
 import './pms-theme.css';
 import './PmsLayout.css';
 import './cc.css';
@@ -45,8 +46,6 @@ function PmsLayout() {
   const scopes = SCOPES_BY_ROLE[role] ?? SCOPES_BY_ROLE.ceo;
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
-  const [scope, setScope] = useState(scopes[0]);
-  const [query, setQuery] = useState('');
   const [skin, setSkin] = useState(readSkin);
   const [iosHelp, setIosHelp] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
@@ -225,31 +224,7 @@ function PmsLayout() {
           <header className="top">
             <Link to="/pms" className="top__brand" aria-label="Nirvana Stays home"><img src="/nirvanastays-mark.svg" alt="" /></Link>
 
-            <form className="top__search" role="search" onSubmit={(e) => e.preventDefault()}>
-              <div className="top__search-field">
-                <Icon name="search" size={15} strokeWidth={2.2} aria-hidden="true" />
-                <input
-                  type="search"
-                  placeholder="Search"
-                  aria-label={`Search ${scope}`}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-                <span className="top__search-in">In:</span>
-                <div className="top__scopes">
-                  {scopes.map((s) => (
-                    <button
-                      type="button"
-                      key={s}
-                      className={`top__scope ${scope === s ? 'is-active' : ''}`}
-                      onClick={() => setScope(s)}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </form>
+            <Search role={role} scopes={scopes} />
 
             <StatusStrip />
 

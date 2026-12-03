@@ -6,7 +6,7 @@ import ReportHighlights from '../../components/pms/ReportHighlights/ReportHighli
 import { useAuth } from '../../context/AuthContext';
 import { memberFor } from '../../data/team';
 import { useSocialPosts } from '../../data/socialStore';
-import { useReports, useReportSync, addGeneratedReport, addUploadedReport, removeReport, updateReport, reportSnapshot, restoreReports, metricOf, deltaOf } from '../../data/reportStore';
+import { useReports, useReportSync, addGeneratedReport, addUploadedReport, addLoomReport, parseLoom, removeReport, updateReport, reportSnapshot, restoreReports, metricOf, deltaOf } from '../../data/reportStore';
 import { useMeta } from '../../services/meta';
 import { useKlaviyo } from '../../services/klaviyo';
 import { useHomesLive } from '../../services/hospitable';
@@ -56,6 +56,84 @@ function Trend({ points, fmt }) {
 }
 
 /* ---------- drawers ---------- */
+
+/* ---------- Loom ---------- */
+
+function LoomDrawer({ onClose, onSave, me }) {
+  const [form, setForm] = useState({ title: '', url: '', note: '' });
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const loom = parseLoom(form.url);
+  const bad = form.url.trim() && !loom;
+  const save = (e) => {
+    e.preventDefault();
+    if (!loom) return;
+    onSave({ title: form.title, url: form.url, note: form.note.trim(), createdBy: me?.name ?? null });
+  };
+  return (
+    <>
+      <button type="button" className="drawer-scrim" aria-label="Close" onClick={onClose} />
+      <aside className="drawer rp-drawer" aria-label="Add a Loom">
+        <div className="drawer__head">
+          <div>
+            <div className="eyebrow">Reports</div>
+            <h2 className="drawer__title">Add a Loom</h2>
+          </div>
+          <button type="button" className="btn btn--icon btn--light" aria-label="Close" onClick={onClose}><Icon name="x" size={16} /></button>
+        </div>
+        <form className="drawer__body" onSubmit={save}>
+          <label className="rp-field">
+            <span className="eyebrow">Loom link</span>
+            <input className="input" value={form.url} onChange={set('url')} placeholder="https://www.loom.com/share/…" autoFocus />
+            {bad && <span className="rp-error">That is not a Loom link. Copy it from the Share button in Loom.</span>}
+            {loom && <span className="muted" style={{ fontSize: '0.72rem' }}>Plays here on the page. The video must be shared as “anyone with the link” in Loom, or it asks the viewer to sign in.</span>}
+          </label>
+          <label className="rp-field">
+            <span className="eyebrow">Title</span>
+            <input className="input" value={form.title} onChange={set('title')} placeholder="Walkthrough of the December calendar" />
+          </label>
+          <label className="rp-field">
+            <span className="eyebrow">Note (optional)</span>
+            <textarea className="input rp-textarea" value={form.note} onChange={set('note')} placeholder="What it covers, who it is for" />
+          </label>
+          {loom && (
+            <div className="rp-loom__player rp-loom__player--preview">
+              <iframe src={loom.embed} title="Loom preview" allowFullScreen allow="autoplay; fullscreen; picture-in-picture" />
+            </div>
+          )}
+          <div className="drawer__foot" style={{ padding: 0, borderTop: 0 }}>
+            <button type="button" className="btn btn--light" onClick={onClose}>Cancel</button>
+            <button type="submit" className="btn" disabled={!loom}><Icon name="video" size={13} /> Add Loom</button>
+          </div>
+        </form>
+      </aside>
+    </>
+  );
+}
+
+/** One Loom: a play tile until clicked, then the player inline. The newest one starts open. */
+function LoomCard({ r, open, onToggle, onDelete, canEdit = true }) {
+  return (
+    <article className={`rp-loom ${open ? 'is-open' : ''}`}>
+      {open
+        ? <div className="rp-loom__player"><iframe src={r.loom.embed} title={r.title} allowFullScreen allow="autoplay; fullscreen; picture-in-picture" /></div>
+        : (
+          <button type="button" className="rp-loom__tile" onClick={onToggle} aria-label={`Play ${r.title}`}>
+            <span className="rp-loom__play"><Icon name="video" size={20} /></span>
+            <span>Play</span>
+          </button>
+        )}
+      <div className="rp-loom__meta">
+        <div className="rp-loom__title">{r.title}</div>
+        <div className="muted rp-loom__sub">{fmtDay(r.createdAt)}{r.createdBy ? ` · ${r.createdBy}` : ''}{r.note ? ` · ${r.note}` : ''}</div>
+        <div className="hstack rp-loom__tools">
+          {open && <button type="button" className="btn btn--ghost btn--sm" onClick={onToggle}>Close player</button>}
+          <a className="btn btn--light btn--sm" href={r.loom.url} target="_blank" rel="noreferrer"><Icon name="arrowUpRight" size={12} /> Open in Loom</a>
+          {canEdit && <button type="button" className="btn btn--ghost btn--sm" onClick={() => onDelete(r)}>Delete</button>}
+        </div>
+      </div>
+    </article>
+  );
+}
 
 function UploadDrawer({ onClose, onSave, me }) {
   const [form, setForm] = useState({ title: '', period: '', note: '', link: '' });
@@ -244,7 +322,7 @@ function DetailDrawer({ report, previous, onClose, onDelete, onNote }) {
           <label className="rp-field"><span className="eyebrow">Note</span><textarea className="input rp-textarea" rows={3} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => { if (note !== (report.note ?? '')) onNote(report, note); }} placeholder="Saved when you click away" /></label>
         </div>
         <div className="drawer__foot">
-          <button type="button" className="btn btn--light btn--sm" onClick={() => onDelete(report)}><Icon name="x" size={12} /> Delete</button>
+          {onDelete && <button type="button" className="btn btn--light btn--sm" onClick={() => onDelete(report)}><Icon name="x" size={12} /> Delete</button>}
           <span style={{ flex: 1 }} />
           {report.kind === 'generated' && <button type="button" className="btn btn--light btn--sm" onClick={exportCsv}><Icon name="download" size={12} /> CSV</button>}
           {report.kind === 'generated' && <button type="button" className="btn btn--sm" onClick={print}><Icon name="file" size={12} /> Print / PDF</button>}
@@ -259,13 +337,15 @@ function DetailDrawer({ report, previous, onClose, onDelete, onNote }) {
 function Reports() {
   const { user } = useAuth();
   const me = memberFor(user);
+  const ceo = user?.role === 'ceo'; // Yash and Khush read; Sean makes and deletes
   const list = useReports();
   const sync = useReportSync();
   const meta = useMeta();
   const klaviyo = useKlaviyo();
   const homes = useHomesLive();
   const posts = useSocialPosts();
-  const [drawer, setDrawer] = useState(null); // 'upload' | 'generate' | { id }
+  const [drawer, setDrawer] = useState(null); // 'upload' | 'generate' | 'loom' | { id }
+  const [openLoom, setOpenLoom] = useState(null); // id of the Loom whose player is showing; null = newest
   const [filter, setFilter] = useState('all');
   const [trendKey, setTrendKey] = useState('email.bounceRate');
   const [toast, setToast] = useState(null);
@@ -275,6 +355,8 @@ function Reports() {
   const metricsNow = useMemo(() => buildMetrics({ meta, klaviyo, homes, posts }), [meta, klaviyo, homes, posts]);
   const sources = sourcesOf({ meta, klaviyo, homes });
   const generated = list.filter((r) => r.kind === 'generated');
+  const looms = list.filter((r) => r.kind === 'loom' && r.loom?.embed);
+  const playing = openLoom === 'none' ? null : openLoom ?? looms[0]?.id ?? null;
   const shown = list.filter((r) => filter === 'all' || r.kind === filter);
   const openReport = typeof drawer === 'object' && drawer ? list.find((r) => r.id === drawer.id) : null;
   const previousOf = (r) => generated[generated.findIndex((x) => x.id === r.id) + 1] ?? null;
@@ -292,6 +374,13 @@ function Reports() {
     const r = addGeneratedReport(f);
     setDrawer({ id: r.id });
     notify(`Saved “${r.title}” with ${r.metrics.filter((x) => x.value != null).length} live metrics.`);
+  };
+  const addLoom = (f) => {
+    const r = addLoomReport(f);
+    if (!r) return;
+    setDrawer(null);
+    setOpenLoom(r.id);
+    notify(`Added “${r.title}”.`);
   };
   const upload = (f) => {
     const r = addUploadedReport(f);
@@ -315,9 +404,10 @@ function Reports() {
           <p className="page-head__lede">Generate a snapshot of the live numbers (bounce rate, social views, reach, open rate, occupancy, posts, inbox) or upload a report someone made. Snapshots build a trend over time, and the latest one shows on the dashboard.</p>
         </div>
         <div className="page-head__tools">
-          <div className="seg">{[['all', 'All'], ['generated', 'Generated'], ['upload', 'Uploaded']].map(([k, l]) => <button type="button" key={k} className={`seg__btn ${filter === k ? 'is-active' : ''}`} onClick={() => setFilter(k)}>{l}</button>)}</div>
-          <button type="button" className="btn btn--light" onClick={() => setDrawer('upload')}><Icon name="file" size={14} /> Upload report</button>
-          <button type="button" className="btn" onClick={() => setDrawer('generate')}><Icon name="sparkle" size={14} /> Generate report</button>
+          <div className="seg">{[['all', 'All'], ['generated', 'Generated'], ['upload', 'Uploaded'], ['loom', 'Loom']].map(([k, l]) => <button type="button" key={k} className={`seg__btn ${filter === k ? 'is-active' : ''}`} onClick={() => setFilter(k)}>{l}</button>)}</div>
+          {!ceo && <button type="button" className="btn btn--light" onClick={() => setDrawer('loom')}><Icon name="video" size={14} /> Add Loom</button>}
+          {!ceo && <button type="button" className="btn btn--light" onClick={() => setDrawer('upload')}><Icon name="file" size={14} /> Upload report</button>}
+          {!ceo && <button type="button" className="btn" onClick={() => setDrawer('generate')}><Icon name="sparkle" size={14} /> Generate report</button>}
         </div>
       </div>
 
@@ -325,24 +415,32 @@ function Reports() {
         <div className="stack">
           <ReportHighlights tone="white" />
 
+          <Panel tone="white" title="Loom walkthroughs" sub={looms.length ? `${looms.length} video${looms.length === 1 ? '' : 's'} · play here, no Loom account needed to watch` : 'Paste a Loom link and it plays right here'} action={ceo ? null : <button type="button" className="btn btn--light btn--sm" onClick={() => setDrawer('loom')}><Icon name="plus" size={12} strokeWidth={2.6} /> Add Loom</button>}>
+            {looms.length === 0
+              ? <div className="empty">{ceo ? 'No Loom walkthroughs from Sean yet.' : 'No Looms yet. Record one, click Share in Loom, paste the link here.'}</div>
+              : <div className="rp-looms">{looms.map((r) => <LoomCard key={r.id} r={r} open={playing === r.id} onToggle={() => setOpenLoom(playing === r.id ? 'none' : r.id)} onDelete={remove} canEdit={!ceo} />)}</div>}
+          </Panel>
+
           <Panel tone="white" flush title="All reports" action={<span className="chip chip--white">{shown.length}</span>}>
             <div className="table-wrap">
               <table className="table rp-table">
                 <thead><tr><th>Date</th><th>Report</th><th>Kind</th><th>Key numbers</th><th>By</th><th /></tr></thead>
                 <tbody>
                   {shown.map((r) => (
-                    <tr key={r.id} className="is-clickable" onClick={() => setDrawer({ id: r.id })}>
+                    <tr key={r.id} className="is-clickable" onClick={() => (r.kind === 'loom' ? setOpenLoom(r.id) : setDrawer({ id: r.id }))}>
                       <td style={{ fontWeight: 400 }}>{fmtDay(r.createdAt)}<span className="sub">{r.createdAt?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span></td>
                       <td style={{ whiteSpace: 'normal', minWidth: 200 }}>{r.title}{r.note && <span className="sub">{r.note.slice(0, 80)}{r.note.length > 80 ? '…' : ''}</span>}</td>
-                      <td><span className={`chip ${r.kind === 'generated' ? 'chip--green' : 'chip--blue'}`}>{r.kind === 'generated' ? 'Snapshot' : r.file?.external ? 'Link' : 'File'}</span></td>
+                      <td><span className={`chip ${r.kind === 'generated' ? 'chip--green' : r.kind === 'loom' ? 'chip--pink' : 'chip--blue'}`}>{r.kind === 'generated' ? 'Snapshot' : r.kind === 'loom' ? 'Loom' : r.file?.external ? 'Link' : 'File'}</span></td>
                       <td style={{ fontWeight: 400 }}>
                         {r.kind === 'generated'
                           ? <span className="rp-keys">{keyNumbers(r).map((mt) => <span key={mt.key}><strong className="tabular">{fmtMetric(mt)}</strong><small>{mt.label.split(' · ')[0]}</small></span>)}{keyNumbers(r).length === 0 && <span className="muted">no live sources at the time</span>}</span>
+                          : r.kind === 'loom' ? <span className="muted">video walkthrough</span>
                           : <span className="muted">{r.period || r.file?.name || '—'}{r.file?.bytes ? ` · ${bytes(r.file.bytes)}` : ''}</span>}
                       </td>
                       <td style={{ fontWeight: 400 }} className="muted">{r.createdBy ?? '—'}</td>
                       <td className="num" onClick={(e) => e.stopPropagation()}>
                         {r.kind === 'upload' && r.file?.url && <a className="btn btn--light btn--sm" href={r.file.url} target="_blank" rel="noreferrer">Open</a>}
+                        {r.kind === 'loom' && <button type="button" className="btn btn--light btn--sm" onClick={() => { setOpenLoom(r.id); document.querySelector('.rp-looms')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>Play</button>}
                         {r.kind === 'generated' && <button type="button" className="btn btn--light btn--sm" onClick={() => setDrawer({ id: r.id })}>View</button>}
                       </td>
                     </tr>
@@ -387,8 +485,9 @@ function Reports() {
       </div>
 
       {drawer === 'upload' && <UploadDrawer me={me} onClose={() => setDrawer(null)} onSave={upload} />}
+      {drawer === 'loom' && <LoomDrawer me={me} onClose={() => setDrawer(null)} onSave={addLoom} />}
       {drawer === 'generate' && <GenerateDrawer me={me} metrics={metricsNow} sources={sources} onClose={() => setDrawer(null)} onSave={generate} />}
-      {openReport && <DetailDrawer report={openReport} previous={openReport.kind === 'generated' ? previousOf(openReport) : null} onClose={() => setDrawer(null)} onDelete={remove} onNote={(r, note) => { updateReport(r.id, { note }); notify('Note saved.'); }} />}
+      {openReport && <DetailDrawer report={openReport} previous={openReport.kind === 'generated' ? previousOf(openReport) : null} onClose={() => setDrawer(null)} onDelete={ceo ? null : remove} onNote={(r, note) => { updateReport(r.id, { note }); notify('Note saved.'); }} />}
       {toast && <div className="rp-toast" role="status" key={toast.key}><span>{toast.text}</span>{toast.undo && <button type="button" onClick={() => { toast.undo(); setToast(null); }}>Undo</button>}</div>}
     </div>
   );
