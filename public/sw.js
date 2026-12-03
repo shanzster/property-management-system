@@ -5,7 +5,7 @@
    to drop old caches; new deploys also get picked up because navigations are
    network-first. */
 
-const VERSION = 'nirvana-shell-v1';
+const VERSION = 'nirvana-shell-v2'; // v2: icons and manifest went network-first (v1 kept the Dec 1 lettermark icons forever)
 const SHELL = ['/pms', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -43,16 +43,22 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Hashed build assets, icons, brand files, floor plans: cache first, fill on the way through.
-  if (/^\/(assets|icons|brand|floorplans)\//.test(url.pathname) || url.pathname === '/manifest.webmanifest') {
-    event.respondWith(
-      caches.match(request).then((hit) => hit || fetch(request).then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(VERSION).then((cache) => cache.put(request, copy)).catch(() => undefined);
-        }
-        return res;
-      })),
-    );
+  // Only cache a real file: a 200 whose body is not the SPA's index.html (the host rewrites unknown
+  // paths to it with a 200, so a missing icon used to be cached as a page, forever).
+  const cacheable = (res) => res.ok && !/text\/html/i.test(res.headers.get('content-type') || '');
+  const store = (res) => {
+    if (cacheable(res)) { const copy = res.clone(); caches.open(VERSION).then((cache) => cache.put(request, copy)).catch(() => undefined); }
+    return res;
+  };
+
+  // Icons and the manifest change under the same names: network first, cache only when offline.
+  if (url.pathname.startsWith('/icons/') || url.pathname === '/manifest.webmanifest') {
+    event.respondWith(fetch(request).then(store).catch(() => caches.match(request).then((hit) => hit ?? Response.error())));
+    return;
+  }
+
+  // Hashed build assets, brand files, floor plans: cache first, fill on the way through.
+  if (/^\/(assets|brand|floorplans)\//.test(url.pathname)) {
+    event.respondWith(caches.match(request).then((hit) => hit || fetch(request).then(store)));
   }
 });
