@@ -15,11 +15,14 @@ const emit = () => listeners.forEach((l) => l());
 const isStandalone = () => typeof window !== 'undefined'
   && (window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true);
 
+// Any iOS browser: since iOS 16.4 Chrome, Edge and Firefox can add to the Home Screen from their Share menu too.
 const isIos = () => typeof navigator !== 'undefined'
-  && /iphone|ipad|ipod/i.test(navigator.userAgent)
-  && !/crios|fxios|edgios/i.test(navigator.userAgent); // Safari only; other iOS browsers cannot add to Home Screen
+  && (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
 const isAndroid = () => typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
+
+/** A touch phone or tablet of any make; the fallback when the user agent says nothing useful. */
+const isTouchDevice = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
 
 /** Which install path this browser takes: 'prompt' (native), 'ios' (Safari steps), 'android' (Chrome menu steps) or null. */
 export function installPath() {
@@ -47,7 +50,7 @@ const compute = () => {
   return {
     installed,
     /** true when there is something to offer: a native prompt, iOS steps, or Android (Chrome menu) steps */
-    available: !installed && (Boolean(deferred) || isIos() || isAndroid()),
+    available: !installed && (Boolean(deferred) || isIos() || isAndroid() || isTouchDevice()),
     ios: isIos(),
     android: isAndroid(),
     canPrompt: Boolean(deferred),

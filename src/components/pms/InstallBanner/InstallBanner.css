@@ -1,6 +1,6 @@
 /* Phone-only install banner at the top of the page. */
 .inst { display: none; margin: 0.35rem 0 0.9rem; padding: 0.7rem 0.75rem; border: 1px solid color-mix(in srgb, var(--cc-yellow) 45%, var(--cc-line)); border-radius: var(--cc-r-card); background: color-mix(in srgb, var(--cc-yellow) 10%, var(--cc-paper)); }
-@media (max-width: 860px) { .inst { display: block; } }
+@media (max-width: 860px), (pointer: coarse) { .inst { display: block; } }
 .inst__row { display: flex; align-items: center; gap: 0.65rem; }
 .inst__icon { width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; }
 .inst__main { flex: 1; min-width: 0; line-height: 1.25; }

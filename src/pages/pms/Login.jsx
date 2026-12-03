@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { DEV_ACCOUNTS } from '../../services/auth';
 import { PH_ZONE, zoneOf, fmtTimeIn, partsIn, fmtDateIn } from '../../utils/zones';
 import './pms-theme.css';
+import InstallBanner from '../../components/pms/InstallBanner/InstallBanner';
 import './Login.css';
 
 const A22 = '/brand/a22/photos';
@@ -101,6 +102,7 @@ function Login() {
       {/* ---------- Sign in ---------- */}
       <section className="login__panel">
         <div className="login__card">
+          <InstallBanner />
           <header className="login__header">
             <span className="login__eyebrow">Staff sign in</span>
             <h1 className="login__title">Welcome back</h1>

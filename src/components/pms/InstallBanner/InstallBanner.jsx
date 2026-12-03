@@ -17,7 +17,7 @@ const dismissedRecently = () => { try { return Date.now() - Number(localStorage.
 export function InstallSteps({ ios }) {
   return ios ? (
     <ol className="inst__steps">
-      <li>Tap <strong>Share</strong> in Safari (the square with the arrow).</li>
+      <li>Tap <strong>Share</strong> (the square with the arrow: bottom bar in Safari, top right in Chrome).</li>
       <li>Choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
     </ol>
   ) : (
