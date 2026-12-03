@@ -14,6 +14,7 @@ import {
   useSocialPosts, useSocialSync, addPost, updatePost, setStatus as storeSetStatus, movePost, removePost, duplicatePost,
   snapshot, restore, clearPosts, campaignsOf, importPosts,
   sendForReview, decidePost, addComment, removeComment, addLink, removeLink, markPublished, awaitingApproval,
+  ensureShareKey, shareUrl,
 } from '../../data/socialStore';
 import { isCeo } from '../../data/roles';
 import { memberFor, MEMBER } from '../../data/team';
@@ -348,6 +349,7 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
   const [permalink, setPermalink] = useState(post.permalink ?? '');
   const [marking, setMarking] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   useEffect(() => {
     if (!confirm) return undefined;
     const t = setTimeout(() => setConfirm(false), 4000); // the armed Delete disarms itself
@@ -367,6 +369,13 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setNote('Could not copy. Select the text and copy it by hand.'); }
   };
   const checkWords = () => setHits(findBanned(caption, homeId(post)));
+  // A link Yash or Khush can open without a PMS account. A draft is sent for review first so the page shows the Approve and Decline buttons.
+  const copyShareLink = async () => {
+    if (['idea', 'draft', 'declined'].includes(post.status)) onReview(post.id);
+    const key = ensureShareKey(post.id);
+    const url = shareUrl({ ...post, shareKey: key });
+    try { await navigator.clipboard.writeText(url); setLinkCopied(true); setTimeout(() => setLinkCopied(false), 2200); } catch { setNote(`Could not copy. The link is ${url}`); }
+  };
   const rewrite = async () => {
     setBusy(true);
     setNote('');
@@ -641,6 +650,7 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
           {ceo
             ? <Link to={`/pms/review/${encodeURIComponent(post.id)}`} className="btn btn--light btn--sm" title="Mockups and the comment thread, nothing else"><Icon name="image" size={13} /> Mockups & comment</Link>
             : <button type="button" className="btn btn--light btn--sm" onClick={() => onEdit(post)} title="Full view: edit, mockups per platform, comments"><Icon name="edit" size={13} /> Edit & preview</button>}
+          {!ceo && post.status !== 'published' && <button type="button" className="btn btn--light btn--sm" onClick={copyShareLink} title="A link to this post's review page that opens without signing in; a draft is sent for review as it is copied"><Icon name="link" size={13} /> {linkCopied ? 'Link copied' : 'Copy link for Yash'}</button>}
           {!ceo && (post.status === 'idea' || post.status === 'draft' || post.status === 'declined') && <button type="button" className="btn" onClick={() => onReview(post.id)}>Send for review</button>}
           {post.status === 'review' && !ceo && <span className="chip chip--pink">Waiting for approval</span>}
           {post.status === 'review' && ceo && <button type="button" className="btn btn--light btn--sm" onClick={() => onDecide(post.id, 'declined', decision)}>Decline</button>}

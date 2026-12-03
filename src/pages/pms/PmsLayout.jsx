@@ -17,6 +17,7 @@ import { APPROVAL_QUEUE } from '../../data/ops';
 import { useIncidents, openIncidents } from '../../data/incidentStore';
 import { useGuestInbox, useNewGuestMessages } from '../../services/guestInbox';
 import { show as showAlert } from '../../services/alerts';
+import ChangePassword from '../../components/pms/ChangePassword/ChangePassword';
 import './pms-theme.css';
 import './PmsLayout.css';
 import './cc.css';
@@ -48,6 +49,7 @@ function PmsLayout() {
   const [query, setQuery] = useState('');
   const [skin, setSkin] = useState(readSkin);
   const [iosHelp, setIosHelp] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
   const install = useInstall();
   const me = memberFor(user);
   const unread = useUnread(me);
@@ -207,12 +209,16 @@ function PmsLayout() {
                 <span className={`side__grade side__grade--${week.grade.tone}`} title={`${week.grade.label} this week`}>{week.score}</span>
               )}
             </Link>
+            <button type="button" className="side__logout" onClick={() => setPwOpen(true)} aria-label="Change password" title="Change password">
+              <Icon name="key" size={15} />
+            </button>
             <button type="button" className="side__logout" onClick={handleLogout} aria-label="Log out" title="Log out">
               <Icon name="logout" size={15} />
             </button>
           </div>
         </aside>
 
+        {pwOpen && <ChangePassword user={user} onClose={() => setPwOpen(false)} />}
         {drawer && <button type="button" className="shell__scrim" aria-label="Close navigation" onClick={() => setDrawer(false)} />}
 
         <div className="shell__body">

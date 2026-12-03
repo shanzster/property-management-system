@@ -277,6 +277,19 @@ export function decidePost(id, decision, note, member) {
   return post;
 }
 
+/** The reviewer changes their mind: the post goes back to waiting, the decision and its note are dropped. */
+export function undoDecision(id, member) {
+  const by = who(member);
+  const post = updatePost(id, (p) => ({
+    status: 'review',
+    approval: null,
+    error: undefined,
+    comments: (p.comments ?? []).filter((c) => !(c.kind !== 'comment' && c.authorId === p.approval?.byId && c.at?.getTime?.() === p.approval?.at?.getTime?.())),
+  }));
+  if (post) postSystem('marketing', `${by.name} took back their decision on ${label(post)}; it is waiting again.`, member, { kind: 'approval', meta: { postId: post.id, status: 'review', title: post.title, platform: post.platform } });
+  return post;
+}
+
 export function addComment(id, text, member) {
   const body = (text ?? '').trim();
   if (!body) return null;
@@ -307,6 +320,32 @@ export function markPublished(id, permalink, member) {
   const post = updatePost(id, { status: 'published', publishedAt: new Date(), permalink: (permalink ?? '').trim() || null, error: undefined });
   if (post) postSystem('marketing', `${who(member).name} published ${label(post)}${post.permalink ? ` ${post.permalink}` : '.'}`, member, { kind: 'approval', meta: { postId: post.id, status: 'published', title: post.title, platform: post.platform, permalink: post.permalink ?? null } });
   return post;
+}
+
+/* ---------- Public review link ---------- */
+
+/**
+ * A post can be reviewed from a link that needs no sign-in (/review/:id?k=KEY),
+ * for the CEOs before they have PMS accounts. The key is made the first time
+ * Sean copies the link and stays on the post, so the link keeps working.
+ */
+export function ensureShareKey(id) {
+  const post = state.find((p) => p.id === id);
+  if (!post) return null;
+  if (post.shareKey) return post.shareKey;
+  const key = `${Math.random().toString(36).slice(2, 10)}${Math.random().toString(36).slice(2, 10)}`;
+  updatePost(id, { shareKey: key });
+  return key;
+}
+
+/**
+ * The absolute link to send, or null when the post has no key yet. On the
+ * laptop the link would say localhost, which Yash cannot open, so
+ * VITE_PUBLIC_URL (the Vercel address) wins when it is set.
+ */
+export function shareUrl(post, origin = (import.meta.env.VITE_PUBLIC_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '')) {
+  if (!post?.shareKey) return null;
+  return `${origin}/review/${encodeURIComponent(post.id)}?k=${post.shareKey}`;
 }
 
 /** Everything waiting on a CEO, oldest request first. */

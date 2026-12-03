@@ -3,14 +3,14 @@
  * so Yash and Khush see what will go out and can say yes, no, or what to change.
  * Posts made together (one per platform) share a groupId and show as tabs.
  */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Icon from '../../components/pms/Icon/Icon';
 import { useAuth } from '../../context/AuthContext';
 import { isCeo } from '../../data/roles';
 import { memberFor } from '../../data/team';
 import { PLATFORM, STATUS } from '../../data/social';
-import { useSocialPosts, addComment, removeComment, decidePost, sendForReview } from '../../data/socialStore';
+import { useSocialPosts, addComment, removeComment, decidePost, sendForReview, ensureShareKey, shareUrl } from '../../data/socialStore';
 import { Mockups, Thread } from './PostEditor';
 import PostBrief from './PostBrief';
 import { fmtPostWhen } from '../../utils/zones';
@@ -24,6 +24,7 @@ function PostReview() {
   const ceo = isCeo(user);
   const posts = useSocialPosts();
   const post = posts.find((p) => p.id === id);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   const siblings = useMemo(() => {
     if (!post) return [];
@@ -47,6 +48,11 @@ function PostReview() {
   const platforms = siblings.map((p) => p.platform);
   const formats = Object.fromEntries(siblings.map((p) => [p.platform, p.format]));
   const st = STATUS[post.status];
+  const copyShareLink = async () => {
+    if (['idea', 'draft', 'declined'].includes(post.status)) sendForReview(post.id, me);
+    const url = shareUrl({ ...post, shareKey: ensureShareKey(post.id) });
+    try { await navigator.clipboard.writeText(url); setLinkCopied(true); setTimeout(() => setLinkCopied(false), 2200); } catch { window.prompt('Copy this link', url); }
+  };
 
   return (
     <div className="page review">
@@ -62,6 +68,7 @@ function PostReview() {
         <div className="hstack">
           {st && <span className={`chip ${st.tone ? `chip--${st.tone}` : ''} chip--lg`}>{st.label}</span>}
           <Link to={`/pms/social?post=${encodeURIComponent(post.id)}`} className="btn btn--light btn--sm" title="Open on the calendar"><Icon name="calendar" size={13} /> Calendar</Link>
+          {!ceo && post.status !== 'published' && <button type="button" className="btn btn--light btn--sm" onClick={copyShareLink} title="A link to this post's review page that opens without signing in"><Icon name="link" size={13} /> {linkCopied ? 'Link copied' : 'Copy link for Yash'}</button>}
           <Link to="/pms/chat/marketing" className="btn btn--ghost btn--sm">#marketing</Link>
         </div>
       </div>

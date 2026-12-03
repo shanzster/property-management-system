@@ -66,10 +66,15 @@ const ITEMS = {
 };
 
 export const NAV_BY_ROLE = {
+  // Sean's sidebar is grouped by root area (2026-12-04): the day, the socials pipeline, the other
+  // channels, the business behind the posts, his own pages, and the knowledge tools.
   marketing: [
-    { group: 'Marketing', items: [ITEMS.dashboard, ITEMS.chat, ITEMS.homes, ITEMS.bookings, ITEMS.social, ITEMS.feed, ITEMS.campaigns, ITEMS.inbox, ITEMS.analytics, ITEMS.reports, ITEMS.globe] },
-    { group: 'Channels', items: [ITEMS.website, ITEMS.email, ITEMS.ads, ITEMS.crm] },
-    { group: 'You', items: [ITEMS.time, ITEMS.newsletter, ITEMS.scorecard, { ...ITEMS.tasks, count: 3 }, ITEMS.ask, ITEMS.library, ITEMS.brain] },
+    { group: 'Home', items: [ITEMS.dashboard, ITEMS.chat] },
+    { group: 'Socials', items: [ITEMS.social, ITEMS.campaigns, ITEMS.feed, ITEMS.inbox, ITEMS.analytics] },
+    { group: 'Channels', items: [ITEMS.website, ITEMS.email, ITEMS.ads, ITEMS.crm, ITEMS.newsletter] },
+    { group: 'Business', items: [ITEMS.homes, ITEMS.bookings, ITEMS.reports, ITEMS.globe] },
+    { group: 'You', items: [ITEMS.time, ITEMS.scorecard, { ...ITEMS.tasks, count: 3 }] },
+    { group: 'Knowledge', items: [ITEMS.ask, ITEMS.library, ITEMS.brain] },
   ],
   ops: [
     // Kim's sidebar follows her master responsibilities: the day's work, the homes, and her own pages.

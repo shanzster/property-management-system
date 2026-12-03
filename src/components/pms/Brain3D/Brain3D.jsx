@@ -3,9 +3,66 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import Icon from '../Icon/Icon';
 import { layoutBrain, COLORS, ANCHORS, SHORT, nodeById } from './brainLayout';
+import BRAIN from '../../../data/brain.json';
 import './Brain3D.css';
 
 /* ---------- geometry: a brain you can recognise ---------- */
+
+/**
+ * The walkthrough: each step says what the brain is doing and lights the part
+ * of it that shows it. `light` is what to select; `ids` lights a hand-picked set.
+ */
+const LOCKED = BRAIN.nodes.filter((n) => n.lock).map((n) => n.id);
+const TOUR = [
+  { title: 'What the brain is', light: { reset: true }, body: (c) => [
+    `01_BUSINESS BRAIN is one folder in the shared Drive: ${c.files} short markdown files that hold what the business knows. Every AI workspace (Claude, Grok, ChatGPT) reads from it instead of from memory, so every tool starts from the same facts.`,
+    'On this map every file is a neuron, placed in the lobe of its folder, and every fibre is one file pointing to another. The signals running along the fibres are decoration, not live traffic.',
+  ] },
+  { title: 'Every session starts at AGENTS', light: { selected: 'AGENTS.md' }, body: () => [
+    'AGENTS.md is read first, every session. It says what the brain is, the read order, the folder map and the rules.',
+    'From it fourteen routes run out: one to each folder\u2019s README and one to each of the other control files. Nothing is loaded before this file.',
+  ] },
+  { title: 'The five control files', light: { region: 'root' }, body: () => [
+    'The root holds the files every tool reads first. AGENTS (read first), PROJECTS (which workspace loads what), DRIVE-MAP (where the real files live outside the brain), BRAIN-RULES (file format, lock list, nightly sync, approvals) and ACTIVITY-LOG (the one log every tool writes to).',
+    'They sit at the thalamus because everything routes through them.',
+  ], files: ['AGENTS.md', 'PROJECTS.md', 'DRIVE-MAP.md', 'BRAIN-RULES.md', 'ACTIVITY-LOG.md'] },
+  { title: 'Routes are the read order', light: { links: false }, body: (c) => [
+    `A route fibre means \u201cread this next\u201d. AGENTS routes to a folder\u2019s README, and the README routes to the files inside that folder. There are ${c.routes} of them.`,
+    'Follow the routes from the middle outward and you have the order any session reads in: AGENTS, PROJECTS, the README of your folder, then its files.',
+  ] },
+  { title: 'Cross-links are citations', light: { routes: false }, body: (c) => [
+    `A cross-link is one file citing another outside the read order, ${c.links} in all. company-overview points to the houses, the entities and the umbrella brand; guest-communication points to the brand files, because a guest reply has to sound like the house.`,
+    'Turn them off to see the skeleton, on to see how dense the knowledge is.',
+  ] },
+  { title: 'Folders are lobes', light: {}, body: () => [
+    'Ten folders, each a lobe, each with a README that says what is inside and when to read it. Company and Marketing in the left frontal lobe, Growth in the right, Brand on top, Properties on the right side, Guest experience and Finance at the back, Team and Operations on the left, the Archive in the cerebellum.',
+    'Click a lobe label on the brain, or a folder below, to light just that folder.',
+  ], regions: true },
+  { title: 'One file, read closely', light: { selected: 'altitude-22.md' }, body: () => [
+    'Every file carries the same four things: what it is, when to read it, where it came from, and what it links to. altitude-22.md is the lean fact file for the house, synced from the References folder in 03 SOPs & Policies.',
+    'company-overview points to it, it points to its own upsell file, and four workspaces load it. The card a tool sees is the one you get when you click a neuron.',
+  ] },
+  { title: 'Locked files', light: { ids: LOCKED }, body: (c) => [
+    `${c.locked} files are locked: only the founders change them. Everything about voice (how-we-talk and the four brand files), the hospitality standard, how the team talks to each other, and the two rule files.`,
+    'A tool can read and cite a locked file but never propose an edit to it. Everything else changes through the rules in BRAIN-RULES.',
+  ], files: LOCKED },
+  { title: 'Projects load a slice', light: { project: 'A22' }, body: () => [
+    'Each AI workspace is a project in PROJECTS.md and loads only the files it needs. The Altitude 22 workspace loads twelve: the control files, the house facts and upsells, its brand file and how-we-talk, the guest-experience trio, operations, revenue and campaigns.',
+    'Six projects today: General, Marketing, Samaya, Altitude 22, and two still to create, Sylvia St and Acquisitions.',
+  ], projects: true },
+  { title: 'Changing the brain', light: { selected: 'BRAIN-RULES.md' }, body: () => [
+    'Nobody edits a brain file quietly. BRAIN-RULES sets the file format, the lock list, the nightly sync, approvals and the update-line rule. Whatever a tool or a team member does or proposes goes into ACTIVITY-LOG.',
+    'The nightly sync reads that log and posts its summary and proposals; what the founders approve becomes a line in decisions-and-lessons, with the date, the reason and who decided.',
+  ], files: ['BRAIN-RULES.md', 'ACTIVITY-LOG.md', 'decisions-and-lessons.md'] },
+  { title: 'Outside the brain', light: { selected: 'DRIVE-MAP.md' }, body: (c) => [
+    `The brain is summaries. The real things, photos, SOPs, contracts, sheets and quotes, live in ${c.external} other Drive folders, and DRIVE-MAP says where each one is.`,
+    '03 SOPs & Policies syncs its References into the brain. 10 Finance and 11 Legal & Insurance are owners only.',
+  ], external: true },
+  { title: 'Using this map', light: { reset: true }, body: () => [
+    'Drag to turn, scroll to zoom. Click a neuron for its card, a lobe label for one folder, a project chip for what that workspace loads, or search a file by name. Routes and Cross-links toggle the two kinds of fibre.',
+    'Open in Drive on any card takes you to the real file. That is the whole brain.',
+  ] },
+];
 
 function hemisphere(sign) {
   const g = new THREE.SphereGeometry(1, 96, 64);
@@ -61,7 +118,9 @@ export default function Brain3D({ height = 640 }) {
   const [showLinks, setShowLinks] = useState(true);
   const [spin, setSpin] = useState(true);
   const [query, setQuery] = useState('');
+  const [step, setStep] = useState(null); // walkthrough step, null when off
   const L = useMemo(() => layoutBrain(), []);
+  const tourIds = step !== null ? TOUR[step].light.ids : null;
 
   /* which nodes and edges are lit */
   const focus = useMemo(() => {
@@ -74,6 +133,8 @@ export default function Brain3D({ height = 640 }) {
       ids = new Set(L.projects.find((p) => p.tag === project)?.loads ?? []);
     } else if (region) {
       ids = new Set(L.nodes.filter((n) => n.region === region).map((n) => n.id));
+    } else if (tourIds) {
+      ids = new Set(tourIds);
     }
     const edgeOn = (e) => {
       if (e.type === 'route' && !showRoutes) return false;
@@ -83,7 +144,7 @@ export default function Brain3D({ height = 640 }) {
       return ids.has(e.s) && ids.has(e.t);
     };
     return { ids, edgeOn };
-  }, [selected, project, region, showRoutes, showLinks, L]);
+  }, [selected, project, region, tourIds, showRoutes, showLinks, L]);
 
   /* labels drawn as HTML: regions always, plus hovered, selected and its neighbours */
   const labelIds = useMemo(() => {
@@ -274,6 +335,16 @@ export default function Brain3D({ height = 640 }) {
   const setLabelRef = (k) => (el) => { if (el) labelRefs.current.set(k, el); else labelRefs.current.delete(k); };
   const pickRegion = (r) => { setSelected(null); setProject(null); setRegion((cur) => (cur === r ? null : r)); };
   const pickProject = (tag) => { setSelected(null); setRegion(null); setProject(tag); };
+  const goStep = (i) => {
+    const t = TOUR[i]; if (!t) return;
+    setStep(i); setQuery('');
+    setSelected(t.light.selected ?? null); setProject(t.light.project ?? null); setRegion(t.light.region ?? null);
+    setShowRoutes(t.light.routes !== false); setShowLinks(t.light.links !== false);
+    if (t.light.reset) resetView();
+  };
+  const endTour = () => { setStep(null); setSelected(null); setProject(null); setRegion(null); setShowRoutes(true); setShowLinks(true); };
+  const tour = step !== null ? TOUR[step] : null;
+  const tourCtx = { files: L.nodes.length, routes: counts.routes, links: counts.links, locked: counts.locked, external: L.external.length };
 
   return (
     <div className="brain" style={{ height: typeof height === 'number' ? `${height}px` : height }}>
@@ -309,7 +380,36 @@ export default function Brain3D({ height = 640 }) {
           </ul>
         )}
 
-        {sel ? (
+        {tour ? (
+          <div className="brain__card brain__tour">
+            <div className="brain__card-head">
+              <div>
+                <div className="eyebrow">Walkthrough · {step + 1} of {TOUR.length}</div>
+                <h3>{tour.title}</h3>
+              </div>
+              <button type="button" className="btn btn--icon btn--light" aria-label="End walkthrough" onClick={endTour}><Icon name="x" size={14} /></button>
+            </div>
+            <div className="brain__tour-dots" aria-hidden="true">{TOUR.map((t, i) => <button type="button" key={t.title} className={i === step ? 'is-on' : i < step ? 'is-done' : ''} onClick={() => goStep(i)} title={t.title} />)}</div>
+            {tour.body(tourCtx).map((para) => <p key={para.slice(0, 24)} className="brain__intro">{para}</p>)}
+            {tour.files && (
+              <ul className="brain__list brain__list--files">{tour.files.map((id) => { const n = nodeById[id]; return n ? <li key={id}><button type="button" onClick={() => setSelected(id)}><span className="brain__dot" style={{ '--c': COLORS[n.region] }} /> <strong>{n.label}</strong>{n.lock && <Icon name="key" size={9} />} <span className="muted">{n.purpose}</span></button></li> : null; })}</ul>
+            )}
+            {tour.regions && (
+              <ul className="brain__list brain__list--regions">
+                {L.regions.map((r) => <li key={r.id}><button type="button" className={region === r.id ? 'is-on' : ''} onClick={() => setRegion((cur) => (cur === r.id ? null : r.id))}><span className="brain__dot" style={{ '--c': COLORS[r.id] }} /> <strong>{SHORT[r.id]}</strong> <span className="muted">{r.desc}</span><span className="brain__count">{L.byRegion[r.id]?.length ?? 0}</span></button></li>)}
+              </ul>
+            )}
+            {tour.projects && <div className="hstack">{L.projects.map((p) => <button type="button" key={p.tag} className={`chip brain__chipbtn ${project === p.tag ? 'brain__chip--yellow' : ''}`} onClick={() => setProject(p.tag)} title={p.name}>{p.tag} <small>{p.loads.length}</small></button>)}</div>}
+            {tour.external && <ul className="brain__list">{L.external.map((x) => <li key={x.name} className="brain__ext-item"><strong>{x.name}</strong><span className="muted">{x.desc}</span></li>)}</ul>}
+            {sel && tour.light.selected !== sel.id && <button type="button" className="btn btn--light btn--sm btn--block brain__tour-peek" onClick={endTour}>Leave the walkthrough and open {sel.label}</button>}
+            <div className="brain__tour-nav">
+              <button type="button" className="btn btn--light btn--sm" onClick={() => goStep(step - 1)} disabled={step === 0}><Icon name="chevronLeft" size={12} /> Back</button>
+              {step < TOUR.length - 1
+                ? <button type="button" className="btn btn--sm" onClick={() => goStep(step + 1)}>Next <Icon name="chevronRight" size={12} /></button>
+                : <button type="button" className="btn btn--sm" onClick={endTour}>Done</button>}
+            </div>
+          </div>
+        ) : sel ? (
           <div className="brain__card">
             <div className="brain__card-head">
               <span className="brain__dot brain__dot--lg" style={{ '--c': COLORS[sel.region] }} />
@@ -349,6 +449,7 @@ export default function Brain3D({ height = 640 }) {
         ) : (
           <div className="brain__card">
             <h3>Nirvana Stays Business Brain</h3>
+            <button type="button" className="btn btn--sm btn--block brain__tour-start" onClick={() => goStep(0)}><Icon name="sparkle" size={13} /> Walk me through how it works</button>
             <p className="muted brain__intro">Every file in 01_BUSINESS BRAIN and how they link. The control files sit in the middle and route every session to its folder; a fibre takes the colour of the folder it leads to. {region ? <>Showing <strong style={{ color: COLORS[region] }}>{SHORT[region]}</strong>.</> : 'Click a region label on the brain to light up one lobe.'}</p>
             <div className="brain__stats">
               <div><strong>{L.nodes.length}</strong><small>files</small></div>

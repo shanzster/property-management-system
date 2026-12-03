@@ -61,3 +61,18 @@
   .brain__stage { height: 60vh; }
   .brain__panel { border-left: 0; border-top: 1px solid #1f2430; max-height: 50vh; }
 }
+
+/* walkthrough */
+.brain__tour-start { margin-top: 0.6rem; }
+.brain__tour .eyebrow { color: #8b93a3; margin-bottom: 2px; }
+.brain__tour-dots { display: flex; gap: 4px; margin: 0.2rem 0 0.6rem; }
+.brain__tour-dots button { flex: 1; height: 4px; border: 0; border-radius: 2px; padding: 0; background: #262c38; cursor: pointer; }
+.brain__tour-dots button.is-done { background: #4a5365; }
+.brain__tour-dots button.is-on { background: var(--cc-yellow, #f2d54a); }
+.brain__tour .brain__list { margin-top: 0.3rem; }
+.brain__tour .brain__list--files button { flex-wrap: wrap; row-gap: 1px; }
+.brain__tour .brain__list--files strong { white-space: nowrap; }
+.brain__tour .brain__list--files .muted { flex-basis: 100%; padding-left: calc(8px + 0.45rem); font-size: 0.68rem; }
+.brain__tour-peek { margin-top: 0.6rem; }
+.brain__tour-nav { display: flex; justify-content: space-between; gap: 0.5rem; margin-top: 0.8rem; padding-top: 0.6rem; border-top: 1px solid #1f2430; }
+.brain__tour-nav .btn--light { background: #1a1f2a; color: #cfd3dc; border-color: #262c38; }

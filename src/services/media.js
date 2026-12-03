@@ -57,9 +57,16 @@ export async function uploadMedia(file, folder, { caption } = {}) {
   return body;
 }
 
-/** A sized, optimised delivery URL for a Cloudinary item. */
+/** True for a Cloudinary video (from the library list, or a post's media frame). */
+export const isVideo = (item) => item?.type === 'video' || item?.kind === 'video' || /\/video\/upload\//.test(item?.url ?? '');
+
+/**
+ * A sized, optimised delivery URL for a Cloudinary item. A video gets its first
+ * frame as a JPEG poster (an <img> cannot show an .mp4), a photo a resized copy.
+ */
 export function thumbUrl(item, w = 600, h = 450) {
   if (!item?.url) return '';
+  if (isVideo(item)) return item.url.replace('/upload/', `/upload/c_fill,w_${w},h_${h},q_auto,so_0/`).replace(/\.[a-z0-9]+(\?.*)?$/i, '.jpg$1');
   return item.url.replace('/upload/', `/upload/c_fill,w_${w},h_${h},q_auto,f_auto/`);
 }
 

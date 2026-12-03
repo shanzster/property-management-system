@@ -1,6 +1,6 @@
 import { createContext, useContext, useCallback, useMemo } from 'react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
-import { signIn, signOut } from '../services/auth';
+import { signIn, signInAs, signOut } from '../services/auth';
 
 const AuthContext = createContext(null);
 
@@ -16,14 +16,23 @@ export function AuthProvider({ children }) {
     [setUser]
   );
 
+  const loginAs = useCallback(
+    async (username) => {
+      const profile = await signInAs(username);
+      setUser(profile);
+      return profile;
+    },
+    [setUser]
+  );
+
   const logout = useCallback(async () => {
     await signOut();
     setUser(null);
   }, [setUser]);
 
   const value = useMemo(
-    () => ({ user, isAuthenticated: Boolean(user), login, logout }),
-    [user, login, logout]
+    () => ({ user, isAuthenticated: Boolean(user), login, loginAs, logout }),
+    [user, login, loginAs, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -11,7 +11,7 @@ import './DevSwitch.css';
  * the login form.
  */
 function DevSwitch() {
-  const { user, login } = useAuth();
+  const { user, loginAs } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -30,7 +30,7 @@ function DevSwitch() {
   const switchTo = async (acc) => {
     if (acc.username === user?.username) return setOpen(false);
     setBusy(true);
-    await login(acc.username, acc.password);
+    await loginAs(acc.username);
     setBusy(false);
     setOpen(false);
     navigate('/pms');

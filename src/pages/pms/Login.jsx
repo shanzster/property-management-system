@@ -31,7 +31,7 @@ function useClock() {
 }
 
 function Login() {
-  const { isAuthenticated, login } = useAuth();
+  const { isAuthenticated, login, loginAs } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTo = location.state?.from?.pathname || '/pms';
@@ -168,7 +168,7 @@ function Login() {
                 <p>Dev: sign in as</p>
                 <div className="login__dev-row">
                   {DEV_ACCOUNTS.map((a) => (
-                    <button type="button" key={a.username} className="login__dev-btn" disabled={submitting} onClick={async () => { setSubmitting(true); await login(a.username, a.password); navigate('/pms', { replace: true }); }}>
+                    <button type="button" key={a.username} className="login__dev-btn" disabled={submitting} onClick={async () => { setSubmitting(true); await loginAs(a.username); navigate('/pms', { replace: true }); }}>
                       {a.name} <small>{a.roleLabel}</small>
                     </button>
                   ))}

@@ -30,6 +30,7 @@ import TeamChat from './pages/pms/TeamChat';
 import Bookings from './pages/pms/Bookings';
 import PmsNotFound from './pages/pms/PmsNotFound';
 import PostReview from './pages/pms/PostReview';
+import PublicReview from './pages/pms/PublicReview';
 import AskSops from './pages/pms/AskSops';
 import Timesheet from './pages/pms/Timesheet';
 import FeedGrid from './pages/pms/FeedGrid';
@@ -48,6 +49,8 @@ function App() {
     <Routes>
       <Route path="/" element={<Navigate to="/pms" replace />} />
       <Route path="/pms/login" element={<Login />} />
+      {/* A post's review page for someone without a PMS account; the link carries the post's key. */}
+      <Route path="/review/:id" element={<PublicReview />} />
       <Route
         path="/pms"
         element={

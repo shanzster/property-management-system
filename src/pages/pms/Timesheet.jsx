@@ -5,7 +5,8 @@ import ShiftCard from '../../components/pms/ShiftCard/ShiftCard';
 import { useNow } from '../../hooks/useNow';
 import { useAuth } from '../../context/AuthContext';
 import { TEAM, MEMBER, memberFor } from '../../data/team';
-import { useTasks } from '../../data/taskStore';
+import { Link } from 'react-router-dom';
+import { useTasks, toggleTask } from '../../data/taskStore';
 import {
   useShifts, useShiftSync, useRates, rateFor, setRate, openShiftFor,
   addShiftTask, removeShiftTask, setShiftNote, setShiftTimes, addManualShift, removeShift,
@@ -114,15 +115,25 @@ function Money({ value }) {
   return <>{money(value, 2)}</>;
 }
 
-/** The task lines for one shift: add, remove, plus suggestions from the Tasks page. */
-function ShiftTasks({ shift, canEdit, suggestions, onToast }) {
-  const [text, setText] = useState('');
-  const add = (t) => {
-    const s = addShiftTask(shift.id, t);
-    if (s) { setText(''); onToast(`Logged “${t.trim()}”.`); }
+/**
+ * The task lines for one shift. A line is picked from the person's tasks on the
+ * Tasks page (open ones first, then the ones ticked off today), never typed, so
+ * the pipeline stays Tasks -> shift -> pay. Picking an open task ticks it off.
+ */
+function ShiftTasks({ shift, canEdit, options, onToast }) {
+  const [pick, setPick] = useState('');
+  const logged = new Set((shift.tasks ?? []).map((t) => t.taskId ?? t.text.toLowerCase()));
+  const fresh = options.filter((t) => !logged.has(t.id) && !logged.has(t.title.toLowerCase()));
+  const open = fresh.filter((t) => t.status === 'open');
+  const done = fresh.filter((t) => t.status !== 'open');
+  const add = (task) => {
+    const s = addShiftTask(shift.id, task.title, task.id);
+    if (!s) return;
+    if (task.status === 'open') toggleTask(task.id);
+    setPick('');
+    onToast(task.status === 'open' ? `Logged “${task.title}” and ticked it off in Tasks.` : `Logged “${task.title}”.`);
   };
-  const have = new Set((shift.tasks ?? []).map((t) => t.text.toLowerCase()));
-  const fresh = suggestions.filter((t) => !have.has(t.title.toLowerCase()));
+  const submit = (e) => { e.preventDefault(); const t = fresh.find((x) => x.id === pick); if (t) add(t); };
   return (
     <div className="ts-tasks">
       {(shift.tasks ?? []).length === 0 && <div className="muted" style={{ fontSize: '0.78rem' }}>Nothing logged for this shift yet.</div>}
@@ -136,21 +147,30 @@ function ShiftTasks({ shift, canEdit, suggestions, onToast }) {
           </li>
         ))}
       </ul>
-      {canEdit && (
+      {canEdit && fresh.length > 0 && (
         <>
-          <form className="ts-tasks__add" onSubmit={(e) => { e.preventDefault(); if (text.trim()) add(text); }}>
-            <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="What did you work on? Press Enter to log it" />
-            <button type="submit" className="btn btn--sm" disabled={!text.trim()}><Icon name="plus" size={12} strokeWidth={2.6} /> Log</button>
+          <form className="ts-tasks__add" onSubmit={submit}>
+            <select className="input" value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Pick a task you worked on">
+              <option value="">Pick a task you worked on…</option>
+              {open.length > 0 && <optgroup label="Open">{open.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</optgroup>}
+              {done.length > 0 && <optgroup label="Ticked off today">{done.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</optgroup>}
+            </select>
+            <button type="submit" className="btn btn--sm" disabled={!pick}><Icon name="plus" size={12} strokeWidth={2.6} /> Log</button>
           </form>
-          {fresh.length > 0 && (
+          {open.length > 0 && (
             <div className="ts-suggest">
-              <span className="eyebrow" style={{ color: 'var(--cc-muted)' }}>Done today in Tasks</span>
+              <span className="eyebrow" style={{ color: 'var(--cc-muted)' }}>Or tap one</span>
               <div className="hstack" style={{ gap: '0.35rem' }}>
-                {fresh.slice(0, 6).map((t) => <button type="button" key={t.id} className="chip chip--white ts-suggest__chip" onClick={() => add(t.title)}>+ {t.title}</button>)}
+                {open.slice(0, 6).map((t) => <button type="button" key={t.id} className="chip chip--white ts-suggest__chip" onClick={() => add(t)}>+ {t.title}</button>)}
               </div>
             </div>
           )}
         </>
+      )}
+      {canEdit && fresh.length === 0 && (
+        <div className="muted" style={{ fontSize: '0.76rem' }}>
+          {options.length === 0 ? 'No tasks are assigned to you yet.' : 'Every task of yours is logged on this shift.'} Add what you are working on in <Link to="/pms/tasks" className="link">Tasks</Link>, then pick it here.
+        </div>
       )}
     </div>
   );
@@ -233,7 +253,10 @@ function Timesheet() {
 
   // The shift that takes task lines: the open one, else the latest one today.
   const current = person ? (openShiftFor(mine, person.id) ?? mine.find((s) => s.day === today) ?? null) : null;
-  const doneToday = person ? tasks.filter((t) => t.assignee === person.id && t.status === 'done' && t.doneAt && phDay(t.doneAt) === today) : [];
+  // What a shift line can be picked from: the person's open tasks, then the ones ticked off today.
+  const pickable = person
+    ? tasks.filter((t) => t.assignee === person.id && (t.status === 'open' || (t.doneAt && phDay(t.doneAt) === today))).sort((a, b) => (a.status === b.status ? 0 : a.status === 'open' ? -1 : 1))
+    : [];
 
   const saveDrawer = ({ inAt, outAt, note }) => {
     const before = shiftSnapshot();
@@ -332,7 +355,7 @@ function Timesheet() {
           {/* Tasks for the current shift */}
           {person && (
             <Panel tone="white" title="What I did" sub={current ? `${current.outAt ? 'Last shift today' : 'This shift'} · timed in ${fmtTimeIn(current.inAt, PH_ZONE)} PH${current.outAt ? `, out ${fmtTimeIn(current.outAt, PH_ZONE)}` : ''}` : person.id === me.id ? 'Time in to start logging what you work on.' : `${person.name} has not timed in today.`}>
-              {current && <ShiftTasks shift={current} canEdit={canEdit(current)} suggestions={doneToday} onToast={notify} />}
+              {current && <ShiftTasks shift={current} canEdit={canEdit(current)} options={pickable} onToast={notify} />}
             </Panel>
           )}
 
@@ -438,7 +461,7 @@ function Timesheet() {
           <Panel tone="beige" title="How it works">
             <ul className="ts-help">
               <li><strong>Time in</strong> when you start, <strong>time out</strong> when you stop. Taking a break pauses the clock and shows when you stopped; break time is not paid.</li>
-              <li>Log what you worked on while the shift runs. Tasks you tick off on the Tasks page show up as one-click suggestions.</li>
+              <li>While the shift runs, pick the tasks you worked on from your Tasks list. Picking an open one ticks it off there too.</li>
               <li>Forgot to time out? A shift over 14 hours turns coral. Use the pencil on the row to fix the times.</li>
               <li>Your time in and out post a line in #general so the team knows who is on.</li>
             </ul>

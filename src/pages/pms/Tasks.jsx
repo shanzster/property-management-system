@@ -88,21 +88,24 @@ function Tasks() {
   }, [toast]);
   const notify = (text, undo) => setToast({ text, undo, key: Date.now() });
 
+  // The view picks whose tasks the whole page is about: the table, the cards and the Done list all agree.
+  const people = view === 'mine' ? [me] : view === 'sean' || view === 'kim' ? [view] : view === 'team' ? ['sean', 'kim'] : null;
+  const peopleKey = people ? people.join(',') : '';
+  const scoped = useMemo(() => (peopleKey ? tasks.filter((t) => peopleKey.split(',').includes(t.assignee)) : tasks), [tasks, peopleKey]);
+  const scopeLabel = !people ? 'across the team' : people.length > 1 ? 'Sean and Kimberly' : people[0] === me ? 'yours' : `for ${PEOPLE[people[0]]?.name ?? people[0]}`;
+
   const rows = useMemo(() => {
-    const open = tasks.filter((t) => t.status === 'open');
-    if (view === 'mine') return open.filter((t) => t.assignee === me);
-    if (view === 'sean' || view === 'kim') return open.filter((t) => t.assignee === view);
-    if (view === 'team') return open.filter((t) => t.assignee === 'sean' || t.assignee === 'kim');
+    const open = scoped.filter((t) => t.status === 'open');
     if (view === 'overdue') return open.filter(isOverdue);
     return open;
-  }, [tasks, view, me]);
+  }, [scoped, view]);
 
   const monday = startOfWeek(new Date());
-  const openCount = tasks.filter((t) => t.status === 'open').length;
-  const dueToday = tasks.filter((t) => t.status === 'open' && t.due && isToday(t.due)).length;
-  const overdueList = tasks.filter(isOverdue);
+  const openCount = scoped.filter((t) => t.status === 'open').length;
+  const dueToday = scoped.filter((t) => t.status === 'open' && t.due && isToday(t.due)).length;
+  const overdueList = scoped.filter(isOverdue);
   const oldest = overdueList.length ? Math.max(...overdueList.map((t) => Math.round((startOfDay(new Date()) - t.due) / 86400000))) : 0;
-  const doneList = tasks.filter((t) => t.status === 'done').sort((a, b) => (b.doneAt?.getTime() ?? 0) - (a.doneAt?.getTime() ?? 0));
+  const doneList = scoped.filter((t) => t.status === 'done').sort((a, b) => (b.doneAt?.getTime() ?? 0) - (a.doneAt?.getTime() ?? 0));
   const doneWeek = doneList.filter((t) => !t.doneAt || t.doneAt >= monday).length;
 
   const toggle = (id) => {
@@ -137,7 +140,7 @@ function Tasks() {
       </div>
 
       <div className="grid-4">
-        <Panel tone="blue" shape="star"><div className="eyebrow" style={{ color: 'var(--cc-text-2)' }}>Open</div><div className="stat__value">{openCount}</div><div className="panel__sub">across the team</div></Panel>
+        <Panel tone="blue" shape="star"><div className="eyebrow" style={{ color: 'var(--cc-text-2)' }}>Open</div><div className="stat__value">{openCount}</div><div className="panel__sub">{scopeLabel}</div></Panel>
         <Panel tone="yellow" shape="cross"><div className="eyebrow" style={{ color: 'var(--cc-text-2)' }}>Due today</div><div className="stat__value">{dueToday}</div><div className="panel__sub">in the 5 PM reminder</div></Panel>
         <Panel tone="coral" shape="triangle"><div className="eyebrow" style={{ color: 'var(--cc-text-2)' }}>Overdue</div><div className="stat__value">{overdueList.length}</div><div className="panel__sub">{overdueList.length ? `oldest ${oldest} day${oldest === 1 ? '' : 's'}` : 'nothing late'}</div></Panel>
         <Panel tone="green" shape="heart"><div className="eyebrow" style={{ color: 'var(--cc-text-2)' }}>Done this week</div><div className="stat__value">{doneWeek}</div><div className="panel__sub">{doneWeek ? 'nice pace' : 'nothing closed yet'}</div></Panel>
@@ -168,7 +171,7 @@ function Tasks() {
                   </tr>
                 );
               })}
-              {rows.length === 0 && <tr><td colSpan={8}><div className="empty">{tasks.length === 0 ? 'No tasks yet. Add the first one.' : 'Nothing in this view.'}</div></td></tr>}
+              {rows.length === 0 && <tr><td colSpan={8}><div className="empty">{tasks.length === 0 ? 'No tasks yet. Add the first one.' : view === 'mine' ? 'Nothing on your list. Add a task, or switch to All for the team’s.' : 'Nothing in this view.'}</div></td></tr>}
             </tbody>
           </table>
         </div>

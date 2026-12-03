@@ -9,7 +9,8 @@ import { PLACES, seasonFor } from '../../data/places';
 import { useHomeLive } from '../../services/hospitable';
 import { useWeather, describeWeather, localTime } from '../../hooks/useWeather';
 import { fmtShort, money } from '../../utils/format';
-import { useMedia, thumbUrl } from '../../services/media';
+import { useMedia, thumbUrl, isVideo } from '../../services/media';
+import { useAuth } from '../../context/AuthContext';
 import CloudinaryMeter from '../../components/pms/CloudinaryMeter/CloudinaryMeter';
 import './brand-fonts.css';
 import './HomeDetail.css';
@@ -219,7 +220,7 @@ function PhotoLibrary({ brand }) {
   const [note, setNote] = useState('');
   const live = media.status === 'live';
   const photos = live
-    ? media.items.map((i) => ({ key: i.id, src: thumbUrl(i), full: i.url, caption: i.caption || i.id.split('/').pop(), use: `${i.width}×${i.height} · ${i.format}` }))
+    ? media.items.map((i) => ({ key: i.id, src: thumbUrl(i), full: i.url, video: isVideo(i), caption: i.caption || i.id.split('/').pop(), use: `${i.width}×${i.height} · ${i.format}` }))
     : brand.photos.map((p) => ({ key: p.src, src: p.src, caption: p.caption, use: p.use }));
 
   const onFiles = async (e) => {
@@ -263,7 +264,7 @@ function PhotoLibrary({ brand }) {
       <div className="hd-photos">
         {photos.map((p) => (
           <figure key={p.key} className="hd-photo">
-            {p.full ? <a href={p.full} target="_blank" rel="noreferrer"><img src={p.src} alt={p.caption} loading="lazy" /></a> : <img src={p.src} alt={p.caption} loading="lazy" />}
+            {p.full ? <a href={p.full} target="_blank" rel="noreferrer" className="hd-photo__link"><img src={p.src} alt={p.caption} loading="lazy" />{p.video && <span className="hd-photo__video"><Icon name="video" size={11} /> video</span>}</a> : <img src={p.src} alt={p.caption} loading="lazy" />}
             <figcaption>
               <span className="hd-photo__cap">{p.caption}</span>
               <span className="spread"><span className="muted">{p.use}</span>{p.full && <CopyBtn text={p.full} />}</span>
@@ -278,6 +279,8 @@ function PhotoLibrary({ brand }) {
 
 function HomeDetail() {
   const { id } = useParams();
+  const { user } = useAuth();
+  const ops = user?.role === 'ops'; // Kim: no photo library, the frames are Sean's to manage
   const weather = useWeather();
   const hl = useHomeLive(id);
   const brand = BRANDS[id];
@@ -406,8 +409,8 @@ function HomeDetail() {
 
       {brand.assets && <Illustrations brand={brand} />}
 
-      <div className="hd-kit hd-kit--two">
-        <PhotoLibrary brand={brand} />
+      <div className={`hd-kit ${ops ? 'hd-kit--one' : 'hd-kit--two'}`}>
+        {!ops && <PhotoLibrary brand={brand} />}
 
         <Panel tone="white" title="Copy" sub="Listing title, description, caption starters, hashtags">
           <div className="hd-copy">
