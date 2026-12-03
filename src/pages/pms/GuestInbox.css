@@ -1,57 +1,108 @@
+/* Guest inbox, messenger-shaped. Faces are round, waiting is coral, Kim is yellow. */
+
+.gi-face { border-radius: 50%; object-fit: cover; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--cc-text) 10%, transparent); }
+.gi-face--text { font-weight: 700; }
+
+/* ---------- Chat heads ---------- */
+.gi-heads { display: flex; gap: 0.35rem; overflow-x: auto; padding: 0.35rem 0.25rem 0.5rem; scrollbar-width: thin; }
+.gi-head { flex: none; width: 76px; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 0.4rem 0.2rem; border: 0; border-radius: var(--cc-r-tile); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.gi-head:hover { background: color-mix(in srgb, var(--cc-text) 5%, transparent); }
+.gi-head.is-selected { background: color-mix(in srgb, var(--cc-yellow) 16%, transparent); }
+.gi-head__ring { position: relative; display: inline-flex; padding: 3px; border-radius: 50%; border: 2px solid transparent; }
+.gi-head.is-selected .gi-head__ring { border-color: var(--cc-yellow); }
+.gi-head.is-waiting .gi-head__ring { border-color: var(--cc-coral); animation: gi-ring 2.4s ease-in-out infinite; }
+.gi-head__badge { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--cc-coral); color: var(--cc-on-pastel, #0e1013); font-size: 0.64rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--cc-bg); }
+.gi-head__live { position: absolute; bottom: 2px; right: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--cc-green); border: 2px solid var(--cc-bg); }
+.gi-head__name { font-size: 0.74rem; font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gi-head__sub { font-size: 0.62rem; color: var(--cc-text-2); }
+.gi-head.is-waiting .gi-head__sub { color: var(--cc-coral); font-weight: 600; }
+@keyframes gi-ring { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cc-coral) 45%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
+
+/* ---------- Layout ---------- */
 /* .gi has an explicit height; it must not be a flex item with flex-basis, or the basis would win over the height. */
-.gi { display: grid; grid-template-columns: 340px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 0.75rem; height: calc(100dvh - 11.5rem); min-height: 480px; }
+.gi { display: grid; grid-template-columns: 320px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 0.75rem; height: calc(100dvh - 17rem); min-height: 480px; }
 .gi-list, .gi-main { background: var(--cc-panel, var(--cc-paper)); border: 1px solid var(--cc-line); border-radius: var(--cc-r-panel, 18px); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .gi-list__tools { padding: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; border-bottom: 1px solid var(--cc-line); }
-.gi-list__scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0.4rem; display: flex; flex-direction: column; gap: 0.2rem; }
+.gi-list__scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0.4rem; display: flex; flex-direction: column; gap: 0.15rem; }
 .gi-count { margin-left: 0.3rem; font-size: 0.64rem; padding: 0 0.35rem; border-radius: 999px; background: color-mix(in srgb, var(--cc-text) 10%, transparent); }
 .gi-count--coral { background: var(--cc-coral); color: var(--cc-on-pastel, #0e1013); }
 
-.gi-row { display: flex; gap: 0.6rem; align-items: flex-start; width: 100%; text-align: left; padding: 0.6rem 0.65rem; border: 0; border-radius: var(--cc-r-tile); background: transparent; cursor: pointer; color: inherit; font: inherit; }
+/* ---------- List rows ---------- */
+.gi-row { position: relative; display: flex; gap: 0.6rem; align-items: center; width: 100%; text-align: left; padding: 0.55rem 0.65rem; border: 0; border-radius: var(--cc-r-tile); background: transparent; cursor: pointer; color: inherit; font: inherit; }
 .gi-row:hover { background: color-mix(in srgb, var(--cc-text) 5%, transparent); }
 .gi-row.is-selected { background: color-mix(in srgb, var(--cc-yellow) 18%, transparent); }
-.gi-row__avatar { flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.74rem; font-weight: 700; background: color-mix(in srgb, var(--cc-text) 10%, transparent); }
-.gi-row__avatar--waiting { background: var(--cc-coral); color: var(--cc-on-pastel, #0e1013); }
-.gi-row__main { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; flex: 1; }
+.gi-row__face { position: relative; flex-shrink: 0; display: inline-flex; }
+.gi-row__main { display: flex; flex-direction: column; gap: 0.12rem; min-width: 0; flex: 1; }
 .gi-row__top { display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline; }
 .gi-row__name { font-weight: 600; font-size: 0.86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gi-row__time { font-size: 0.68rem; color: var(--cc-text-2); white-space: nowrap; }
-.gi-row__meta { display: flex; gap: 0.35rem; align-items: center; font-size: 0.68rem; color: var(--cc-text-2); flex-wrap: wrap; }
-.gi-row__meta .chip { font-size: 0.6rem; height: 16px; line-height: 16px; }
-.gi-row__snippet { font-size: 0.76rem; color: var(--cc-text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; }
-.gi-row.is-waiting .gi-row__snippet { color: var(--cc-text); }
-.gi-row__wait { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.66rem; font-weight: 600; color: var(--cc-coral); margin-top: 0.1rem; }
+.gi-row.is-waiting .gi-row__name { font-weight: 700; }
+.gi-row__time { font-size: 0.66rem; color: var(--cc-text-2); white-space: nowrap; }
+.gi-row__meta { display: flex; gap: 0.35rem; align-items: center; font-size: 0.66rem; color: var(--cc-text-2); flex-wrap: wrap; }
+.gi-row__meta .chip { font-size: 0.58rem; height: 15px; line-height: 15px; padding: 0 0.35rem; }
+.gi-row__snippet { font-size: 0.76rem; color: var(--cc-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.35; }
+.gi-row.is-waiting .gi-row__snippet { color: var(--cc-text); font-weight: 500; }
+.gi-row__dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--cc-coral); }
 
+/* ---------- Thread ---------- */
 .gi-thread { display: flex; flex-direction: column; min-height: 0; height: 100%; }
-.gi-thread__head { display: flex; justify-content: space-between; gap: 0.75rem; align-items: flex-start; padding: 0.85rem 1rem; border-bottom: 1px solid var(--cc-line); flex-wrap: wrap; }
-.gi-thread__name { font-weight: 700; font-size: 1.05rem; }
-.gi-thread__facts { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; margin-top: 0.3rem; font-size: 0.74rem; }
-.gi-thread__scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.gi-thread__head { display: flex; gap: 0.7rem; align-items: center; padding: 0.7rem 1rem; border-bottom: 1px solid var(--cc-line); flex-wrap: wrap; }
+.gi-thread__title { flex: 1; min-width: 200px; }
+.gi-thread__name { font-weight: 700; font-size: 1rem; }
+.gi-thread__code { font-weight: 400; font-size: 0.74rem; margin-left: 6px; }
+.gi-thread__facts { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; margin-top: 0.2rem; font-size: 0.72rem; }
+.gi-thread__scrollwrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.gi-thread__scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 2px; }
 .gi-main__empty { margin: auto; }
 
-.gi-msg { display: flex; gap: 0.5rem; align-items: flex-end; max-width: 78%; }
+.gi-day { display: flex; align-items: center; gap: 0.6rem; margin: 0.8rem 0 0.5rem; font-size: 0.66rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cc-text-2); }
+.gi-day::before, .gi-day::after { content: ''; flex: 1; height: 1px; background: var(--cc-line); }
+.gi-wait { align-self: flex-start; display: inline-flex; align-items: center; gap: 0.3rem; margin: 0.5rem 0 0.3rem 36px; padding: 0.2rem 0.6rem; border-radius: 999px; background: var(--cc-coral); color: var(--cc-on-pastel, #0e1013); font-size: 0.66rem; font-weight: 700; }
+
+.gi-msg { display: flex; gap: 0.5rem; align-items: flex-end; max-width: 72%; }
+.gi-msg.is-first { margin-top: 0.5rem; }
 .gi-msg--host { align-self: flex-end; flex-direction: row-reverse; }
-.gi-msg__avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-.gi-msg__avatar--text { display: inline-flex; align-items: center; justify-content: center; font-size: 0.64rem; font-weight: 700; background: color-mix(in srgb, var(--cc-text) 10%, transparent); }
-.gi-msg__bubble { background: color-mix(in srgb, var(--cc-raise) 70%, transparent); border-radius: 16px 16px 16px 4px; padding: 0.55rem 0.8rem; font-size: 0.84rem; line-height: 1.45; }
-.gi-msg--host .gi-msg__bubble { background: var(--cc-yellow); color: var(--cc-on-pastel, #0e1013); border-radius: 16px 16px 4px 16px; }
-.gi-msg__who { font-size: 0.64rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.7; margin-bottom: 0.15rem; }
+.gi-msg__side { width: 28px; flex-shrink: 0; display: inline-flex; }
+.gi-msg__bubble { background: color-mix(in srgb, var(--cc-raise) 70%, transparent); border-radius: 18px; padding: 0.5rem 0.8rem; font-size: 0.86rem; line-height: 1.45; transition: box-shadow 0.4s; }
+.gi-msg:not(.gi-msg--host) .gi-msg__bubble { border-bottom-left-radius: 6px; }
+.gi-msg:not(.gi-msg--host).is-first .gi-msg__bubble { border-top-left-radius: 18px; }
+.gi-msg:not(.gi-msg--host):not(.is-first) .gi-msg__bubble { border-top-left-radius: 6px; }
+.gi-msg--host .gi-msg__bubble { background: var(--cc-yellow); color: var(--cc-on-pastel, #0e1013); border-bottom-right-radius: 6px; }
+.gi-msg--host:not(.is-first) .gi-msg__bubble { border-top-right-radius: 6px; }
+.gi-msg.is-waiting .gi-msg__bubble { box-shadow: 0 0 0 2px var(--cc-coral); background: color-mix(in srgb, var(--cc-coral) 14%, var(--cc-raise)); }
+.gi-msg.is-fresh { animation: gi-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+.gi-msg.is-fresh .gi-msg__bubble { box-shadow: 0 0 0 3px var(--cc-coral), 0 6px 20px color-mix(in srgb, var(--cc-coral) 35%, transparent); }
+@keyframes gi-pop { from { transform: translateY(10px) scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
+.gi-msg__who { font-size: 0.62rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.7; margin-bottom: 0.15rem; }
 .gi-msg__body { white-space: pre-wrap; word-break: break-word; }
 .gi-msg__atts { display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.4rem; }
-.gi-msg__atts img { width: 120px; height: 90px; object-fit: cover; border-radius: 8px; }
-.gi-msg__time { font-size: 0.62rem; opacity: 0.65; margin-top: 0.25rem; }
+.gi-msg__atts img { width: 140px; height: 105px; object-fit: cover; border-radius: 10px; }
+.gi-msg__time { font-size: 0.6rem; opacity: 0.6; margin-top: 0.2rem; }
 
-.gi-sched { align-self: stretch; margin-top: 0.4rem; padding: 0.6rem 0.8rem; border: 1px dashed var(--cc-line); border-radius: var(--cc-r-tile); font-size: 0.76rem; }
+.gi-newpill { position: absolute; left: 50%; bottom: 0.7rem; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.35rem 0.8rem; border: 0; border-radius: 999px; background: var(--cc-coral); color: var(--cc-on-pastel, #0e1013); font: inherit; font-size: 0.74rem; font-weight: 700; cursor: pointer; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); animation: gi-pop 0.3s ease-out; }
+
+.gi-sched { align-self: stretch; margin-top: 0.8rem; padding: 0.6rem 0.8rem; border: 1px dashed var(--cc-line); border-radius: var(--cc-r-tile); font-size: 0.74rem; }
 .gi-sched__row { display: flex; gap: 0.4rem; align-items: center; padding: 0.15rem 0; }
 
-.gi-compose { border-top: 1px solid var(--cc-line); padding: 0.75rem 1rem; display: flex; flex-direction: column; gap: 0.45rem; }
-.gi-compose__box { resize: vertical; border-radius: var(--cc-r-tile); }
-.gi-compose__foot { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-.gi-error { font-size: 0.76rem; color: var(--cc-coral); }
-.gi-toast { align-self: flex-start; }
+/* ---------- Compose ---------- */
+.gi-compose { border-top: 1px solid var(--cc-line); padding: 0.6rem 0.9rem 0.7rem; display: flex; flex-direction: column; gap: 0.45rem; }
+.gi-quick { display: flex; gap: 0.35rem; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.gi-quick__chip { flex: none; border: 1px solid var(--cc-line); background: transparent; color: var(--cc-text); font: inherit; font-size: 0.72rem; padding: 0.25rem 0.65rem; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.gi-quick__chip:hover { background: color-mix(in srgb, var(--cc-yellow) 18%, transparent); border-color: var(--cc-yellow); }
+.gi-compose__row { display: flex; gap: 0.5rem; align-items: flex-end; }
+.gi-compose__box { flex: 1; resize: none; border-radius: 20px; padding: 0.6rem 0.95rem; min-height: 42px; max-height: 160px; field-sizing: content; }
+.gi-send { width: 42px; height: 42px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.gi-compose__foot { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; min-height: 24px; }
+.gi-emoji { display: flex; gap: 0.1rem; }
+.gi-emoji__btn { border: 0; background: transparent; font-size: 1.05rem; line-height: 1; padding: 0.15rem 0.25rem; border-radius: 8px; cursor: pointer; transition: transform 0.15s; }
+.gi-emoji__btn:hover { transform: scale(1.3); background: color-mix(in srgb, var(--cc-text) 6%, transparent); }
+.gi-compose__hint { font-size: 0.66rem; }
+.gi-error { font-size: 0.74rem; color: var(--cc-coral); }
+.gi-toast { font-size: 0.68rem; }
 
 @media (max-width: 900px) {
   .gi { grid-template-columns: 1fr; height: auto; }
-  .gi-list__scroll { max-height: 40vh; }
+  .gi-list__scroll { max-height: 36vh; }
   .gi-thread__scroll { max-height: 50vh; }
-  .gi-msg { max-width: 92%; }
+  .gi-msg { max-width: 90%; }
+  .gi-thread__tools { width: 100%; }
 }

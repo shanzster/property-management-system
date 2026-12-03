@@ -328,6 +328,7 @@ export async function inbox({ force = false } = {}) {
       return {
         id: r.id, code: r.code, guest: r.guest, guests: r.guests, platform: r.platform, status: r.status, accepted: r.accepted,
         localId: r.localId, propertyId: r.propertyId, arrival: r.arrival, departure: r.departure, checkIn: r.checkIn ?? null, checkOut: r.checkOut ?? null, nights: r.nights, phase: r.phase,
+        avatar: lastGuest?.avatar ?? messages.find((m) => m.from === 'guest')?.avatar ?? null,
         count: messages.length, last, unanswered, waitingSince: unanswered ? lastGuest.at : null, messages, error: null,
       };
     } catch (err) {
