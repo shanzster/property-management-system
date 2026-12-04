@@ -2,3 +2,13 @@
 .pdfp__page { width: 100%; display: block; border-radius: 6px; background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.18); }
 .pdfp__foot { font-size: 0.68rem; text-align: center; padding: 0.1rem 0 0.2rem; }
 .pdfp__frame { width: 100%; height: 520px; border: 0; border-radius: var(--cc-r-tile); background: #fff; display: block; }
+
+/* full-screen reader */
+.pdflb { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; background: rgba(8, 9, 12, 0.92); color: #fff; }
+.pdflb__bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 1rem; }
+.pdflb__title { flex: 1; font-weight: 600; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pdflb__body { flex: 1; overflow: auto; padding: 0 1rem 2rem; }
+.pdflb__sheet { max-width: 1100px; margin: 0 auto; }
+.pdflb__sheet .pdfp { max-height: none; overflow: visible; background: transparent; padding: 0; gap: 0.9rem; }
+.pdflb__sheet .pdfp__foot { color: rgba(255, 255, 255, 0.6); }
+@media (max-width: 860px) { .pdflb__body { padding: 0 0.5rem 2rem; } }

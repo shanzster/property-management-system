@@ -12,6 +12,7 @@ import { useKlaviyo } from '../../services/klaviyo';
 import { useHomesLive } from '../../services/hospitable';
 import { mediaConfig, uploadMedia, deleteMedia, publicIdOf } from '../../services/media';
 import PdfPages from '../../components/pms/PdfPages/PdfPages';
+import PdfLightbox from '../../components/pms/PdfPages/PdfLightbox';
 import { buildMetrics, sourcesOf, fmtMetric, compareMetric, SECTIONS, HEADLINE_KEYS } from '../../services/reportBuilder';
 import './Reports.css';
 
@@ -330,6 +331,7 @@ function DetailDrawer({ report, previous, onClose, onDelete, onNote, canEdit }) 
   const [attaching, setAttaching] = useState(false);
   const [attachMsg, setAttachMsg] = useState('');
   const [preview, setPreview] = useState(null); // url of the PDF showing inline
+  const [reader, setReader] = useState(null); // { url, pages, title } open full screen
   const attachRef = useRef(null);
   const onAttach = async (e) => {
     const file = e.target.files?.[0];
@@ -434,7 +436,9 @@ function DetailDrawer({ report, previous, onClose, onDelete, onNote, canEdit }) 
                 </div>
               )}
               {filePdf && !report.file.external && <PdfPages url={report.file.url} pages={report.file.pages} title={report.title} />}
-              <a className="btn btn--block" href={report.file.url} target="_blank" rel="noreferrer"><Icon name="arrowUpRight" size={14} /> {report.file.external ? 'Open link' : filePdf ? 'Open PDF full size' : 'Open file'}</a>
+              {filePdf && !report.file.external && publicIdOf(report.file.url)
+                ? <button type="button" className="btn btn--block" onClick={() => setReader({ url: report.file.url, pages: report.file.pages, title: report.title })}><Icon name="arrowUpRight" size={14} /> Open PDF full size</button>
+                : <a className="btn btn--block" href={report.file.url} target="_blank" rel="noreferrer"><Icon name="arrowUpRight" size={14} /> {report.file.external ? 'Open link' : 'Open file'}</a>}
             </div>
           )}
           <div className="rp-attach">
@@ -453,7 +457,9 @@ function DetailDrawer({ report, previous, onClose, onDelete, onNote, canEdit }) 
                 <span className="row__icon"><Icon name="file" size={14} /></span>
                 <span className="row__main"><span className="row__title">{a.name}</span><span className="row__meta">{isPdf(a) ? 'PDF' : a.type ?? 'file'}{a.bytes ? ` · ${bytes(a.bytes)}` : ''}</span></span>
                 {isPdf(a) && <button type="button" className="btn btn--light btn--sm" onClick={() => setPreview(showing === a.url ? null : a.url)}>{showing === a.url ? 'Showing' : 'Preview'}</button>}
-                <a className="btn btn--light btn--sm" href={a.url} target="_blank" rel="noreferrer"><Icon name="arrowUpRight" size={12} /></a>
+                {isPdf(a) && publicIdOf(a.url)
+                  ? <button type="button" className="btn btn--light btn--sm" onClick={() => setReader({ url: a.url, pages: a.pages, title: a.name })} aria-label={`Open ${a.name} full size`}><Icon name="arrowUpRight" size={12} /></button>
+                  : <a className="btn btn--light btn--sm" href={a.url} target="_blank" rel="noreferrer"><Icon name="arrowUpRight" size={12} /></a>}
                 {canEdit && <button type="button" className="btn btn--ghost btn--sm" onClick={() => { if (window.confirm(`Remove ${a.name}? The file is deleted from Cloudinary too.`)) { removeAttachment(report.id, a.url); deleteMedia(publicIdOf(a.url)); } }} aria-label={`Remove ${a.name}`}><Icon name="x" size={12} /></button>}
               </div>
             ))}
@@ -469,6 +475,7 @@ function DetailDrawer({ report, previous, onClose, onDelete, onNote, canEdit }) 
           {report.kind === 'generated' && <button type="button" className="btn btn--sm" onClick={print}><Icon name="file" size={12} /> Print / PDF</button>}
         </div>
       </aside>
+      {reader && <PdfLightbox url={reader.url} pages={reader.pages} title={reader.title} onClose={() => setReader(null)} />}
     </>
   );
 }

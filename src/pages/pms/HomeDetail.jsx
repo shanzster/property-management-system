@@ -13,6 +13,8 @@ import { useWeather, describeWeather, localTime } from '../../hooks/useWeather';
 import { fmtShort, money } from '../../utils/format';
 import { useMedia, thumbUrl, isVideo, uploadMedia } from '../../services/media';
 import PdfPages from '../../components/pms/PdfPages/PdfPages';
+import PdfLightbox from '../../components/pms/PdfPages/PdfLightbox';
+import { publicIdOf } from '../../services/media';
 import { useAuth } from '../../context/AuthContext';
 import CloudinaryMeter from '../../components/pms/CloudinaryMeter/CloudinaryMeter';
 import './brand-fonts.css';
@@ -225,6 +227,8 @@ function SharedCard({ l, canEdit, open, onToggle, onRemove, onNote }) {
   const [note, setNote] = useState(l.note ?? '');
   useEffect(() => setNote(l.note ?? ''), [l.id, l.note]);
   const previewable = l.kind === 'pdf';
+  const [reader, setReader] = useState(false);
+  const hosted = previewable && Boolean(publicIdOf(l.url));
   return (
     <article className={`hd-share ${open ? 'is-open' : ''}`}>
       <div className="hd-share__head">
@@ -235,7 +239,9 @@ function SharedCard({ l, canEdit, open, onToggle, onRemove, onNote }) {
         </div>
         <div className="hstack hd-share__tools">
           {previewable && <button type="button" className="btn btn--light btn--sm" onClick={onToggle}>{open ? 'Hide' : 'Preview'}</button>}
-          <a className="btn btn--sm" href={l.url} target="_blank" rel="noreferrer"><Icon name="arrowUpRight" size={12} /> Open</a>
+          {hosted
+            ? <button type="button" className="btn btn--sm" onClick={() => setReader(true)}><Icon name="arrowUpRight" size={12} /> Open</button>
+            : <a className="btn btn--sm" href={l.url} target="_blank" rel="noreferrer"><Icon name="arrowUpRight" size={12} /> Open</a>}
           {canEdit && <button type="button" className="btn btn--ghost btn--sm" onClick={onRemove} aria-label={`Remove ${l.title}`}><Icon name="x" size={12} /></button>}
         </div>
       </div>
@@ -243,6 +249,7 @@ function SharedCard({ l, canEdit, open, onToggle, onRemove, onNote }) {
         ? <input className="input hd-share__note" value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => { if (note !== (l.note ?? '')) onNote(note); }} placeholder="One line for Yash: what this is, what to look at" />
         : l.note && <p className="hd-share__note-ro">{l.note}</p>}
       {open && previewable && <PdfPages url={l.url} pages={l.pages} title={l.title} />}
+      {reader && <PdfLightbox url={l.url} pages={l.pages} title={l.title} onClose={() => setReader(false)} />}
     </article>
   );
 }
