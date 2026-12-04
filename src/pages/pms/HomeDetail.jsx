@@ -234,7 +234,9 @@ function SharedCard({ l, canEdit, open, onToggle, onRemove, onNote }) {
       <div className="hd-share__head">
         <span className={`hd-share__icon hd-share__icon--${l.kind}`}><Icon name={KIND_ICON[l.kind] ?? 'link'} size={15} /></span>
         <div className="hd-share__main">
-          <a className="hd-share__title" href={l.url} target="_blank" rel="noreferrer">{l.title}</a>
+          {hosted
+            ? <button type="button" className="hd-share__title hd-share__title--btn" onClick={() => setReader(true)}>{l.title}</button>
+            : <a className="hd-share__title" href={l.url} target="_blank" rel="noreferrer">{l.title}</a>}
           <span className="hd-share__meta muted">{KIND_LABEL[l.kind] ?? 'Link'}{l.bytes ? ` · ${fmtBytes(l.bytes)}` : ''} · {fmtDate(l.createdAt)}{l.createdBy ? ` · ${l.createdBy}` : ''}</span>
         </div>
         <div className="hstack hd-share__tools">

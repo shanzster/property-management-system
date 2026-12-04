@@ -633,7 +633,9 @@ function Reports() {
                       </td>
                       <td style={{ fontWeight: 400 }} className="muted">{r.createdBy ?? '—'}</td>
                       <td className="num" onClick={(e) => e.stopPropagation()}>
-                        {r.kind === 'upload' && r.file?.url && <a className="btn btn--light btn--sm" href={r.file.url} target="_blank" rel="noreferrer">Open</a>}
+                        {r.kind === 'upload' && r.file?.url && (isPdf(r.file) && !r.file.external
+                          ? <button type="button" className="btn btn--light btn--sm" onClick={() => setDrawer({ id: r.id })}>Open</button>
+                          : <a className="btn btn--light btn--sm" href={r.file.url} target="_blank" rel="noreferrer">Open</a>)}
                         {r.kind === 'loom' && <button type="button" className="btn btn--light btn--sm" onClick={() => { setOpenLoom(r.id); document.querySelector('.rp-looms')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>Play</button>}
                         {r.kind === 'generated' && <button type="button" className="btn btn--light btn--sm" onClick={() => setDrawer({ id: r.id })}>View</button>}
                         {!ceo && <button type="button" className="btn btn--ghost btn--sm rp-row__del" onClick={() => remove(r)} aria-label={`Delete ${r.title}`} title="Delete (undo for 6 seconds)"><Icon name="x" size={12} /></button>}
