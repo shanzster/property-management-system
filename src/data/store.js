@@ -19,8 +19,18 @@ import { useSyncExternalStore } from 'react';
 import { collection, deleteDoc, doc, limit as qLimit, onSnapshot, orderBy, query, setDoc, writeBatch } from 'firebase/firestore';
 import { db, describeFirestoreError, projectId } from '../services/firebase';
 
-/** Firestore rejects undefined values, so drop them. */
-export const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+/**
+ * Firestore rejects `undefined` anywhere in a document, nested objects and
+ * arrays included (a report's metrics carry `note: undefined`), so drop them
+ * all the way down. Dates and other class instances pass through untouched.
+ */
+export function clean(v) {
+  if (Array.isArray(v)) return v.filter((x) => x !== undefined).map(clean);
+  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) {
+    return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, clean(x)]));
+  }
+  return v;
+}
 
 export const newId = (prefix = 'r') => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
@@ -63,7 +73,16 @@ export function createStore({ col, key, version = 1, hydrate = (x) => x, seriali
     emit();
   }
 
-  const remoteSet = (item) => (db ? setDoc(doc(db, col, item.id), clean(serialize(item))).catch(remoteError) : Promise.resolve());
+  // setDoc throws synchronously on invalid data, so catch both paths and surface them as a sync error instead of a lost record.
+  const remoteSet = (item) => {
+    if (!db) return Promise.resolve();
+    try {
+      return setDoc(doc(db, col, item.id), clean(serialize(item))).catch(remoteError);
+    } catch (err) {
+      remoteError(err);
+      return Promise.resolve();
+    }
+  };
   const remoteDelete = (id) => (db ? deleteDoc(doc(db, col, id)).catch(remoteError) : Promise.resolve());
 
   if (db) {
