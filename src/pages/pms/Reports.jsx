@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/pms/Icon/Icon';
 import Panel from '../../components/pms/Panel/Panel';
@@ -6,11 +6,12 @@ import ReportHighlights from '../../components/pms/ReportHighlights/ReportHighli
 import { useAuth } from '../../context/AuthContext';
 import { memberFor } from '../../data/team';
 import { useSocialPosts } from '../../data/socialStore';
-import { useReports, useReportSync, addGeneratedReport, addUploadedReport, addLoomReport, parseLoom, removeReport, updateReport, reportSnapshot, restoreReports, metricOf, weekBefore, latestGenerated, weekStart } from '../../data/reportStore';
+import { useReports, useReportSync, addGeneratedReport, addUploadedReport, addLoomReport, parseLoom, removeReport, updateReport, reportSnapshot, restoreReports, metricOf, weekBefore, latestGenerated, weekStart, weekKeyOf, weekLabelOf, addAttachment, removeAttachment, isPdf } from '../../data/reportStore';
 import { useMeta } from '../../services/meta';
 import { useKlaviyo } from '../../services/klaviyo';
 import { useHomesLive } from '../../services/hospitable';
 import { mediaConfig, uploadMedia } from '../../services/media';
+import PdfPages from '../../components/pms/PdfPages/PdfPages';
 import { buildMetrics, sourcesOf, fmtMetric, compareMetric, SECTIONS, HEADLINE_KEYS } from '../../services/reportBuilder';
 import './Reports.css';
 
@@ -213,9 +214,9 @@ function LoomCard({ r, open, onToggle, onDelete, canEdit = true }) {
   );
 }
 
-function UploadDrawer({ onClose, onSave, me }) {
-  const [form, setForm] = useState({ title: '', period: '', note: '', link: '' });
-  const [file, setFile] = useState(null);
+function UploadDrawer({ onClose, onSave, me, initialFile = null }) {
+  const [form, setForm] = useState({ title: initialFile ? initialFile.name.replace(/\.[a-z0-9]+$/i, '') : '', period: `Week of ${weekLabelOf(weekKeyOf(new Date()))}`, note: '', link: '' });
+  const [file, setFile] = useState(initialFile);
   const [cloud, setCloud] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -230,7 +231,7 @@ function UploadDrawer({ onClose, onSave, me }) {
       let rec = null;
       if (file) {
         const up = await uploadMedia(file, 'reports', { caption: form.title || file.name });
-        rec = { url: up.secure_url ?? up.url, name: file.name, bytes: file.size, type: file.type || up.resource_type };
+        rec = { url: up.secure_url ?? up.url, name: file.name, bytes: file.size, type: file.type || up.resource_type, pages: up.pages ?? null };
       } else {
         rec = { url: form.link.trim(), name: form.title.trim() || form.link.trim(), external: true, type: 'link' };
       }
@@ -246,7 +247,7 @@ function UploadDrawer({ onClose, onSave, me }) {
       <button type="button" className="drawer-scrim" aria-label="Close" onClick={onClose} />
       <aside className="drawer" aria-label="Upload a report">
         <div className="drawer__head">
-          <div><h2 className="drawer__title">Upload a report</h2><div className="muted" style={{ fontSize: '0.74rem' }}>A PDF, sheet or screenshot, or a link to one in Drive.</div></div>
+          <div><h2 className="drawer__title">Upload a report</h2><div className="muted" style={{ fontSize: '0.74rem' }}>A custom-made PDF report, a sheet or a screenshot, or a link to one in Drive. PDFs preview right on the page.</div></div>
           <button type="button" className="btn btn--icon btn--light" aria-label="Close" onClick={onClose}><Icon name="x" size={16} /></button>
         </div>
         <form className="drawer__body" onSubmit={save}>
@@ -255,6 +256,7 @@ function UploadDrawer({ onClose, onSave, me }) {
           <label className="rp-field">
             <span className="eyebrow">File</span>
             <input className="input" type="file" accept=".pdf,.csv,.xlsx,.xls,.png,.jpg,.jpeg,.webp,.docx,.pptx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} disabled={cloud === false} />
+            {initialFile && !file && <span className="muted" style={{ fontSize: '0.7rem' }}>Dropped file cleared. Pick it again or drop it on the list.</span>}
             {cloud === false && <span className="muted" style={{ fontSize: '0.7rem' }}>Cloudinary is not configured (or the API is off), so files cannot be stored. Paste a link instead.</span>}
             {file && <span className="muted" style={{ fontSize: '0.7rem' }}>{file.name} · {bytes(file.size)}</span>}
           </label>
@@ -322,9 +324,29 @@ function GenerateDrawer({ onClose, onSave, metrics, sources, me, lastWeek }) {
   );
 }
 
-function DetailDrawer({ report, previous, onClose, onDelete, onNote }) {
+function DetailDrawer({ report, previous, onClose, onDelete, onNote, canEdit }) {
   const [note, setNote] = useState(report.note ?? '');
   useEffect(() => setNote(report.note ?? ''), [report.id, report.note]);
+  const [attaching, setAttaching] = useState(false);
+  const [attachMsg, setAttachMsg] = useState('');
+  const [preview, setPreview] = useState(null); // url of the PDF showing inline
+  const attachRef = useRef(null);
+  const onAttach = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAttaching(true); setAttachMsg('');
+    try {
+      const up = await uploadMedia(file, 'reports', { caption: `${report.title} · ${file.name}` });
+      addAttachment(report.id, { url: up.secure_url ?? up.url, name: file.name, bytes: file.size, type: file.type || up.resource_type, pages: up.pages ?? null });
+      setAttachMsg(`Attached ${file.name}.`);
+    } catch (err) {
+      setAttachMsg(err.message);
+    } finally {
+      setAttaching(false);
+      e.target.value = '';
+    }
+  };
+  const attachments = report.attachments ?? [];
   const exportCsv = () => {
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lastLabel = previous ? `Last week (${fmtDay(previous.createdAt)})` : 'Last week';
@@ -353,6 +375,8 @@ function DetailDrawer({ report, previous, onClose, onDelete, onNote }) {
     setTimeout(() => w.print(), 300);
   };
   const isImage = report.file && /image|\.(png|jpe?g|webp|gif)(\?|$)/i.test(`${report.file.type ?? ''} ${report.file.url ?? ''}`);
+  const filePdf = isPdf(report.file);
+  const showing = preview ?? (filePdf && !report.file.external ? report.file.url : null);
   return (
     <>
       <button type="button" className="drawer-scrim" aria-label="Close" onClick={onClose} />
@@ -360,7 +384,7 @@ function DetailDrawer({ report, previous, onClose, onDelete, onNote }) {
         <div className="drawer__head">
           <div>
             <h2 className="drawer__title">{report.title}</h2>
-            <div className="muted" style={{ fontSize: '0.74rem' }}>{report.kind === 'generated' ? 'Generated snapshot' : 'Uploaded'} · {fmtWhen(report.createdAt)}{report.createdBy ? ` · by ${report.createdBy}` : ''}{report.period ? ` · ${report.period}` : ''}</div>
+            <div className="muted" style={{ fontSize: '0.74rem' }}>{report.kind === 'generated' ? 'Generated snapshot' : 'Uploaded'} · {fmtWhen(report.createdAt)}{report.createdBy ? ` · by ${report.createdBy}` : ''}{report.period ? ` · ${report.period}` : ` · week of ${weekLabelOf(weekKeyOf(report.createdAt))}`}</div>
           </div>
           <button type="button" className="btn btn--icon btn--light" aria-label="Close" onClick={onClose}><Icon name="x" size={16} /></button>
         </div>
@@ -409,9 +433,33 @@ function DetailDrawer({ report, previous, onClose, onDelete, onNote }) {
                   <span className="row__main"><span className="row__title">{report.file.name ?? 'File'}</span><span className="row__meta">{report.file.external ? 'Link' : report.file.type ?? 'file'}{report.file.bytes ? ` · ${bytes(report.file.bytes)}` : ''}</span></span>
                 </div>
               )}
-              <a className="btn btn--block" href={report.file.url} target="_blank" rel="noreferrer"><Icon name="arrowUpRight" size={14} /> {report.file.external ? 'Open link' : 'Open file'}</a>
+              {filePdf && !report.file.external && <PdfPages url={report.file.url} pages={report.file.pages} title={report.title} />}
+              <a className="btn btn--block" href={report.file.url} target="_blank" rel="noreferrer"><Icon name="arrowUpRight" size={14} /> {report.file.external ? 'Open link' : filePdf ? 'Open PDF full size' : 'Open file'}</a>
             </div>
           )}
+          <div className="rp-attach">
+            <div className="spread">
+              <span className="eyebrow">Attached PDFs{attachments.length ? ` · ${attachments.length}` : ''}</span>
+              {canEdit && (
+                <>
+                  <input ref={attachRef} type="file" accept="application/pdf,.pdf" hidden onChange={onAttach} />
+                  <button type="button" className="btn btn--light btn--sm" onClick={() => attachRef.current?.click()} disabled={attaching}><Icon name="file" size={12} /> {attaching ? 'Uploading…' : 'Attach PDF'}</button>
+                </>
+              )}
+            </div>
+            {attachments.length === 0 && <div className="muted" style={{ fontSize: '0.72rem' }}>{canEdit ? 'Attach a custom-made PDF report to this week. It previews here.' : 'No PDFs attached.'}</div>}
+            {attachments.map((a) => (
+              <div key={a.url} className="rp-attach__row">
+                <span className="row__icon"><Icon name="file" size={14} /></span>
+                <span className="row__main"><span className="row__title">{a.name}</span><span className="row__meta">{isPdf(a) ? 'PDF' : a.type ?? 'file'}{a.bytes ? ` · ${bytes(a.bytes)}` : ''}</span></span>
+                {isPdf(a) && <button type="button" className="btn btn--light btn--sm" onClick={() => setPreview(showing === a.url ? null : a.url)}>{showing === a.url ? 'Showing' : 'Preview'}</button>}
+                <a className="btn btn--light btn--sm" href={a.url} target="_blank" rel="noreferrer"><Icon name="arrowUpRight" size={12} /></a>
+                {canEdit && <button type="button" className="btn btn--ghost btn--sm" onClick={() => removeAttachment(report.id, a.url)} aria-label={`Remove ${a.name}`}><Icon name="x" size={12} /></button>}
+              </div>
+            ))}
+            {attachMsg && <div className="muted" style={{ fontSize: '0.72rem' }}>{attachMsg}</div>}
+            {preview && preview !== report.file?.url && <PdfPages url={preview} pages={attachments.find((a) => a.url === preview)?.pages} title="Attached PDF" />}
+          </div>
           <label className="rp-field"><span className="eyebrow">Note</span><textarea className="input rp-textarea" rows={3} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => { if (note !== (report.note ?? '')) onNote(report, note); }} placeholder="Saved when you click away" /></label>
         </div>
         <div className="drawer__foot">
@@ -440,6 +488,9 @@ function Reports() {
   const [drawer, setDrawer] = useState(null); // 'upload' | 'generate' | 'loom' | { id }
   const [openLoom, setOpenLoom] = useState(null); // id of the Loom whose player is showing; null = newest
   const [filter, setFilter] = useState('all');
+  const [week, setWeek] = useState('all'); // 'all' | week key (Monday)
+  const [dropFile, setDropFile] = useState(null);
+  const [dragging, setDragging] = useState(false);
   const [trendKey, setTrendKey] = useState('email.bounceRate');
   const [toast, setToast] = useState(null);
   useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => setToast(null), 6000); return () => clearTimeout(t); }, [toast]);
@@ -450,7 +501,21 @@ function Reports() {
   const generated = list.filter((r) => r.kind === 'generated');
   const looms = list.filter((r) => r.kind === 'loom' && r.loom?.embed);
   const playing = openLoom === 'none' ? null : openLoom ?? looms[0]?.id ?? null;
-  const shown = list.filter((r) => filter === 'all' || r.kind === filter);
+  const thisWeek = weekKeyOf(new Date());
+  const lastWeek = weekKeyOf(new Date(weekStart().getTime() - 1));
+  const weeks = useMemo(() => {
+    const keys = new Set(list.map((r) => weekKeyOf(r.createdAt)).filter(Boolean));
+    keys.add(thisWeek);
+    return [...keys].sort().reverse();
+  }, [list, thisWeek]);
+  const weekName = (k) => (k === thisWeek ? 'This week' : k === lastWeek ? 'Last week' : weekLabelOf(k));
+  const shown = list.filter((r) => (filter === 'all' || r.kind === filter) && (week === 'all' || weekKeyOf(r.createdAt) === week));
+  const onDrop = (e) => {
+    e.preventDefault(); setDragging(false);
+    if (ceo) return;
+    const file = [...(e.dataTransfer?.files ?? [])].find((f) => /pdf/i.test(f.type) || /\.pdf$/i.test(f.name)) ?? e.dataTransfer?.files?.[0];
+    if (file) { setDropFile(file); setDrawer('upload'); }
+  };
   const openReport = typeof drawer === 'object' && drawer ? list.find((r) => r.id === drawer.id) : null;
   const previousOf = (r) => weekBefore(list, r);
   const lastWeekForNow = latestGenerated(list).latest; // what a snapshot taken now reads against
@@ -495,12 +560,16 @@ function Reports() {
       <div className="page-head">
         <div>
           <h1 className="page-head__title">Reports</h1>
-          <p className="page-head__lede">Generate a snapshot of the live numbers (bounce rate, social views, reach, open rate, occupancy, posts, inbox) or upload a report someone made. Every report reads this week against last week, side by side, and the latest one shows on the dashboard.</p>
+          <p className="page-head__lede">One report a week: generate a snapshot of the live numbers (bounce rate, social views, reach, open rate, occupancy, posts, inbox), or upload a custom-made PDF. Filter by week to see one week at a time. Every report reads this week against last week, side by side, and the latest one shows on the dashboard.</p>
         </div>
         <div className="page-head__tools">
-          <div className="seg">{[['all', 'All'], ['generated', 'Generated'], ['upload', 'Uploaded'], ['loom', 'Loom']].map(([k, l]) => <button type="button" key={k} className={`seg__btn ${filter === k ? 'is-active' : ''}`} onClick={() => setFilter(k)}>{l}</button>)}</div>
+          <select className="input select rp-pick rp-week" value={week} onChange={(e) => setWeek(e.target.value)} aria-label="Week">
+            <option value="all">All weeks</option>
+            {weeks.map((k) => <option key={k} value={k}>{weekName(k)}{k === thisWeek || k === lastWeek ? ` · ${weekLabelOf(k)}` : ''}</option>)}
+          </select>
+          <div className="seg">{[['all', 'All'], ['generated', 'Generated'], ['upload', 'PDFs & files'], ['loom', 'Loom']].map(([k, l]) => <button type="button" key={k} className={`seg__btn ${filter === k ? 'is-active' : ''}`} onClick={() => setFilter(k)}>{l}</button>)}</div>
           {!ceo && <button type="button" className="btn btn--light" onClick={() => setDrawer('loom')}><Icon name="video" size={14} /> Add Loom</button>}
-          {!ceo && <button type="button" className="btn btn--light" onClick={() => setDrawer('upload')}><Icon name="file" size={14} /> Upload report</button>}
+          {!ceo && <button type="button" className="btn btn--light" onClick={() => { setDropFile(null); setDrawer('upload'); }}><Icon name="file" size={14} /> Upload PDF</button>}
           {!ceo && <button type="button" className="btn" onClick={() => setDrawer('generate')}><Icon name="sparkle" size={14} /> Generate report</button>}
         </div>
       </div>
@@ -517,16 +586,22 @@ function Reports() {
               : <div className="rp-looms">{looms.map((r) => <LoomCard key={r.id} r={r} open={playing === r.id} onToggle={() => setOpenLoom(playing === r.id ? 'none' : r.id)} onDelete={remove} canEdit={!ceo} />)}</div>}
           </Panel>
 
-          <Panel tone="white" flush title="All reports" action={<span className="chip chip--white">{shown.length}</span>}>
-            <div className="table-wrap">
+          <Panel tone="white" flush title={week === 'all' ? 'All reports' : `${weekName(week)} · ${weekLabelOf(week)}`} sub={week === 'all' ? 'Grouped by week, Monday to Sunday' : undefined} action={<span className="hstack" style={{ gap: '0.4rem' }}>{week !== 'all' && <button type="button" className="btn btn--ghost btn--sm" onClick={() => setWeek('all')}>All weeks</button>}<span className="chip chip--white">{shown.length}</span></span>} className={dragging ? 'is-dragover' : ''}>
+            <div className="table-wrap" onDragOver={(e) => { if (!ceo) { e.preventDefault(); setDragging(true); } }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
+              {dragging && <div className="rp-drop"><Icon name="file" size={22} /> Drop the PDF to upload it as this week&apos;s report</div>}
               <table className="table rp-table">
                 <thead><tr><th>Date</th><th>Report</th><th>Kind</th><th>Key numbers</th><th>By</th><th /></tr></thead>
                 <tbody>
-                  {shown.map((r) => (
-                    <tr key={r.id} className="is-clickable" onClick={() => (r.kind === 'loom' ? setOpenLoom(r.id) : setDrawer({ id: r.id }))}>
+                  {shown.map((r, i) => {
+                    const wk = weekKeyOf(r.createdAt);
+                    const head = week === 'all' && wk !== weekKeyOf(shown[i - 1]?.createdAt);
+                    return (
+                    <Fragment key={r.id}>
+                    {head && <tr className="rp-week__row"><td colSpan={6}><span className={`chip ${wk === thisWeek ? 'chip--yellow' : 'chip--white'}`}>{weekName(wk)}</span><span className="muted">{weekLabelOf(wk)}</span><button type="button" className="link rp-week__only" onClick={() => setWeek(wk)}>Only this week</button></td></tr>}
+                    <tr className="is-clickable" onClick={() => (r.kind === 'loom' ? setOpenLoom(r.id) : setDrawer({ id: r.id }))}>
                       <td style={{ fontWeight: 400 }}>{fmtDay(r.createdAt)}<span className="sub">{r.createdAt?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span></td>
                       <td style={{ whiteSpace: 'normal', minWidth: 200 }}>{r.title}{r.note && <span className="sub">{r.note.slice(0, 80)}{r.note.length > 80 ? '…' : ''}</span>}</td>
-                      <td><span className={`chip ${r.kind === 'generated' ? 'chip--green' : r.kind === 'loom' ? 'chip--pink' : 'chip--blue'}`}>{r.kind === 'generated' ? 'Snapshot' : r.kind === 'loom' ? 'Loom' : r.file?.external ? 'Link' : 'File'}</span></td>
+                      <td><span className="hstack" style={{ gap: '0.3rem' }}><span className={`chip ${r.kind === 'generated' ? 'chip--green' : r.kind === 'loom' ? 'chip--pink' : isPdf(r.file) ? 'chip--coral' : 'chip--blue'}`}>{r.kind === 'generated' ? 'Snapshot' : r.kind === 'loom' ? 'Loom' : r.file?.external ? 'Link' : isPdf(r.file) ? 'PDF' : 'File'}</span>{r.attachments?.length > 0 && <span className="chip chip--coral" title={r.attachments.map((a) => a.name).join(', ')}><Icon name="file" size={10} /> {r.attachments.length}</span>}</span></td>
                       <td style={{ fontWeight: 400 }}>
                         {r.kind === 'generated'
                           ? <span className="rp-keys">{keyNumbers(r).map((mt) => { const prev = previousOf(r); return <span key={mt.key}><strong className="tabular">{fmtMetric(mt)}</strong><small>{mt.label.split(' · ')[0]}</small>{prev && <Change mt={mt} last={metricOf(prev, mt.key)} className="rp-change--sm" />}</span>; })}{keyNumbers(r).length === 0 && <span className="muted">no live sources at the time</span>}</span>
@@ -540,8 +615,10 @@ function Reports() {
                         {r.kind === 'generated' && <button type="button" className="btn btn--light btn--sm" onClick={() => setDrawer({ id: r.id })}>View</button>}
                       </td>
                     </tr>
-                  ))}
-                  {shown.length === 0 && <tr><td colSpan={6}><div className="empty">{list.length === 0 ? 'No reports yet. Generate the first snapshot or upload one.' : 'Nothing in this filter.'}</div></td></tr>}
+                    </Fragment>
+                    );
+                  })}
+                  {shown.length === 0 && <tr><td colSpan={6}><div className="empty">{list.length === 0 ? 'No reports yet. Generate the first snapshot or upload a PDF.' : week !== 'all' ? `Nothing for ${weekName(week).toLowerCase()} (${weekLabelOf(week)}) yet.${ceo ? '' : ' Generate a snapshot or drop a PDF here.'}` : 'Nothing in this filter.'}</div></td></tr>}
                 </tbody>
               </table>
             </div>
@@ -580,10 +657,10 @@ function Reports() {
         </aside>
       </div>
 
-      {drawer === 'upload' && <UploadDrawer me={me} onClose={() => setDrawer(null)} onSave={upload} />}
+      {drawer === 'upload' && <UploadDrawer me={me} initialFile={dropFile} onClose={() => { setDrawer(null); setDropFile(null); }} onSave={(f) => { upload(f); setDropFile(null); }} />}
       {drawer === 'loom' && <LoomDrawer me={me} onClose={() => setDrawer(null)} onSave={addLoom} />}
       {drawer === 'generate' && <GenerateDrawer me={me} metrics={metricsNow} sources={sources} lastWeek={lastWeekForNow} onClose={() => setDrawer(null)} onSave={generate} />}
-      {openReport && <DetailDrawer report={openReport} previous={openReport.kind === 'generated' ? previousOf(openReport) : null} onClose={() => setDrawer(null)} onDelete={ceo ? null : remove} onNote={(r, note) => { updateReport(r.id, { note }); notify('Note saved.'); }} />}
+      {openReport && <DetailDrawer report={openReport} previous={openReport.kind === 'generated' ? previousOf(openReport) : null} canEdit={!ceo} onClose={() => setDrawer(null)} onDelete={ceo ? null : remove} onNote={(r, note) => { updateReport(r.id, { note }); notify('Note saved.'); }} />}
       {toast && <div className="rp-toast" role="status" key={toast.key}><span>{toast.text}</span>{toast.undo && <button type="button" onClick={() => { toast.undo(); setToast(null); }}>Undo</button>}</div>}
     </div>
   );

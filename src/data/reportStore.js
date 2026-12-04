@@ -7,6 +7,11 @@
  *              as [{ key, section, label, value, fmt, source }]
  *   upload     a file somebody dropped in (PDF, sheet, image) or a link to one,
  *              with a title, a note and optional period
+ *   loom       a Loom walkthrough
+ *
+ * Any report can carry `attachments`: PDFs (custom-made reports, decks) stored
+ * on Cloudinary, [{ url, name, bytes, type, addedAt }]. Reports are weekly, so
+ * the page groups and filters them by Monday-start week (`weekKeyOf`).
  *
  * Newest first. The dashboards read the latest generated report's headline
  * numbers through `latestGenerated()`.
@@ -17,7 +22,7 @@ const toISO = (d) => (d instanceof Date ? d.toISOString() : d ?? null);
 const toDate = (v) => (v ? new Date(v) : null);
 
 const serialize = (r) => ({ ...r, createdAt: toISO(r.createdAt) });
-const hydrate = (r) => ({ ...r, createdAt: toDate(r.createdAt), metrics: r.metrics ?? [], tags: r.tags ?? [] });
+const hydrate = (r) => ({ ...r, createdAt: toDate(r.createdAt), metrics: r.metrics ?? [], tags: r.tags ?? [], attachments: r.attachments ?? [] });
 const newestFirst = (a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0);
 
 export const reports = createStore({ col: 'reports', key: 'nirvana:reports', version: 1, hydrate, serialize, sort: newestFirst });
@@ -28,6 +33,16 @@ export const reportSnapshot = reports.get;
 export const restoreReports = reports.replaceAll;
 export const removeReport = reports.remove;
 export const updateReport = reports.update;
+
+/** Attach a stored file (a PDF on Cloudinary) to any report. */
+export function addAttachment(id, { url, name, bytes = null, type = null, pages = null }) {
+  if (!url) return null;
+  return reports.update(id, (r) => ({ attachments: [...(r.attachments ?? []), { url, name: name ?? url.split('/').pop(), bytes, type, pages, addedAt: new Date().toISOString() }] }));
+}
+export function removeAttachment(id, url) {
+  return reports.update(id, (r) => ({ attachments: (r.attachments ?? []).filter((a) => a.url !== url) }));
+}
+export const isPdf = (f) => Boolean(f) && (/pdf/i.test(f.type ?? '') || /\.pdf(\?|$)/i.test(f.url ?? '') || /\.pdf$/i.test(f.name ?? ''));
 
 export function addGeneratedReport({ title, metrics, sources, note = '', createdBy }) {
   return reports.set({
@@ -48,7 +63,7 @@ export function addUploadedReport({ title, file, note = '', period = '', tags = 
     id: newId('R'),
     kind: 'upload',
     title: title.trim() || file?.name || 'Report',
-    file: file ? { url: file.url, name: file.name ?? null, bytes: file.bytes ?? null, type: file.type ?? null, external: Boolean(file.external) } : null,
+    file: file ? { url: file.url, name: file.name ?? null, bytes: file.bytes ?? null, type: file.type ?? null, pages: file.pages ?? null, external: Boolean(file.external) } : null,
     note,
     period,
     tags,
@@ -112,6 +127,22 @@ export function weekBefore(list, report) {
 export function latestGenerated(list) {
   const latest = list.find((r) => r.kind === 'generated') ?? null;
   return { latest, previous: latest ? weekBefore(list, latest) : null };
+}
+
+/** 'YYYY-MM-DD' of the Monday that starts the week `d` falls in; the key the page filters on. */
+export function weekKeyOf(d) {
+  if (!d) return null;
+  const m = weekStart(d);
+  return `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}-${String(m.getDate()).padStart(2, '0')}`;
+}
+
+/** "Dec 1 – 7" / "Nov 24 – 30" / "Dec 29 – Jan 4" for a week key. */
+export function weekLabelOf(key) {
+  if (!key) return '';
+  const a = new Date(`${key}T12:00:00`);
+  const b = new Date(a); b.setDate(a.getDate() + 6);
+  const md = (x) => x.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  return a.getMonth() === b.getMonth() ? `${md(a)} – ${b.getDate()}` : `${md(a)} – ${md(b)}`;
 }
 
 /** Monday 00:00 of the week `d` falls in (the team's local clock). */

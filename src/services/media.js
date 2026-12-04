@@ -57,6 +57,15 @@ export async function uploadMedia(file, folder, { caption } = {}) {
   return body;
 }
 
+/**
+ * One page of a Cloudinary-hosted PDF as a JPEG URL (page-to-image transforms
+ * work even where the account blocks raw PDF delivery). Null for other hosts.
+ */
+export function pdfPageUrl(url, page = 1, w = 1400) {
+  if (!/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(url ?? '')) return null;
+  return url.replace(/\/image\/upload\/(?:[^/]*\/)?(v\d+\/)/, `/image/upload/pg_${page},w_${w},f_jpg,q_auto/$1`).replace(/\.pdf(\?.*)?$/i, '.jpg');
+}
+
 /** True for a Cloudinary video (from the library list, or a post's media frame). */
 export const isVideo = (item) => item?.type === 'video' || item?.kind === 'video' || /\/video\/upload\//.test(item?.url ?? '');
 

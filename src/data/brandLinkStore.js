@@ -4,13 +4,13 @@
  * (`brandLinks`) with the local fallback from store.js, so Yash opens the
  * same list on his phone.
  *
- *   { id, property, title, url, kind: 'artifact'|'pdf'|'link', note, bytes, createdBy, createdAt }
+ *   { id, property, title, url, kind: 'artifact'|'pdf'|'link', note, bytes, pages, createdBy, createdAt }
  */
 import { createStore, newId } from './store';
 
 const toISO = (d) => (d instanceof Date ? d.toISOString() : d ?? null);
 const serialize = (l) => ({ ...l, createdAt: toISO(l.createdAt) });
-const hydrate = (l) => ({ ...l, note: l.note ?? '', bytes: l.bytes ?? null, kind: l.kind ?? kindOf(l.url), createdAt: l.createdAt ? new Date(l.createdAt) : null });
+const hydrate = (l) => ({ ...l, note: l.note ?? '', bytes: l.bytes ?? null, pages: l.pages ?? null, kind: l.kind ?? kindOf(l.url), createdAt: l.createdAt ? new Date(l.createdAt) : null });
 const newestFirst = (a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0);
 
 export const brandLinks = createStore({ col: 'brandLinks', key: 'nirvana:brandLinks', version: 1, hydrate, serialize, sort: newestFirst });
@@ -30,7 +30,7 @@ export function kindOf(url = '') {
 
 export const KIND_LABEL = { artifact: 'Claude artifact', pdf: 'PDF', link: 'Link' };
 
-export function addBrandLink({ property, title, url, note = '', kind, bytes = null, createdBy = null }) {
+export function addBrandLink({ property, title, url, note = '', kind, bytes = null, pages = null, createdBy = null }) {
   const u = (url ?? '').trim();
   if (!u || !/^https?:\/\//i.test(u)) return null;
   return brandLinks.set({
@@ -41,6 +41,7 @@ export function addBrandLink({ property, title, url, note = '', kind, bytes = nu
     kind: kind ?? kindOf(u),
     note: (note ?? '').trim(),
     bytes,
+    pages,
     createdBy,
     createdAt: new Date(),
   });

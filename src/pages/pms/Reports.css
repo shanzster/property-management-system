@@ -56,6 +56,20 @@
 .rp-file__img { width: 100%; border-radius: var(--cc-r-tile); display: block; }
 .rp-file__card { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.7rem; border-radius: var(--cc-r-tile); background: var(--cc-beige); }
 .rp-file .btn { justify-content: center; gap: 0.35rem; }
+.rp-pdf { width: 100%; height: 520px; border: 0; border-radius: var(--cc-r-tile); background: #fff; display: block; }
+.rp-attach { display: flex; flex-direction: column; gap: 0.45rem; padding-top: 0.8rem; border-top: 1px solid var(--cc-line); }
+.rp-attach__row { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.6rem; border-radius: var(--cc-r-tile); background: var(--cc-beige); font-size: 0.8rem; }
+.rp-attach__row .row__main { flex: 1; min-width: 0; }
+
+/* ---------- weeks ---------- */
+
+.rp-week { max-width: 230px; }
+.rp-week__row td { padding: 0.75rem 1rem 0.3rem; background: color-mix(in srgb, var(--cc-beige) 40%, transparent); font-weight: 400; }
+.rp-week__row td > * { margin-right: 0.5rem; vertical-align: middle; }
+.rp-week__only { font-size: 0.7rem; background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; }
+.table-wrap { position: relative; }
+.rp-drop { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 0.5rem; border-radius: inherit; background: color-mix(in srgb, var(--cc-yellow) 22%, var(--cc-paper)); border: 2px dashed var(--cc-yellow); font-weight: 600; font-size: 0.86rem; pointer-events: none; }
+.is-dragover { box-shadow: 0 0 0 2px var(--cc-yellow); }
 
 /* ---------- trend (one series, text in text tokens, recessive grid) ---------- */
 

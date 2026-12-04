@@ -32,9 +32,13 @@ if (enabled && !process.env.CLOUDINARY_URL) {
 export const mediaEnabled = enabled;
 export const cloudName = () => cloudinary.config().cloud_name ?? null;
 
-function folderFor(home) {
-  if (!HOMES.has(home)) throw Object.assign(new Error(`Unknown folder "${home}". Use a22, samaya, brand or reports.`), { status: 400 });
-  return `${ROOT}/${home}`;
+/** A home folder, or one sub-folder inside it ("a22/shared" for the PDFs on the Branding page). */
+function folderFor(path) {
+  const [home, sub, ...rest] = String(path ?? '').split('/');
+  if (!HOMES.has(home) || rest.length || (sub !== undefined && !/^[a-z0-9-]{1,40}$/i.test(sub))) {
+    throw Object.assign(new Error(`Unknown folder "${path}". Use a22, samaya, brand or reports, or one sub-folder like a22/shared.`), { status: 400 });
+  }
+  return sub ? `${ROOT}/${home}/${sub}` : `${ROOT}/${home}`;
 }
 
 function item(r) {

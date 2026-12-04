@@ -12,6 +12,7 @@ import { useHomeLive } from '../../services/hospitable';
 import { useWeather, describeWeather, localTime } from '../../hooks/useWeather';
 import { fmtShort, money } from '../../utils/format';
 import { useMedia, thumbUrl, isVideo, uploadMedia } from '../../services/media';
+import PdfPages from '../../components/pms/PdfPages/PdfPages';
 import { useAuth } from '../../context/AuthContext';
 import CloudinaryMeter from '../../components/pms/CloudinaryMeter/CloudinaryMeter';
 import './brand-fonts.css';
@@ -241,7 +242,7 @@ function SharedCard({ l, canEdit, open, onToggle, onRemove, onNote }) {
       {canEdit
         ? <input className="input hd-share__note" value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => { if (note !== (l.note ?? '')) onNote(note); }} placeholder="One line for Yash: what this is, what to look at" />
         : l.note && <p className="hd-share__note-ro">{l.note}</p>}
-      {open && previewable && <iframe className="hd-share__frame" src={`${l.url}#toolbar=0&view=FitH`} title={l.title} />}
+      {open && previewable && <PdfPages url={l.url} pages={l.pages} title={l.title} />}
     </article>
   );
 }
@@ -273,7 +274,7 @@ function SharedLinks({ brand, me, canEdit }) {
     setBusy(true); setMsg('');
     try {
       const up = await uploadMedia(file, `${brand.id}/shared`, { caption: form.title || file.name });
-      const made = addBrandLink({ property: brand.id, title: form.title || file.name.replace(/\.pdf$/i, ''), url: up.secure_url ?? up.url, kind: /pdf/i.test(file.type) || /\.pdf$/i.test(file.name) ? 'pdf' : 'link', note: form.note, bytes: file.size, createdBy: me?.name ?? null });
+      const made = addBrandLink({ property: brand.id, title: form.title || file.name.replace(/\.pdf$/i, ''), url: up.secure_url ?? up.url, kind: /pdf/i.test(file.type) || /\.pdf$/i.test(file.name) ? 'pdf' : 'link', note: form.note, bytes: file.size, pages: up.pages ?? null, createdBy: me?.name ?? null });
       setForm({ title: '', url: '', note: '' });
       setMsg(`Uploaded “${made?.title ?? file.name}”.`);
     } catch (err) {

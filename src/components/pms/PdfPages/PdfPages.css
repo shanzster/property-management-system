@@ -1,0 +1,4 @@
+.pdfp { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5rem; border-radius: var(--cc-r-tile); background: color-mix(in srgb, var(--cc-ink) 6%, var(--cc-beige)); max-height: 640px; overflow: auto; }
+.pdfp__page { width: 100%; display: block; border-radius: 6px; background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.18); }
+.pdfp__foot { font-size: 0.68rem; text-align: center; padding: 0.1rem 0 0.2rem; }
+.pdfp__frame { width: 100%; height: 520px; border: 0; border-radius: var(--cc-r-tile); background: #fff; display: block; }
