@@ -189,6 +189,8 @@
 .panel--ink .panel__sub { color: var(--cc-on-ink-2); }
 
 .panel--flush { padding: 0; }
+/* A flush panel drops its own padding so tables can run edge to edge; its title row keeps the panel inset. */
+.panel--flush > .panel__head { padding: 1.1rem 1.2rem 0; margin-bottom: 0.7rem; }
 
 .panel__head {
   display: flex;
