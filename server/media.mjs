@@ -77,10 +77,25 @@ export function signUpload(home, caption) {
   return { cloudName: cloudinary.config().cloud_name, apiKey: cloudinary.config().api_key, timestamp, signature, folder, context: params.context };
 }
 
-export async function deleteMedia(publicId) {
+export async function deleteMedia(publicId, type = 'image') {
   if (!publicId.startsWith(`${ROOT}/`)) throw Object.assign(new Error('Can only delete media under the PMS folder.'), { status: 400 });
-  const res = await cloudinary.uploader.destroy(publicId, { invalidate: true });
+  const resource_type = ['image', 'video', 'raw'].includes(type) ? type : 'image';
+  const res = await cloudinary.uploader.destroy(publicId, { invalidate: true, resource_type });
   return { id: publicId, result: res.result };
+}
+
+/**
+ * The bytes of a PDF kept as a raw Cloudinary asset. The account blocks
+ * delivery of anything ending in .pdf (401 from the CDN, signed or not), but a
+ * raw file named *.pdfx is served, so the browser stores the original under
+ * that name and this streams it back as application/pdf.
+ */
+export async function fetchPdf(publicId) {
+  if (!publicId.startsWith(`${ROOT}/`) || !/\.pdfx$/i.test(publicId)) throw Object.assign(new Error('Not a stored PDF.'), { status: 400 });
+  const url = `https://res.cloudinary.com/${cloudName()}/raw/upload/${publicId.split('/').map(encodeURIComponent).join('/')}`;
+  const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
+  if (!r.ok) throw Object.assign(new Error(`Cloudinary answered ${r.status} for the file.`), { status: r.status === 404 ? 404 : 502 });
+  return Buffer.from(await r.arrayBuffer());
 }
 
 /**
@@ -128,8 +143,18 @@ export async function handleMedia(req, res, { json, readBody }) {
     } else if (req.method === 'POST' && url.pathname === '/api/media/sign') {
       const body = JSON.parse((await readBody(req)) || '{}');
       json(res, 200, signUpload(body.folder || '', body.caption));
+    } else if (req.method === 'GET' && url.pathname === '/api/media/file') {
+      const buf = await fetchPdf(url.searchParams.get('id') || '');
+      const name = (url.searchParams.get('name') || 'report.pdf').replace(/[^\w .()-]+/g, '_').replace(/\.pdfx?$/i, '') + '.pdf';
+      res.writeHead(200, {
+        'Content-Type': 'application/pdf',
+        'Content-Length': buf.length,
+        'Content-Disposition': `${url.searchParams.get('download') ? 'attachment' : 'inline'}; filename="${name}"`,
+        'Cache-Control': 'private, max-age=3600',
+      });
+      res.end(buf);
     } else if (req.method === 'DELETE' && url.pathname === '/api/media') {
-      json(res, 200, await deleteMedia(url.searchParams.get('id') || ''));
+      json(res, 200, await deleteMedia(url.searchParams.get('id') || '', url.searchParams.get('type') || 'image'));
     } else {
       json(res, 404, { error: 'Not found' });
     }

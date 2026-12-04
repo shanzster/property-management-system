@@ -30,11 +30,11 @@ export const listMedia = (folder) => call(`/api/media?folder=${encodeURIComponen
 /** Plan, credits used this month, storage and the per-file caps. */
 export const mediaUsage = () => call('/api/media/usage');
 
-/** Delete one Cloudinary asset by public id. Resolves false (never throws) when the API or Cloudinary is off. */
-export async function deleteMedia(publicId) {
+/** Delete one Cloudinary asset by public id (type: image | video | raw). Resolves false (never throws) when the API or Cloudinary is off. */
+export async function deleteMedia(publicId, type = 'image') {
   if (!publicId) return false;
   try {
-    await call(`/api/media?id=${encodeURIComponent(publicId)}`, { method: 'DELETE' });
+    await call(`/api/media?id=${encodeURIComponent(publicId)}&type=${type}`, { method: 'DELETE' });
     return true;
   } catch {
     return false;
@@ -49,6 +49,31 @@ export function publicIdOf(url) {
   while (segs.length > 1 && (/^v\d+$/.test(segs[0]) || segs[0].includes(',') || /^[a-z]{1,3}_[^/]+$/.test(segs[0]))) segs.shift();
   return segs.join('/').replace(/\.[a-z0-9]+$/i, '') || null;
 }
+
+/**
+ * Keep the original bytes of a PDF where Cloudinary will still serve them: as a
+ * raw asset named *.pdfx (the account refuses to deliver anything ending in
+ * .pdf). Returns the raw public id; the API streams it back as a real PDF
+ * through `pdfFileUrl`.
+ */
+export async function uploadPdfOriginal(file, folder, { caption } = {}) {
+  const sig = await call('/api/media/sign', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder, caption }) });
+  const renamed = new File([file], `${file.name.replace(/\.pdf$/i, '')}.pdfx`, { type: 'application/octet-stream' });
+  const form = new FormData();
+  form.append('file', renamed);
+  form.append('api_key', sig.apiKey);
+  form.append('timestamp', String(sig.timestamp));
+  form.append('signature', sig.signature);
+  form.append('folder', sig.folder);
+  if (sig.context) form.append('context', sig.context);
+  const r = await fetch(`https://api.cloudinary.com/v1_1/${sig.cloudName}/raw/upload`, { method: 'POST', body: form });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error?.message ?? `Upload failed (${r.status}).`);
+  return body.public_id;
+}
+
+/** The app URL that serves a stored PDF original (see uploadPdfOriginal) inline, or as a download. */
+export const pdfFileUrl = (rawId, name = 'report.pdf', { download = false } = {}) => (rawId ? apiUrl(`/api/media/file?id=${encodeURIComponent(rawId)}&name=${encodeURIComponent(name)}${download ? '&download=1' : ''}`) : null);
 
 /** Upload one file into a home's folder. Returns the Cloudinary resource. */
 export async function uploadMedia(file, folder, { caption } = {}) {

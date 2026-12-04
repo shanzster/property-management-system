@@ -35,9 +35,9 @@ export const removeReport = reports.remove;
 export const updateReport = reports.update;
 
 /** Attach a stored file (a PDF on Cloudinary) to any report. */
-export function addAttachment(id, { url, name, bytes = null, type = null, pages = null }) {
+export function addAttachment(id, { url, name, bytes = null, type = null, pages = null, raw = null }) {
   if (!url) return null;
-  return reports.update(id, (r) => ({ attachments: [...(r.attachments ?? []), { url, name: name ?? url.split('/').pop(), bytes, type, pages, addedAt: new Date().toISOString() }] }));
+  return reports.update(id, (r) => ({ attachments: [...(r.attachments ?? []), { url, name: name ?? url.split('/').pop(), bytes, type, pages, raw, addedAt: new Date().toISOString() }] }));
 }
 export function removeAttachment(id, url) {
   return reports.update(id, (r) => ({ attachments: (r.attachments ?? []).filter((a) => a.url !== url) }));
@@ -63,7 +63,7 @@ export function addUploadedReport({ title, file, note = '', period = '', tags = 
     id: newId('R'),
     kind: 'upload',
     title: title.trim() || file?.name || 'Report',
-    file: file ? { url: file.url, name: file.name ?? null, bytes: file.bytes ?? null, type: file.type ?? null, pages: file.pages ?? null, external: Boolean(file.external) } : null,
+    file: file ? { url: file.url, name: file.name ?? null, bytes: file.bytes ?? null, type: file.type ?? null, pages: file.pages ?? null, raw: file.raw ?? null, external: Boolean(file.external) } : null,
     note,
     period,
     tags,

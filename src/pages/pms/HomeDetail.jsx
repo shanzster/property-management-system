@@ -14,7 +14,7 @@ import { fmtShort, money } from '../../utils/format';
 import { useMedia, thumbUrl, isVideo, uploadMedia } from '../../services/media';
 import PdfPages from '../../components/pms/PdfPages/PdfPages';
 import PdfLightbox from '../../components/pms/PdfPages/PdfLightbox';
-import { publicIdOf } from '../../services/media';
+import { publicIdOf, uploadPdfOriginal, pdfFileUrl, deleteMedia } from '../../services/media';
 import { useAuth } from '../../context/AuthContext';
 import CloudinaryMeter from '../../components/pms/CloudinaryMeter/CloudinaryMeter';
 import './brand-fonts.css';
@@ -249,7 +249,7 @@ function SharedCard({ l, canEdit, open, onToggle, onRemove, onNote }) {
         ? <input className="input hd-share__note" value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => { if (note !== (l.note ?? '')) onNote(note); }} placeholder="One line for Yash: what this is, what to look at" />
         : l.note && <p className="hd-share__note-ro">{l.note}</p>}
       {open && previewable && <PdfPages url={l.url} pages={l.pages} title={l.title} />}
-      {reader && <PdfLightbox url={l.url} pages={l.pages} title={l.title} onClose={() => setReader(false)} />}
+      {reader && <PdfLightbox url={l.url} pages={l.pages} title={l.title} original={pdfFileUrl(l.raw, `${l.title}.pdf`)} onClose={() => setReader(false)} />}
     </article>
   );
 }
@@ -280,8 +280,9 @@ function SharedLinks({ brand, me, canEdit }) {
     if (!file) return;
     setBusy(true); setMsg('');
     try {
-      const up = await uploadMedia(file, `${brand.id}/shared`, { caption: form.title || file.name });
-      const made = addBrandLink({ property: brand.id, title: form.title || file.name.replace(/\.pdf$/i, ''), url: up.secure_url ?? up.url, kind: /pdf/i.test(file.type) || /\.pdf$/i.test(file.name) ? 'pdf' : 'link', note: form.note, bytes: file.size, pages: up.pages ?? null, createdBy: me?.name ?? null });
+      const pdf = /pdf/i.test(file.type) || /\.pdf$/i.test(file.name);
+      const [up, raw] = await Promise.all([uploadMedia(file, `${brand.id}/shared`, { caption: form.title || file.name }), pdf ? uploadPdfOriginal(file, `${brand.id}/shared`, { caption: form.title || file.name }) : null]);
+      const made = addBrandLink({ property: brand.id, title: form.title || file.name.replace(/\.pdf$/i, ''), url: up.secure_url ?? up.url, kind: pdf ? 'pdf' : 'link', note: form.note, bytes: file.size, pages: up.pages ?? null, raw, createdBy: me?.name ?? null });
       setForm({ title: '', url: '', note: '' });
       setMsg(`Uploaded “${made?.title ?? file.name}”.`);
     } catch (err) {
@@ -314,7 +315,7 @@ function SharedLinks({ brand, me, canEdit }) {
       {msg && <div className="muted" style={{ fontSize: '0.72rem', margin: '0 0 0.6rem' }}>{msg}</div>}
       {list.length === 0
         ? <div className="empty">{canEdit ? 'Nothing shared yet. Claude artifact links open in a new tab; PDFs can be previewed right here.' : 'Sean has not shared anything for this home yet.'}</div>
-        : <div className="hd-share__list">{list.map((l) => <SharedCard key={l.id} l={l} canEdit={canEdit} open={open === l.id} onToggle={() => setOpen(open === l.id ? null : l.id)} onRemove={() => { if (window.confirm(`Remove “${l.title}” from the shared list?`)) removeBrandLink(l.id); }} onNote={(note) => updateBrandLink(l.id, { note })} />)}</div>}
+        : <div className="hd-share__list">{list.map((l) => <SharedCard key={l.id} l={l} canEdit={canEdit} open={open === l.id} onToggle={() => setOpen(open === l.id ? null : l.id)} onRemove={() => { if (window.confirm(`Remove “${l.title}” from the shared list?`)) { removeBrandLink(l.id); if (l.raw) { deleteMedia(publicIdOf(l.url)); deleteMedia(l.raw, 'raw'); } } }} onNote={(note) => updateBrandLink(l.id, { note })} />)}</div>}
     </Panel>
   );
 }

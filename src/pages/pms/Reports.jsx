@@ -10,7 +10,7 @@ import { useReports, useReportSync, addGeneratedReport, addUploadedReport, addLo
 import { useMeta } from '../../services/meta';
 import { useKlaviyo } from '../../services/klaviyo';
 import { useHomesLive } from '../../services/hospitable';
-import { mediaConfig, uploadMedia, deleteMedia, publicIdOf } from '../../services/media';
+import { mediaConfig, uploadMedia, uploadPdfOriginal, pdfFileUrl, deleteMedia, publicIdOf } from '../../services/media';
 import PdfPages from '../../components/pms/PdfPages/PdfPages';
 import PdfLightbox from '../../components/pms/PdfPages/PdfLightbox';
 import { buildMetrics, sourcesOf, fmtMetric, compareMetric, SECTIONS, HEADLINE_KEYS } from '../../services/reportBuilder';
@@ -231,8 +231,9 @@ function UploadDrawer({ onClose, onSave, me, initialFile = null }) {
     try {
       let rec = null;
       if (file) {
-        const up = await uploadMedia(file, 'reports', { caption: form.title || file.name });
-        rec = { url: up.secure_url ?? up.url, name: file.name, bytes: file.size, type: file.type || up.resource_type, pages: up.pages ?? null };
+        const pdf = /pdf/i.test(file.type) || /\.pdf$/i.test(file.name);
+        const [up, raw] = await Promise.all([uploadMedia(file, 'reports', { caption: form.title || file.name }), pdf ? uploadPdfOriginal(file, 'reports', { caption: form.title || file.name }) : null]);
+        rec = { url: up.secure_url ?? up.url, name: file.name, bytes: file.size, type: file.type || up.resource_type, pages: up.pages ?? null, raw };
       } else {
         rec = { url: form.link.trim(), name: form.title.trim() || form.link.trim(), external: true, type: 'link' };
       }
@@ -338,8 +339,8 @@ function DetailDrawer({ report, previous, onClose, onDelete, onNote, canEdit }) 
     if (!file) return;
     setAttaching(true); setAttachMsg('');
     try {
-      const up = await uploadMedia(file, 'reports', { caption: `${report.title} · ${file.name}` });
-      addAttachment(report.id, { url: up.secure_url ?? up.url, name: file.name, bytes: file.size, type: file.type || up.resource_type, pages: up.pages ?? null });
+      const [up, raw] = await Promise.all([uploadMedia(file, 'reports', { caption: `${report.title} · ${file.name}` }), uploadPdfOriginal(file, 'reports', { caption: `${report.title} · ${file.name}` })]);
+      addAttachment(report.id, { url: up.secure_url ?? up.url, name: file.name, bytes: file.size, type: file.type || up.resource_type, pages: up.pages ?? null, raw });
       setAttachMsg(`Attached ${file.name}.`);
     } catch (err) {
       setAttachMsg(err.message);
@@ -437,7 +438,12 @@ function DetailDrawer({ report, previous, onClose, onDelete, onNote, canEdit }) 
               )}
               {filePdf && !report.file.external && <PdfPages url={report.file.url} pages={report.file.pages} title={report.title} />}
               {filePdf && !report.file.external && publicIdOf(report.file.url)
-                ? <button type="button" className="btn btn--block" onClick={() => setReader({ url: report.file.url, pages: report.file.pages, title: report.title })}><Icon name="arrowUpRight" size={14} /> Open PDF full size</button>
+                ? (
+                  <div className="hstack" style={{ gap: '0.4rem' }}>
+                    <button type="button" className="btn" style={{ flex: 1, justifyContent: 'center' }} onClick={() => setReader({ url: report.file.url, pages: report.file.pages, title: report.title, original: pdfFileUrl(report.file.raw, report.file.name) })}><Icon name="arrowUpRight" size={14} /> Open PDF full size</button>
+                    {report.file.raw && <a className="btn btn--light" href={pdfFileUrl(report.file.raw, report.file.name, { download: true })}><Icon name="download" size={14} /> Download</a>}
+                  </div>
+                )
                 : <a className="btn btn--block" href={report.file.url} target="_blank" rel="noreferrer"><Icon name="arrowUpRight" size={14} /> {report.file.external ? 'Open link' : 'Open file'}</a>}
             </div>
           )}
@@ -458,9 +464,9 @@ function DetailDrawer({ report, previous, onClose, onDelete, onNote, canEdit }) 
                 <span className="row__main"><span className="row__title">{a.name}</span><span className="row__meta">{isPdf(a) ? 'PDF' : a.type ?? 'file'}{a.bytes ? ` · ${bytes(a.bytes)}` : ''}</span></span>
                 {isPdf(a) && <button type="button" className="btn btn--light btn--sm" onClick={() => setPreview(showing === a.url ? null : a.url)}>{showing === a.url ? 'Showing' : 'Preview'}</button>}
                 {isPdf(a) && publicIdOf(a.url)
-                  ? <button type="button" className="btn btn--light btn--sm" onClick={() => setReader({ url: a.url, pages: a.pages, title: a.name })} aria-label={`Open ${a.name} full size`}><Icon name="arrowUpRight" size={12} /></button>
+                  ? <button type="button" className="btn btn--light btn--sm" onClick={() => setReader({ url: a.url, pages: a.pages, title: a.name, original: pdfFileUrl(a.raw, a.name) })} aria-label={`Open ${a.name} full size`}><Icon name="arrowUpRight" size={12} /></button>
                   : <a className="btn btn--light btn--sm" href={a.url} target="_blank" rel="noreferrer"><Icon name="arrowUpRight" size={12} /></a>}
-                {canEdit && <button type="button" className="btn btn--ghost btn--sm" onClick={() => { if (window.confirm(`Remove ${a.name}? The file is deleted from Cloudinary too.`)) { removeAttachment(report.id, a.url); deleteMedia(publicIdOf(a.url)); } }} aria-label={`Remove ${a.name}`}><Icon name="x" size={12} /></button>}
+                {canEdit && <button type="button" className="btn btn--ghost btn--sm" onClick={() => { if (window.confirm(`Remove ${a.name}? The file is deleted from Cloudinary too.`)) { removeAttachment(report.id, a.url); deleteMedia(publicIdOf(a.url)); if (a.raw) deleteMedia(a.raw, 'raw'); } }} aria-label={`Remove ${a.name}`}><Icon name="x" size={12} /></button>}
               </div>
             ))}
             {attachMsg && <div className="muted" style={{ fontSize: '0.72rem' }}>{attachMsg}</div>}
@@ -475,7 +481,7 @@ function DetailDrawer({ report, previous, onClose, onDelete, onNote, canEdit }) 
           {report.kind === 'generated' && <button type="button" className="btn btn--sm" onClick={print}><Icon name="file" size={12} /> Print / PDF</button>}
         </div>
       </aside>
-      {reader && <PdfLightbox url={reader.url} pages={reader.pages} title={reader.title} onClose={() => setReader(null)} />}
+      {reader && <PdfLightbox url={reader.url} pages={reader.pages} title={reader.title} original={reader.original} onClose={() => setReader(null)} />}
     </>
   );
 }
@@ -504,8 +510,12 @@ function Reports() {
   const notify = (text, undo) => setToast({ text, undo, key: Date.now() });
   // Cloudinary files of deleted reports wait here until the undo toast is gone, then they are destroyed.
   const purge = useRef([]);
-  useEffect(() => { if (toast) return; const ids = purge.current; purge.current = []; ids.forEach((id) => deleteMedia(id)); }, [toast]);
-  const filesOf = (r) => [r.file && !r.file.external ? publicIdOf(r.file.url) : null, ...(r.attachments ?? []).map((a) => publicIdOf(a.url))].filter(Boolean);
+  useEffect(() => { if (toast) return; const ids = purge.current; purge.current = []; ids.forEach((id) => deleteMedia(id.id ?? id, id.type ?? 'image')); }, [toast]);
+  const filesOf = (r) => [
+    r.file && !r.file.external ? publicIdOf(r.file.url) : null,
+    r.file?.raw ? { id: r.file.raw, type: 'raw' } : null,
+    ...(r.attachments ?? []).flatMap((a) => [publicIdOf(a.url), a.raw ? { id: a.raw, type: 'raw' } : null]),
+  ].filter(Boolean);
 
   const metricsNow = useMemo(() => buildMetrics({ meta, klaviyo, homes, posts }), [meta, klaviyo, homes, posts]);
   const sources = sourcesOf({ meta, klaviyo, homes });
@@ -563,7 +573,7 @@ function Reports() {
     removeReport(r.id);
     setDrawer(null);
     purge.current = [...purge.current, ...ids];
-    notify(`Deleted “${r.title}”${ids.length ? ` and its ${ids.length === 1 ? 'file' : `${ids.length} files`}` : ''}.`, () => { purge.current = purge.current.filter((id) => !ids.includes(id)); restoreReports(before); });
+    notify(`Deleted “${r.title}”${ids.length ? ' and its files' : ''}.`, () => { purge.current = purge.current.filter((id) => !ids.includes(id)); restoreReports(before); });
   };
 
   const keyNumbers = (r) => ['email.bounceRate', 'social.igViews', 'social.igReach28', 'email.openRate'].map((k) => metricOf(r, k)).filter((mt) => mt && mt.value != null).slice(0, 3);
