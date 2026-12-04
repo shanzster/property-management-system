@@ -92,10 +92,33 @@ export function addLoomReport({ title, url, note = '', createdBy }) {
   });
 }
 
-/** The newest generated report, and the one before it for deltas. */
+const DAY = 86400000;
+
+/**
+ * The snapshot to read a report against for "this week vs last week": the newest
+ * generated snapshot taken at least 5 days before it, so two snapshots from the
+ * same week never compare against each other. When nothing is that old yet, the
+ * oldest snapshot before it (labelled by date in the UI, so it reads honestly).
+ * Null when it is the first snapshot.
+ */
+export function weekBefore(list, report) {
+  if (!report?.createdAt) return null;
+  const at = report.createdAt.getTime();
+  const earlier = list.filter((r) => r.kind === 'generated' && r.id !== report.id && (r.createdAt?.getTime() ?? 0) < at);
+  return earlier.find((r) => r.createdAt.getTime() <= at - 5 * DAY) ?? earlier[earlier.length - 1] ?? null;
+}
+
+/** The newest generated report ("this week") and the one a week before it ("last week"). */
 export function latestGenerated(list) {
-  const gen = list.filter((r) => r.kind === 'generated');
-  return { latest: gen[0] ?? null, previous: gen[1] ?? null };
+  const latest = list.find((r) => r.kind === 'generated') ?? null;
+  return { latest, previous: latest ? weekBefore(list, latest) : null };
+}
+
+/** Monday 00:00 of the week `d` falls in (the team's local clock). */
+export function weekStart(d = new Date()) {
+  const x = new Date(d); x.setHours(0, 0, 0, 0);
+  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+  return x;
 }
 
 export const metricOf = (report, key) => report?.metrics?.find((m) => m.key === key) ?? null;

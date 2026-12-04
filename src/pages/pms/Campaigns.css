@@ -121,6 +121,26 @@
 .cmp__x { margin-left: auto; }
 .cmp__kd { display: grid; grid-template-columns: auto 1fr auto; gap: 0.4rem; }
 
+/* ---------- progress log ---------- */
+
+.cmp__latest { display: flex; align-items: baseline; gap: 0.45rem; font-size: 0.74rem; padding: 0.4rem 0.55rem; border-radius: var(--cc-r-tile); background: color-mix(in srgb, var(--cc-beige) 70%, transparent); min-width: 0; }
+.cmp__latest__date { color: var(--cc-text-2); flex-shrink: 0; }
+.cmp__latest__text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmp__upform { display: grid; grid-template-columns: auto 1fr auto; gap: 0.4rem; margin-bottom: 0.55rem; }
+.cmp__log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; position: relative; }
+.cmp__log::before { content: ''; position: absolute; left: 5px; top: 10px; bottom: 10px; width: 1px; background: var(--cc-line); }
+.cmp__entry { display: grid; grid-template-columns: 118px minmax(0, 1fr) auto; gap: 0.5rem; align-items: start; padding: 0.35rem 0 0.35rem 1rem; font-size: 0.8rem; position: relative; }
+.cmp__entry::before { content: ''; position: absolute; left: 2px; top: 0.72rem; width: 7px; height: 7px; border-radius: 50%; background: var(--cc-muted); box-shadow: 0 0 0 2px var(--cc-paper); }
+.cmp__entry.is-today::before { background: var(--cc-yellow); }
+.cmp__entry__when { display: flex; flex-direction: column; line-height: 1.25; }
+.cmp__entry__date { color: var(--cc-text-2); }
+.cmp__entry.is-today .cmp__entry__date { color: var(--cc-text); font-weight: 600; }
+.cmp__entry__by { font-size: 0.66rem; }
+.cmp__entry__text { all: unset; cursor: text; line-height: 1.4; white-space: pre-wrap; word-break: break-word; border-radius: 4px; }
+.cmp__entry__text:hover { background: color-mix(in srgb, var(--cc-beige) 70%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cc-beige) 70%, transparent); }
+.cmp__entry__edit { height: 30px; padding: 0 0.45rem; font-size: 0.8rem; }
+@media (max-width: 560px) { .cmp__entry { grid-template-columns: 86px minmax(0, 1fr) auto; } .cmp__upform { grid-template-columns: 1fr auto; } .cmp__upform input[type='date'] { grid-column: 1 / -1; } }
+
 /* ---------- Idea dump ---------- */
 
 .cidea-form { display: grid; grid-template-columns: 1fr auto auto auto auto auto; gap: 0.45rem; align-items: center; margin-bottom: 0.9rem; }

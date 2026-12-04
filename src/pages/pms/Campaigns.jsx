@@ -16,7 +16,7 @@ import { memberFor } from '../../data/team';
 import { PROPS, STATUSES, STATUS, FORMATS } from '../../data/social';
 import { useSocialPosts } from '../../data/socialStore';
 import {
-  useCampaigns, useCampaignSync, addCampaign, updateCampaign, removeCampaign, addKpi, updateKpi, removeKpi, addKeyDate, removeKeyDate,
+  useCampaigns, useCampaignSync, addCampaign, updateCampaign, removeCampaign, addKpi, updateKpi, removeKpi, addKeyDate, removeKeyDate, addUpdate, updateUpdate, removeUpdate, todayStr,
   campaignPhase, campaignProgress, daysUntil, CAMPAIGN_STATUSES, CAMPAIGN_STATUS, CAMPAIGN_TONES, KPI_PRESETS,
 } from '../../data/campaignStore';
 import { useIdeas, addIdea, toggleIdea, removeIdea, ideaToTask, ideaToPost } from '../../data/ideaStore';
@@ -100,12 +100,40 @@ function CampaignCard({ c, posts, onOpen }) {
         {progress !== null && <span className="bar cmp__progress"><span className={`bar__fill bar__fill--${c.tone}`} style={{ width: `${Math.round(progress * 100)}%` }} /></span>}
       </div>
       <div className="cmp__kpis">{kpis.map((k) => <KpiTile key={k.id} k={k} />)}</div>
+      {c.updates?.[0] && (
+        <div className="cmp__latest">
+          <span className="tabular cmp__latest__date">{fmtDay(c.updates[0].date)}</span>
+          <span className="cmp__latest__text">{c.updates[0].text}</span>
+          {c.updates.length > 1 && <span className="muted">+{c.updates.length - 1}</span>}
+        </div>
+      )}
       <StatusBar posts={posts} />
       <div className="cmp__foot">
         <span className="muted">{posts.length} post{posts.length === 1 ? '' : 's'}{c.keyDates.length ? ` · ${c.keyDates.length} key date${c.keyDates.length === 1 ? '' : 's'}` : ''}</span>
         <Link to={calendarTo(c)} className="btn btn--ghost btn--sm"><Icon name="calendar" size={12} /> Calendar</Link>
       </div>
     </article>
+  );
+}
+
+/** One dated line of the progress log. Click the text to edit it in place. */
+function UpdateRow({ u, onEdit, onRemove }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(u.text);
+  useEffect(() => setText(u.text), [u.text]);
+  const today = u.date === todayStr();
+  const commit = () => { setEditing(false); if (text.trim() && text.trim() !== u.text) onEdit({ text: text.trim() }); else setText(u.text); };
+  return (
+    <li className={`cmp__entry ${today ? 'is-today' : ''}`}>
+      <span className="cmp__entry__when">
+        <span className="tabular cmp__entry__date">{today ? 'Today' : fmtDay(u.date, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
+        {u.by && <span className="muted cmp__entry__by">{u.by}</span>}
+      </span>
+      {editing
+        ? <input className="input cmp__entry__edit" value={text} autoFocus onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setText(u.text); setEditing(false); } }} aria-label="Edit update" />
+        : <button type="button" className="cmp__entry__text" onClick={() => setEditing(true)} title="Click to edit">{u.text}</button>}
+      <button type="button" className="btn btn--ghost btn--sm cmp__x" onClick={onRemove} aria-label="Remove update"><Icon name="x" size={11} /></button>
+    </li>
   );
 }
 
@@ -159,9 +187,10 @@ const tmpId = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.random().t
 
 function CampaignDrawer({ campaign, home, posts, pillars, me, onClose }) {
   const isNew = !campaign;
-  const [draft, setDraft] = useState(() => ({ name: '', objective: '', start: '', end: '', status: 'planning', tone: CAMPAIGN_TONES[0], budget: null, notes: '', kpis: [], keyDates: [] }));
+  const [draft, setDraft] = useState(() => ({ name: '', objective: '', start: '', end: '', status: 'planning', tone: CAMPAIGN_TONES[0], budget: null, notes: '', kpis: [], keyDates: [], updates: [] }));
   const c = campaign ?? draft;
   const [kd, setKd] = useState({ label: '', date: '' });
+  const [up, setUp] = useState({ text: '', date: todayStr() });
   const phase = isNew ? draft.status : campaignPhase(campaign);
   const st = CAMPAIGN_STATUS[phase];
 
@@ -192,6 +221,16 @@ function CampaignDrawer({ campaign, home, posts, pillars, me, onClose }) {
     setKd({ label: '', date: '' });
   };
   const keyRemove = (id) => (isNew ? setDraft((d) => ({ ...d, keyDates: d.keyDates.filter((k) => k.id !== id) })) : removeKeyDate(campaign.id, id));
+  const upAdd = (e) => {
+    e.preventDefault();
+    if (!up.text.trim()) return;
+    const entry = { id: tmpId('up'), date: up.date || todayStr(), text: up.text.trim(), by: me?.name ?? null, at: new Date().toISOString() };
+    if (isNew) setDraft((d) => ({ ...d, updates: [entry, ...(d.updates ?? [])].sort((a, b) => b.date.localeCompare(a.date)) }));
+    else addUpdate(campaign.id, { text: up.text, date: up.date, by: me?.name ?? null });
+    setUp({ text: '', date: todayStr() });
+  };
+  const upEdit = (id, patch) => (isNew ? setDraft((d) => ({ ...d, updates: (d.updates ?? []).map((u) => (u.id === id ? { ...u, ...patch } : u)) })) : updateUpdate(campaign.id, id, patch));
+  const upRemove = (id) => (isNew ? setDraft((d) => ({ ...d, updates: (d.updates ?? []).filter((u) => u.id !== id) })) : removeUpdate(campaign.id, id));
   const create = () => {
     const made = addCampaign({ ...draft, property: home, start: draft.start || null, end: draft.end || null, createdBy: me?.id ?? null });
     if (made) onClose(made.id);
@@ -248,6 +287,23 @@ function CampaignDrawer({ campaign, home, posts, pillars, me, onClose }) {
                   </span>
                 </div>
               </div>
+            )}
+          </section>
+
+          <section>
+            <div className="spread" style={{ marginBottom: '0.4rem' }}>
+              <span className="eyebrow">Progress &amp; updates</span>
+              <span className="muted" style={{ fontSize: '0.68rem' }}>{(c.updates ?? []).length ? `${c.updates.length} entr${c.updates.length === 1 ? 'y' : 'ies'} · newest first` : 'What got done, and when'}</span>
+            </div>
+            <form className="cmp__upform" onSubmit={upAdd}>
+              <input className="input" type="date" value={up.date} onChange={(e) => setUp((x) => ({ ...x, date: e.target.value }))} aria-label="Update date" />
+              <input className="input" value={up.text} onChange={(e) => setUp((x) => ({ ...x, text: e.target.value }))} placeholder="Today: sent the retargeting follow-up to past guests…" aria-label="Update" />
+              <button type="submit" className="btn btn--sm" disabled={!up.text.trim()}><Icon name="plus" size={12} strokeWidth={2.6} /> Log</button>
+            </form>
+            {(c.updates ?? []).length > 0 && (
+              <ol className="cmp__log">
+                {c.updates.map((u) => <UpdateRow key={u.id} u={u} onEdit={(p) => upEdit(u.id, p)} onRemove={() => upRemove(u.id)} />)}
+              </ol>
             )}
           </section>
 

@@ -6,4 +6,5 @@
 .rh-tile__delta { font-size: 0.66rem; color: var(--cc-muted); }
 .rh-tile__delta.is-good { color: var(--cc-green); }
 .rh-tile__delta.is-bad { color: var(--cc-red-text); }
+.rh-tile__last { color: var(--cc-muted); }
 @media (max-width: 560px) { .rh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

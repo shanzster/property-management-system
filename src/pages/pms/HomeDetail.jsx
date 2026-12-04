@@ -3,13 +3,15 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import Panel from '../../components/pms/Panel/Panel';
 import Icon from '../../components/pms/Icon/Icon';
 import { BRANDS, BRAND_LIST } from '../../data/brand';
+import { memberFor } from '../../data/team';
+import { useBrandLinks, useBrandLinkSync, addBrandLink, removeBrandLink, updateBrandLink, kindOf, KIND_LABEL } from '../../data/brandLinkStore';
 import { PROPERTIES } from '../../data/pms';
 import { PROFILES } from '../../data/ops';
 import { PLACES, seasonFor } from '../../data/places';
 import { useHomeLive } from '../../services/hospitable';
 import { useWeather, describeWeather, localTime } from '../../hooks/useWeather';
 import { fmtShort, money } from '../../utils/format';
-import { useMedia, thumbUrl, isVideo } from '../../services/media';
+import { useMedia, thumbUrl, isVideo, uploadMedia } from '../../services/media';
 import { useAuth } from '../../context/AuthContext';
 import CloudinaryMeter from '../../components/pms/CloudinaryMeter/CloudinaryMeter';
 import './brand-fonts.css';
@@ -211,6 +213,104 @@ function FloorPlan({ brand }) {
   );
 }
 
+/* ---------- shared with the CEOs: Claude artifacts, PDFs, links ---------- */
+
+const fmtBytes = (n) => (n == null ? '' : n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+const fmtDate = (d) => d?.toLocaleDateString([], { month: 'short', day: 'numeric' }) ?? '';
+const KIND_ICON = { artifact: 'sparkle', pdf: 'file', link: 'link' };
+const KIND_TONE = { artifact: 'lilac', pdf: 'coral', link: 'blue' };
+
+function SharedCard({ l, canEdit, open, onToggle, onRemove, onNote }) {
+  const [note, setNote] = useState(l.note ?? '');
+  useEffect(() => setNote(l.note ?? ''), [l.id, l.note]);
+  const previewable = l.kind === 'pdf';
+  return (
+    <article className={`hd-share ${open ? 'is-open' : ''}`}>
+      <div className="hd-share__head">
+        <span className={`hd-share__icon hd-share__icon--${l.kind}`}><Icon name={KIND_ICON[l.kind] ?? 'link'} size={15} /></span>
+        <div className="hd-share__main">
+          <a className="hd-share__title" href={l.url} target="_blank" rel="noreferrer">{l.title}</a>
+          <span className="hd-share__meta muted">{KIND_LABEL[l.kind] ?? 'Link'}{l.bytes ? ` · ${fmtBytes(l.bytes)}` : ''} · {fmtDate(l.createdAt)}{l.createdBy ? ` · ${l.createdBy}` : ''}</span>
+        </div>
+        <div className="hstack hd-share__tools">
+          {previewable && <button type="button" className="btn btn--light btn--sm" onClick={onToggle}>{open ? 'Hide' : 'Preview'}</button>}
+          <a className="btn btn--sm" href={l.url} target="_blank" rel="noreferrer"><Icon name="arrowUpRight" size={12} /> Open</a>
+          {canEdit && <button type="button" className="btn btn--ghost btn--sm" onClick={onRemove} aria-label={`Remove ${l.title}`}><Icon name="x" size={12} /></button>}
+        </div>
+      </div>
+      {canEdit
+        ? <input className="input hd-share__note" value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => { if (note !== (l.note ?? '')) onNote(note); }} placeholder="One line for Yash: what this is, what to look at" />
+        : l.note && <p className="hd-share__note-ro">{l.note}</p>}
+      {open && previewable && <iframe className="hd-share__frame" src={`${l.url}#toolbar=0&view=FitH`} title={l.title} />}
+    </article>
+  );
+}
+
+/** Links and PDFs Sean puts here for Yash and Khush: Claude artifacts, decks, brand docs. */
+function SharedLinks({ brand, me, canEdit }) {
+  const all = useBrandLinks();
+  const sync = useBrandLinkSync();
+  const list = all.filter((l) => l.property === brand.id);
+  const [form, setForm] = useState({ title: '', url: '', note: '' });
+  const [open, setOpen] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const fileRef = useRef(null);
+  const kind = form.url.trim() ? kindOf(form.url) : null;
+  const valid = /^https?:\/\//i.test(form.url.trim());
+
+  const add = (e) => {
+    e.preventDefault();
+    if (!valid) return;
+    const made = addBrandLink({ property: brand.id, title: form.title, url: form.url, note: form.note, createdBy: me?.name ?? null });
+    if (!made) return;
+    setForm({ title: '', url: '', note: '' });
+    setMsg(`Added “${made.title}”.`);
+  };
+  const onFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBusy(true); setMsg('');
+    try {
+      const up = await uploadMedia(file, `${brand.id}/shared`, { caption: form.title || file.name });
+      const made = addBrandLink({ property: brand.id, title: form.title || file.name.replace(/\.pdf$/i, ''), url: up.secure_url ?? up.url, kind: /pdf/i.test(file.type) || /\.pdf$/i.test(file.name) ? 'pdf' : 'link', note: form.note, bytes: file.size, createdBy: me?.name ?? null });
+      setForm({ title: '', url: '', note: '' });
+      setMsg(`Uploaded “${made?.title ?? file.name}”.`);
+    } catch (err) {
+      setMsg(err.message);
+    } finally {
+      setBusy(false);
+      e.target.value = '';
+    }
+  };
+
+  const sub = list.length
+    ? `${list.length} item${list.length === 1 ? '' : 's'} · ${sync.mode === 'firebase' && sync.status === 'live' ? 'shared live, Yash sees the same list' : 'saved on this device until Firebase connects'}`
+    : canEdit ? 'Paste a Claude artifact link or upload a PDF, and it shows here for Yash' : 'Nothing shared here yet';
+
+  return (
+    <Panel tone="white" title="Shared with the CEOs" sub={sub} className="hd-shared" action={<span className="chip chip--lilac"><Icon name="sparkle" size={11} /> For Yash</span>}>
+      {canEdit && (
+        <form className="hd-share__form" onSubmit={add}>
+          <input className="input" value={form.url} onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))} placeholder="https://claude.ai/public/artifacts/… or any link" aria-label="Link" />
+          <input className="input" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="Title, e.g. Winter campaign plan" aria-label="Title" />
+          <input className="input" value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} placeholder="Note for Yash (optional)" aria-label="Note" />
+          <div className="hstack hd-share__actions">
+            {kind && <span className={`chip chip--${KIND_TONE[kind]}`}>{KIND_LABEL[kind]}</span>}
+            <button type="submit" className="btn btn--sm" disabled={!valid}><Icon name="plus" size={12} strokeWidth={2.6} /> Add link</button>
+            <input ref={fileRef} type="file" accept="application/pdf,.pdf" hidden onChange={onFile} />
+            <button type="button" className="btn btn--light btn--sm" onClick={() => fileRef.current?.click()} disabled={busy}><Icon name="file" size={12} /> {busy ? 'Uploading…' : 'Upload PDF'}</button>
+          </div>
+        </form>
+      )}
+      {msg && <div className="muted" style={{ fontSize: '0.72rem', margin: '0 0 0.6rem' }}>{msg}</div>}
+      {list.length === 0
+        ? <div className="empty">{canEdit ? 'Nothing shared yet. Claude artifact links open in a new tab; PDFs can be previewed right here.' : 'Sean has not shared anything for this home yet.'}</div>
+        : <div className="hd-share__list">{list.map((l) => <SharedCard key={l.id} l={l} canEdit={canEdit} open={open === l.id} onToggle={() => setOpen(open === l.id ? null : l.id)} onRemove={() => { if (window.confirm(`Remove “${l.title}” from the shared list?`)) removeBrandLink(l.id); }} onNote={(note) => updateBrandLink(l.id, { note })} />)}</div>}
+    </Panel>
+  );
+}
+
 /** One home: brand kit, facts, photos, copy, and the house in 3D. */
 /** The home's Cloudinary folder when the API and keys are up; the sample frames otherwise. */
 function PhotoLibrary({ brand }) {
@@ -281,6 +381,8 @@ function HomeDetail() {
   const { id } = useParams();
   const { user } = useAuth();
   const ops = user?.role === 'ops'; // Kim: no photo library, the frames are Sean's to manage
+  const ceo = user?.role === 'ceo'; // Yash and Khush read the shared list; Sean curates it
+  const me = memberFor(user);
   const weather = useWeather();
   const hl = useHomeLive(id);
   const brand = BRANDS[id];
@@ -406,6 +508,8 @@ function HomeDetail() {
         </Panel>
         </div>
       </div>
+
+      <SharedLinks brand={brand} me={me} canEdit={!ceo && !ops} />
 
       {brand.assets && <Illustrations brand={brand} />}
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/pms/Icon/Icon';
 import Panel from '../../components/pms/Panel/Panel';
@@ -6,18 +6,96 @@ import ReportHighlights from '../../components/pms/ReportHighlights/ReportHighli
 import { useAuth } from '../../context/AuthContext';
 import { memberFor } from '../../data/team';
 import { useSocialPosts } from '../../data/socialStore';
-import { useReports, useReportSync, addGeneratedReport, addUploadedReport, addLoomReport, parseLoom, removeReport, updateReport, reportSnapshot, restoreReports, metricOf, deltaOf } from '../../data/reportStore';
+import { useReports, useReportSync, addGeneratedReport, addUploadedReport, addLoomReport, parseLoom, removeReport, updateReport, reportSnapshot, restoreReports, metricOf, weekBefore, latestGenerated, weekStart } from '../../data/reportStore';
 import { useMeta } from '../../services/meta';
 import { useKlaviyo } from '../../services/klaviyo';
 import { useHomesLive } from '../../services/hospitable';
 import { mediaConfig, uploadMedia } from '../../services/media';
-import { buildMetrics, sourcesOf, fmtMetric, fmtDelta, SECTIONS, LOWER_IS_BETTER } from '../../services/reportBuilder';
+import { buildMetrics, sourcesOf, fmtMetric, compareMetric, SECTIONS, HEADLINE_KEYS } from '../../services/reportBuilder';
 import './Reports.css';
 
 const fmtWhen = (d) => d?.toLocaleString([], { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) ?? '';
 const fmtDay = (d) => d?.toLocaleDateString([], { month: 'short', day: 'numeric' }) ?? '';
 const bytes = (n) => (n == null ? '' : n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const SOURCE_LABEL = { meta: 'Meta', klaviyo: 'Klaviyo', hospitable: 'Hospitable', calendar: 'Calendar', inbox: 'Inbox', sample: 'sample', off: 'off' };
+
+/** The change column, always filled: a signed delta (with % for counts), "no change", "new this week" or "—". */
+function Change({ mt, last, className = '' }) {
+  const c = compareMetric(mt, last);
+  const tone = c.good === true ? 'is-good' : c.good === false ? 'is-bad' : c.delta == null ? 'is-muted' : '';
+  return <span className={`rp-change ${tone} ${className}`}>{c.text}{c.rel && <small>{c.rel}</small>}</span>;
+}
+
+/** "This week · Dec 5" / "Last week · Nov 28" labels for a pair of snapshots. */
+const weekLabel = (r, fallback) => (r ? fmtDay(r.createdAt) : fallback);
+
+/** A snapshot taken this calendar week (Monday start) counts as "this week"; older ones are flagged. */
+const isThisWeek = (r) => r?.createdAt && r.createdAt >= weekStart();
+
+/* ---------- this week vs last week ---------- */
+
+function WeekCompare({ list, metricsNow, onOpen, onGenerate, canGenerate }) {
+  const [all, setAll] = useState(false);
+  const { latest, previous } = latestGenerated(list);
+  if (!latest) {
+    return (
+      <Panel tone="white" title="This week vs last week" sub="Every report reads against the snapshot from the week before">
+        <div className="empty">No snapshot yet. Generate one now, another next week, and this panel fills in with both weeks side by side.</div>
+      </Panel>
+    );
+  }
+  const stale = !isThisWeek(latest);
+  const rows = (all ? latest.metrics : HEADLINE_KEYS.map((k) => metricOf(latest, k)).filter(Boolean));
+  const sections = SECTIONS.map((sec) => ({ sec, items: rows.filter((mt) => mt.section === sec.id) })).filter((x) => x.items.length);
+  return (
+    <Panel tone="white" flush title="This week vs last week" sub={previous ? `${latest.title} · vs ${fmtDay(previous.createdAt)}` : `${latest.title} · first snapshot, nothing to compare yet`} action={
+      <div className="hstack" style={{ gap: '0.4rem' }}>
+        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setAll((v) => !v)}>{all ? 'Headline only' : 'All metrics'}</button>
+        <button type="button" className="btn btn--light btn--sm" onClick={() => onOpen(latest)}>Open</button>
+      </div>
+    }>
+      {stale && (
+        <div className="rp-stale">
+          <span><strong>Latest snapshot is from {fmtDay(latest.createdAt)}</strong>, not this week. {canGenerate ? 'Generate one so this week has its own numbers.' : 'Sean generates one each week.'}</span>
+          {canGenerate && <button type="button" className="btn btn--sm" onClick={onGenerate}><Icon name="sparkle" size={12} /> Generate</button>}
+        </div>
+      )}
+      <div className="table-wrap">
+        <table className="table rp-compare">
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th className="num">Last week<span className="sub">{weekLabel(previous, '—')}</span></th>
+              <th className="num">This week<span className="sub">{fmtDay(latest.createdAt)}</span></th>
+              <th className="num">Change</th>
+              {metricsNow && <th className="num">Live now</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {sections.map(({ sec, items }) => (
+              <Fragment key={sec.id}>
+                {all && <tr className="rp-compare__sec"><td colSpan={metricsNow ? 5 : 4}><span className={`chip chip--${sec.tone}`}>{sec.label}</span></td></tr>}
+                {items.map((mt) => {
+                  const last = previous ? metricOf(previous, mt.key) : null;
+                  const now = metricsNow?.find((x) => x.key === mt.key);
+                  return (
+                    <tr key={mt.key}>
+                      <td style={{ whiteSpace: 'normal', fontWeight: 400 }}>{mt.label}</td>
+                      <td className="num tabular muted">{fmtMetric(last)}</td>
+                      <td className="num tabular"><strong>{fmtMetric(mt)}</strong></td>
+                      <td className="num"><Change mt={mt} last={last} /></td>
+                      {metricsNow && <td className="num tabular muted">{fmtMetric(now)}</td>}
+                    </tr>
+                  );
+                })}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
+  );
+}
 
 /* ---------- a single-series line with hover ---------- */
 
@@ -193,7 +271,7 @@ function UploadDrawer({ onClose, onSave, me }) {
   );
 }
 
-function GenerateDrawer({ onClose, onSave, metrics, sources, me }) {
+function GenerateDrawer({ onClose, onSave, metrics, sources, me, lastWeek }) {
   const [title, setTitle] = useState(`Marketing report · ${new Date().toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}`);
   const [note, setNote] = useState('');
   const live = Object.values(sources).filter((s) => s === 'live').length;
@@ -217,14 +295,17 @@ function GenerateDrawer({ onClose, onSave, metrics, sources, me }) {
             {live < 3 && <div className="muted" style={{ fontSize: '0.72rem', marginTop: 6 }}>A source that is not live leaves its metrics empty in this report. Wait for it or start the API, then generate again.</div>}
           </div>
           <div className="block">
-            <div className="block__label">Preview · {filled} of {metrics.length} metrics have a value</div>
+            <div className="block__label">Preview · {filled} of {metrics.length} metrics have a value{lastWeek ? ` · vs last week (${fmtDay(lastWeek.createdAt)})` : ' · first snapshot, no last week yet'}</div>
             <ul className="rp-preview">
               {SECTIONS.map((s) => {
                 const rows = metrics.filter((x) => x.section === s.id);
                 return (
                   <li key={s.id}>
                     <span className={`chip chip--${s.tone}`}>{s.label}</span>
-                    <span className="rp-preview__vals">{rows.slice(0, 4).map((x) => <span key={x.key}><small>{x.label.split(' · ')[0]}</small><strong className="tabular">{fmtMetric(x)}</strong></span>)}</span>
+                    <span className="rp-preview__vals">{rows.slice(0, 4).map((x) => {
+                      const last = lastWeek ? metricOf(lastWeek, x.key) : null;
+                      return <span key={x.key}><small>{x.label.split(' · ')[0]}</small><strong className="tabular">{fmtMetric(x)}</strong>{lastWeek && <Change mt={x} last={last} className="rp-change--sm" />}</span>;
+                    })}</span>
                   </li>
                 );
               })}
@@ -246,8 +327,13 @@ function DetailDrawer({ report, previous, onClose, onDelete, onNote }) {
   useEffect(() => setNote(report.note ?? ''), [report.id, report.note]);
   const exportCsv = () => {
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rows = [['Section', 'Metric', 'Value', 'Formatted', 'Source', 'Change vs previous']];
-    report.metrics.forEach((mt) => rows.push([mt.section, mt.label, mt.value ?? '', fmtMetric(mt), mt.source, fmtDelta(mt, previous ? deltaOf(report, previous, mt.key) : null) ?? '']));
+    const lastLabel = previous ? `Last week (${fmtDay(previous.createdAt)})` : 'Last week';
+    const rows = [['Section', 'Metric', lastLabel, `This week (${fmtDay(report.createdAt)})`, 'Change', 'Change %', 'Raw value', 'Source']];
+    report.metrics.forEach((mt) => {
+      const last = previous ? metricOf(previous, mt.key) : null;
+      const c = compareMetric(mt, last);
+      rows.push([mt.section, mt.label, fmtMetric(last), fmtMetric(mt), c.text, c.rel ?? '', mt.value ?? '', mt.source]);
+    });
     const blob = new Blob([rows.map((r) => r.map(esc).join(',')).join('\n')], { type: 'text/csv' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${report.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.csv`; a.click(); URL.revokeObjectURL(a.href);
   };
@@ -258,9 +344,10 @@ function DetailDrawer({ report, previous, onClose, onDelete, onNote }) {
     const sections = SECTIONS.map((s) => {
       const rows = report.metrics.filter((x) => x.section === s.id);
       if (!rows.length) return '';
-      return `<h2>${s.label}</h2><table><thead><tr><th>Metric</th><th>Value</th><th>Change</th><th>Source</th></tr></thead><tbody>${rows.map((mt) => `<tr><td>${esc(mt.label)}</td><td class="n">${esc(fmtMetric(mt))}</td><td class="n">${esc(fmtDelta(mt, previous ? deltaOf(report, previous, mt.key) : null) ?? '')}</td><td>${esc(SOURCE_LABEL[mt.source] ?? mt.source)}</td></tr>`).join('')}</tbody></table>`;
+      const cell = (mt) => { const last = previous ? metricOf(previous, mt.key) : null; const c = compareMetric(mt, last); const cls = c.good === true ? 'good' : c.good === false ? 'bad' : 'mut'; return `<tr><td>${esc(mt.label)}</td><td class="n mut">${esc(fmtMetric(last))}</td><td class="n"><b>${esc(fmtMetric(mt))}</b></td><td class="n ${cls}">${esc(c.text)}${c.rel ? ` <small>${esc(c.rel)}</small>` : ''}</td><td>${esc(SOURCE_LABEL[mt.source] ?? mt.source)}</td></tr>`; };
+      return `<h2>${s.label}</h2><table><thead><tr><th>Metric</th><th class="n">Last week<br><small>${previous ? esc(fmtDay(previous.createdAt)) : '—'}</small></th><th class="n">This week<br><small>${esc(fmtDay(report.createdAt))}</small></th><th class="n">Change</th><th>Source</th></tr></thead><tbody>${rows.map(cell).join('')}</tbody></table>`;
     }).join('');
-    w.document.write(`<!doctype html><title>${esc(report.title)}</title><style>body{font:13px/1.45 Poppins,system-ui,sans-serif;color:#141414;margin:32px;max-width:760px}h1{font-size:22px;margin:0 0 4px}h2{font-size:14px;margin:22px 0 6px;text-transform:uppercase;letter-spacing:.06em;color:#55524C}p.meta{color:#8B867D;margin:0 0 12px}table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;border-bottom:1px solid #E3DCCF;text-align:left}th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#8B867D}.n{text-align:right;font-variant-numeric:tabular-nums}@media print{body{margin:0}}</style><h1>${esc(report.title)}</h1><p class="meta">Nirvana Stays · ${esc(fmtWhen(report.createdAt))}${previous ? ` · changes vs ${esc(fmtDay(previous.createdAt))}` : ''}</p>${report.note ? `<p>${esc(report.note)}</p>` : ''}${sections}`);
+    w.document.write(`<!doctype html><title>${esc(report.title)}</title><style>body{font:13px/1.45 Poppins,system-ui,sans-serif;color:#141414;margin:32px;max-width:760px}h1{font-size:22px;margin:0 0 4px}h2{font-size:14px;margin:22px 0 6px;text-transform:uppercase;letter-spacing:.06em;color:#55524C}p.meta{color:#8B867D;margin:0 0 12px}table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;border-bottom:1px solid #E3DCCF;text-align:left}th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#8B867D}th small{display:block;text-transform:none;letter-spacing:0;font-weight:400}.n{text-align:right;font-variant-numeric:tabular-nums}.mut{color:#8B867D}.good{color:#5F7A2E}.bad{color:#B4472F}td small{color:#8B867D}@media print{body{margin:0}}</style><h1>${esc(report.title)}</h1><p class="meta">Nirvana Stays · ${esc(fmtWhen(report.createdAt))} · ${previous ? `this week vs last week (${esc(fmtDay(previous.createdAt))})` : 'first snapshot, no last week to compare'}</p>${report.note ? `<p>${esc(report.note)}</p>` : ''}${sections}`);
     w.document.close();
     w.focus();
     setTimeout(() => w.print(), 300);
@@ -282,7 +369,13 @@ function DetailDrawer({ report, previous, onClose, onDelete, onNote }) {
             <>
               <div className="hstack">
                 {Object.entries(report.sources ?? {}).map(([k, v]) => <span key={k} className={`chip ${v === 'live' ? 'chip--green' : 'chip--coral'}`}>{SOURCE_LABEL[k]} · {v}</span>)}
-                {previous && <span className="chip chip--white">Changes vs {fmtDay(previous.createdAt)}</span>}
+                <span className="chip chip--white">{previous ? `This week vs last week · ${fmtDay(previous.createdAt)}` : 'First snapshot · no last week yet'}</span>
+              </div>
+              <div className="rp-metric rp-metric--head">
+                <span />
+                <span className="rp-metric__last">Last week<small>{weekLabel(previous, '—')}</small></span>
+                <span className="rp-metric__value">This week<small>{fmtDay(report.createdAt)}</small></span>
+                <span className="rp-metric__delta">Change</span>
               </div>
               {SECTIONS.map((s) => {
                 const rows = report.metrics.filter((x) => x.section === s.id);
@@ -292,13 +385,13 @@ function DetailDrawer({ report, previous, onClose, onDelete, onNote }) {
                     <div className="rp-section__head"><span className={`chip chip--${s.tone}`}>{s.label}</span></div>
                     <ul className="rp-metrics">
                       {rows.map((mt) => {
-                        const d = previous ? deltaOf(report, previous, mt.key) : null;
-                        const good = d == null || d === 0 ? null : (LOWER_IS_BETTER.has(mt.key) ? d < 0 : d > 0);
+                        const last = previous ? metricOf(previous, mt.key) : null;
                         return (
                           <li key={mt.key} className="rp-metric">
                             <span className="rp-metric__label">{mt.label}{mt.note && <small>{mt.note}</small>}</span>
+                            <span className="rp-metric__last tabular">{fmtMetric(last)}</span>
                             <span className="rp-metric__value tabular">{fmtMetric(mt)}{mt.value == null && <small className="muted"> {SOURCE_LABEL[mt.source] ?? mt.source}</small>}</span>
-                            <span className={`rp-metric__delta ${good === true ? 'is-good' : good === false ? 'is-bad' : ''}`}>{d != null && d !== 0 ? fmtDelta(mt, d) : ''}</span>
+                            <Change mt={mt} last={last} className="rp-metric__delta" />
                           </li>
                         );
                       })}
@@ -359,7 +452,8 @@ function Reports() {
   const playing = openLoom === 'none' ? null : openLoom ?? looms[0]?.id ?? null;
   const shown = list.filter((r) => filter === 'all' || r.kind === filter);
   const openReport = typeof drawer === 'object' && drawer ? list.find((r) => r.id === drawer.id) : null;
-  const previousOf = (r) => generated[generated.findIndex((x) => x.id === r.id) + 1] ?? null;
+  const previousOf = (r) => weekBefore(list, r);
+  const lastWeekForNow = latestGenerated(list).latest; // what a snapshot taken now reads against
 
   const trendOptions = useMemo(() => {
     const keys = new Map();
@@ -401,7 +495,7 @@ function Reports() {
       <div className="page-head">
         <div>
           <h1 className="page-head__title">Reports</h1>
-          <p className="page-head__lede">Generate a snapshot of the live numbers (bounce rate, social views, reach, open rate, occupancy, posts, inbox) or upload a report someone made. Snapshots build a trend over time, and the latest one shows on the dashboard.</p>
+          <p className="page-head__lede">Generate a snapshot of the live numbers (bounce rate, social views, reach, open rate, occupancy, posts, inbox) or upload a report someone made. Every report reads this week against last week, side by side, and the latest one shows on the dashboard.</p>
         </div>
         <div className="page-head__tools">
           <div className="seg">{[['all', 'All'], ['generated', 'Generated'], ['upload', 'Uploaded'], ['loom', 'Loom']].map(([k, l]) => <button type="button" key={k} className={`seg__btn ${filter === k ? 'is-active' : ''}`} onClick={() => setFilter(k)}>{l}</button>)}</div>
@@ -413,6 +507,8 @@ function Reports() {
 
       <div className="rp-layout">
         <div className="stack">
+          <WeekCompare list={list} metricsNow={metricsNow} onOpen={(r) => setDrawer({ id: r.id })} onGenerate={() => setDrawer('generate')} canGenerate={!ceo} />
+
           <ReportHighlights tone="white" />
 
           <Panel tone="white" title="Loom walkthroughs" sub={looms.length ? `${looms.length} video${looms.length === 1 ? '' : 's'} · play here, no Loom account needed to watch` : 'Paste a Loom link and it plays right here'} action={ceo ? null : <button type="button" className="btn btn--light btn--sm" onClick={() => setDrawer('loom')}><Icon name="plus" size={12} strokeWidth={2.6} /> Add Loom</button>}>
@@ -433,7 +529,7 @@ function Reports() {
                       <td><span className={`chip ${r.kind === 'generated' ? 'chip--green' : r.kind === 'loom' ? 'chip--pink' : 'chip--blue'}`}>{r.kind === 'generated' ? 'Snapshot' : r.kind === 'loom' ? 'Loom' : r.file?.external ? 'Link' : 'File'}</span></td>
                       <td style={{ fontWeight: 400 }}>
                         {r.kind === 'generated'
-                          ? <span className="rp-keys">{keyNumbers(r).map((mt) => <span key={mt.key}><strong className="tabular">{fmtMetric(mt)}</strong><small>{mt.label.split(' · ')[0]}</small></span>)}{keyNumbers(r).length === 0 && <span className="muted">no live sources at the time</span>}</span>
+                          ? <span className="rp-keys">{keyNumbers(r).map((mt) => { const prev = previousOf(r); return <span key={mt.key}><strong className="tabular">{fmtMetric(mt)}</strong><small>{mt.label.split(' · ')[0]}</small>{prev && <Change mt={mt} last={metricOf(prev, mt.key)} className="rp-change--sm" />}</span>; })}{keyNumbers(r).length === 0 && <span className="muted">no live sources at the time</span>}</span>
                           : r.kind === 'loom' ? <span className="muted">video walkthrough</span>
                           : <span className="muted">{r.period || r.file?.name || '—'}{r.file?.bytes ? ` · ${bytes(r.file.bytes)}` : ''}</span>}
                       </td>
@@ -468,25 +564,25 @@ function Reports() {
             {trendMetric && <Trend points={trendPoints} fmt={(v) => fmtMetric({ ...trendMetric, value: v })} />}
           </Panel>
 
-          <Panel tone="beige" title="Right now" sub="What a snapshot would record this minute">
+          <Panel tone="beige" title="Right now" sub={lastWeekForNow ? `Live, with the change since ${fmtDay(lastWeekForNow.createdAt)}` : 'What a snapshot would record this minute'}>
             <div className="hstack" style={{ marginBottom: '0.6rem' }}>
               {Object.entries(sources).map(([k, v]) => <span key={k} className={`chip ${v === 'live' ? 'chip--green' : v === 'loading' ? 'chip--yellow' : 'chip--coral'}`}>{SOURCE_LABEL[k]} · {v}</span>)}
             </div>
             <ul className="rp-now">
-              {['email.bounceRate', 'social.igViews', 'social.igReach28', 'social.igFollowers', 'email.openRate', 'inbox.open'].map((k) => { const mt = metricsNow.find((x) => x.key === k); return mt ? <li key={k}><span>{mt.label}</span><strong className="tabular">{fmtMetric(mt)}</strong></li> : null; })}
+              {['email.bounceRate', 'social.igViews', 'social.igReach28', 'social.igFollowers', 'email.openRate', 'inbox.open'].map((k) => { const mt = metricsNow.find((x) => x.key === k); if (!mt) return null; const last = lastWeekForNow ? metricOf(lastWeekForNow, k) : null; return <li key={k}><span>{mt.label}</span><span className="rp-now__vals"><strong className="tabular">{fmtMetric(mt)}</strong>{lastWeekForNow && <Change mt={mt} last={last} className="rp-change--sm" />}</span></li>; })}
             </ul>
             {sources.meta !== 'live' && <div className="muted" style={{ fontSize: '0.72rem', marginTop: 6 }}>{meta.note || 'Meta is not live; social and inbox metrics will be empty.'}</div>}
           </Panel>
 
           <Panel tone="beige" title="Where this shows">
-            <p className="muted" style={{ fontSize: '0.78rem', lineHeight: 1.5, margin: 0 }}>The newest snapshot&apos;s headline numbers sit on the <Link to="/pms" className="link">dashboard</Link> as a &ldquo;Latest report&rdquo; panel, with the change since the snapshot before. Generate one a week and the trend line here fills in.</p>
+            <p className="muted" style={{ fontSize: '0.78rem', lineHeight: 1.5, margin: 0 }}>The newest snapshot&apos;s headline numbers sit on the <Link to="/pms" className="link">dashboard</Link> as a &ldquo;Latest report&rdquo; panel, this week next to last week with the change. Generate one a week, same day each week, and the comparison stays fair.</p>
           </Panel>
         </aside>
       </div>
 
       {drawer === 'upload' && <UploadDrawer me={me} onClose={() => setDrawer(null)} onSave={upload} />}
       {drawer === 'loom' && <LoomDrawer me={me} onClose={() => setDrawer(null)} onSave={addLoom} />}
-      {drawer === 'generate' && <GenerateDrawer me={me} metrics={metricsNow} sources={sources} onClose={() => setDrawer(null)} onSave={generate} />}
+      {drawer === 'generate' && <GenerateDrawer me={me} metrics={metricsNow} sources={sources} lastWeek={lastWeekForNow} onClose={() => setDrawer(null)} onSave={generate} />}
       {openReport && <DetailDrawer report={openReport} previous={openReport.kind === 'generated' ? previousOf(openReport) : null} onClose={() => setDrawer(null)} onDelete={ceo ? null : remove} onNote={(r, note) => { updateReport(r.id, { note }); notify('Note saved.'); }} />}
       {toast && <div className="rp-toast" role="status" key={toast.key}><span>{toast.text}</span>{toast.undo && <button type="button" onClick={() => { toast.undo(); setToast(null); }}>Undo</button>}</div>}
     </div>

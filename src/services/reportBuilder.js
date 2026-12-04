@@ -133,5 +133,32 @@ export function fmtDelta(mt, delta) {
   }
 }
 
+/**
+ * Relative change for counts and money ("+12%"), null for rates (their delta is
+ * already in points) and when the base is missing or zero.
+ */
+export function fmtRelative(mt, delta, base) {
+  if (!mt || delta == null || typeof base !== 'number' || base === 0 || mt.fmt === 'pct' || mt.fmt === 'ratio') return null;
+  const r = delta / Math.abs(base);
+  if (!Number.isFinite(r)) return null;
+  const sign = r > 0 ? '+' : r < 0 ? '−' : '';
+  return `${sign}${(Math.abs(r) * 100).toFixed(Math.abs(r) < 0.1 ? 1 : 0)}%`;
+}
+
+/**
+ * One metric read against last week: { delta, good, text, rel }.
+ * Always gives a text, so a comparison column is never blank:
+ * "no change", "new this week" (no value last week), "—" (no value this week).
+ */
+export function compareMetric(mt, last) {
+  const a = mt?.value; const b = last?.value;
+  if (typeof a !== 'number') return { delta: null, good: null, text: '—', rel: null };
+  if (typeof b !== 'number') return { delta: null, good: null, text: 'new this week', rel: null };
+  const delta = a - b;
+  if (delta === 0) return { delta: 0, good: null, text: 'no change', rel: null };
+  const good = LOWER_IS_BETTER.has(mt.key) ? delta < 0 : delta > 0;
+  return { delta, good, text: fmtDelta(mt, delta), rel: fmtRelative(mt, delta, b) };
+}
+
 /** Lower is better for these; the delta chip flips its colour. */
 export const LOWER_IS_BETTER = new Set(['email.bounceRate', 'email.unsubRate', 'email.spamRate', 'email.unsubscribes', 'inbox.open', 'inbox.overSla']);

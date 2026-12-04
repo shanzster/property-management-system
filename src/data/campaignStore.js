@@ -6,7 +6,8 @@
  * the import's Goal column lands on the right campaign.
  *
  * A campaign carries its goal (one sentence), dates, a colour, KPIs
- * ({ id, label, target, actual, unit }) that Sean updates by hand, key dates
+ * ({ id, label, target, actual, unit }) that Sean updates by hand, key dates,
+ * a dated progress log (`updates`: "Dec 5 · sent the retargeting follow-up")
  * and notes. Phase (planning / live / done) follows the dates unless marked
  * done.
  */
@@ -31,7 +32,8 @@ export const KPI_PRESETS = [
 ];
 
 const toISO = (d) => (d instanceof Date ? d.toISOString() : d ?? null);
-const serialize = (c) => ({ ...c, createdAt: toISO(c.createdAt), keyDates: c.keyDates ?? [], kpis: c.kpis ?? [] });
+const serialize = (c) => ({ ...c, createdAt: toISO(c.createdAt), keyDates: c.keyDates ?? [], kpis: c.kpis ?? [], updates: c.updates ?? [] });
+const newestFirst = (a, b) => b.date.localeCompare(a.date) || (b.at ?? '').localeCompare(a.at ?? '');
 const hydrate = (c) => ({
   ...c,
   property: c.property ?? 'a22',
@@ -43,6 +45,7 @@ const hydrate = (c) => ({
   start: c.start ?? null,
   end: c.end ?? null,
   keyDates: c.keyDates ?? [],
+  updates: (c.updates ?? []).map((u) => ({ ...u, by: u.by ?? null, at: u.at ?? null })).sort(newestFirst),
   kpis: (c.kpis ?? []).map((k) => ({ ...k, target: k.target ?? null, actual: k.actual ?? 0, unit: k.unit ?? '' })),
   createdAt: c.createdAt ? new Date(c.createdAt) : null,
 });
@@ -55,7 +58,7 @@ export const campaigns = createStore({ col: 'campaigns', key: 'nirvana:campaigns
 export const useCampaigns = campaigns.use;
 export const useCampaignSync = campaigns.useSync;
 
-export function addCampaign({ name, property = 'a22', tone, objective = '', start = null, end = null, status = 'planning', notes = '', budget = null, kpis = [], keyDates = [], createdBy = null }) {
+export function addCampaign({ name, property = 'a22', tone, objective = '', start = null, end = null, status = 'planning', notes = '', budget = null, kpis = [], keyDates = [], updates = [], createdBy = null }) {
   const n = (name ?? '').trim();
   if (!n) return null;
   const used = campaigns.get().map((c) => c.tone);
@@ -63,7 +66,7 @@ export function addCampaign({ name, property = 'a22', tone, objective = '', star
   return campaigns.set({
     id: newId('cmp'), name: n, property, tone: pick, objective, start, end, status, notes, budget,
     kpis: kpis.map((k) => ({ id: newId('kpi'), label: k.label, target: k.target ?? null, actual: k.actual ?? 0, unit: k.unit ?? '' })),
-    keyDates, createdBy, createdAt: new Date(),
+    keyDates, updates: [...updates].sort(newestFirst), createdBy, createdAt: new Date(),
   });
 }
 
@@ -91,7 +94,21 @@ export function removeKeyDate(id, keyDateId) {
   return campaigns.update(id, (c) => ({ keyDates: (c.keyDates ?? []).filter((k) => k.id !== keyDateId) }));
 }
 
-const todayStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** One line of progress on a given day: "Sent the retargeting follow-up to past guests". */
+export function addUpdate(id, { text, date, by = null }) {
+  const t = (text ?? '').trim();
+  if (!t) return null;
+  const entry = { id: newId('up'), date: date || todayStr(), text: t, by, at: new Date().toISOString() };
+  return campaigns.update(id, (c) => ({ updates: [entry, ...(c.updates ?? [])].sort(newestFirst) }));
+}
+export function updateUpdate(id, updateId, patch) {
+  return campaigns.update(id, (c) => ({ updates: (c.updates ?? []).map((u) => (u.id === updateId ? { ...u, ...patch } : u)).sort(newestFirst) }));
+}
+export function removeUpdate(id, updateId) {
+  return campaigns.update(id, (c) => ({ updates: (c.updates ?? []).filter((u) => u.id !== updateId) }));
+}
+
+export const todayStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** Where a campaign is today, from its dates: before start = planning, between = live, after end = done. An explicit "done" wins. */
 export function campaignPhase(c, today = new Date()) {
