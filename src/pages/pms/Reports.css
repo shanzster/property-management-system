@@ -11,6 +11,8 @@
 .rp-keys > span { display: flex; flex-direction: column; line-height: 1.2; }
 .rp-keys strong { font-weight: 600; font-size: 0.84rem; }
 .rp-keys small { font-size: 0.62rem; color: var(--cc-muted); }
+.rp-row__del { margin-left: 0.25rem; }
+.rp-table td.num { white-space: nowrap; }
 .rp-store { font-size: 0.72rem; display: flex; align-items: center; gap: 0.9rem; padding: 0.7rem 1rem; border-top: 1px solid var(--cc-line); }
 
 /* ---------- drawer sections ---------- */

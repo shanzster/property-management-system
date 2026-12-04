@@ -10,7 +10,7 @@ import { useReports, useReportSync, addGeneratedReport, addUploadedReport, addLo
 import { useMeta } from '../../services/meta';
 import { useKlaviyo } from '../../services/klaviyo';
 import { useHomesLive } from '../../services/hospitable';
-import { mediaConfig, uploadMedia } from '../../services/media';
+import { mediaConfig, uploadMedia, deleteMedia, publicIdOf } from '../../services/media';
 import PdfPages from '../../components/pms/PdfPages/PdfPages';
 import { buildMetrics, sourcesOf, fmtMetric, compareMetric, SECTIONS, HEADLINE_KEYS } from '../../services/reportBuilder';
 import './Reports.css';
@@ -454,7 +454,7 @@ function DetailDrawer({ report, previous, onClose, onDelete, onNote, canEdit }) 
                 <span className="row__main"><span className="row__title">{a.name}</span><span className="row__meta">{isPdf(a) ? 'PDF' : a.type ?? 'file'}{a.bytes ? ` · ${bytes(a.bytes)}` : ''}</span></span>
                 {isPdf(a) && <button type="button" className="btn btn--light btn--sm" onClick={() => setPreview(showing === a.url ? null : a.url)}>{showing === a.url ? 'Showing' : 'Preview'}</button>}
                 <a className="btn btn--light btn--sm" href={a.url} target="_blank" rel="noreferrer"><Icon name="arrowUpRight" size={12} /></a>
-                {canEdit && <button type="button" className="btn btn--ghost btn--sm" onClick={() => removeAttachment(report.id, a.url)} aria-label={`Remove ${a.name}`}><Icon name="x" size={12} /></button>}
+                {canEdit && <button type="button" className="btn btn--ghost btn--sm" onClick={() => { if (window.confirm(`Remove ${a.name}? The file is deleted from Cloudinary too.`)) { removeAttachment(report.id, a.url); deleteMedia(publicIdOf(a.url)); } }} aria-label={`Remove ${a.name}`}><Icon name="x" size={12} /></button>}
               </div>
             ))}
             {attachMsg && <div className="muted" style={{ fontSize: '0.72rem' }}>{attachMsg}</div>}
@@ -495,6 +495,10 @@ function Reports() {
   const [toast, setToast] = useState(null);
   useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => setToast(null), 6000); return () => clearTimeout(t); }, [toast]);
   const notify = (text, undo) => setToast({ text, undo, key: Date.now() });
+  // Cloudinary files of deleted reports wait here until the undo toast is gone, then they are destroyed.
+  const purge = useRef([]);
+  useEffect(() => { if (toast) return; const ids = purge.current; purge.current = []; ids.forEach((id) => deleteMedia(id)); }, [toast]);
+  const filesOf = (r) => [r.file && !r.file.external ? publicIdOf(r.file.url) : null, ...(r.attachments ?? []).map((a) => publicIdOf(a.url))].filter(Boolean);
 
   const metricsNow = useMemo(() => buildMetrics({ meta, klaviyo, homes, posts }), [meta, klaviyo, homes, posts]);
   const sources = sourcesOf({ meta, klaviyo, homes });
@@ -548,9 +552,11 @@ function Reports() {
   };
   const remove = (r) => {
     const before = reportSnapshot();
+    const ids = filesOf(r);
     removeReport(r.id);
     setDrawer(null);
-    notify(`Deleted “${r.title}”.`, () => restoreReports(before));
+    purge.current = [...purge.current, ...ids];
+    notify(`Deleted “${r.title}”${ids.length ? ` and its ${ids.length === 1 ? 'file' : `${ids.length} files`}` : ''}.`, () => { purge.current = purge.current.filter((id) => !ids.includes(id)); restoreReports(before); });
   };
 
   const keyNumbers = (r) => ['email.bounceRate', 'social.igViews', 'social.igReach28', 'email.openRate'].map((k) => metricOf(r, k)).filter((mt) => mt && mt.value != null).slice(0, 3);
@@ -613,6 +619,7 @@ function Reports() {
                         {r.kind === 'upload' && r.file?.url && <a className="btn btn--light btn--sm" href={r.file.url} target="_blank" rel="noreferrer">Open</a>}
                         {r.kind === 'loom' && <button type="button" className="btn btn--light btn--sm" onClick={() => { setOpenLoom(r.id); document.querySelector('.rp-looms')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>Play</button>}
                         {r.kind === 'generated' && <button type="button" className="btn btn--light btn--sm" onClick={() => setDrawer({ id: r.id })}>View</button>}
+                        {!ceo && <button type="button" className="btn btn--ghost btn--sm rp-row__del" onClick={() => remove(r)} aria-label={`Delete ${r.title}`} title="Delete (undo for 6 seconds)"><Icon name="x" size={12} /></button>}
                       </td>
                     </tr>
                     </Fragment>

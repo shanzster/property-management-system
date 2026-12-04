@@ -41,6 +41,15 @@ export async function deleteMedia(publicId) {
   }
 }
 
+/** The public id ("nirvana/reports/abc123") of a Cloudinary delivery URL, or null for other hosts. */
+export function publicIdOf(url) {
+  const m = /res\.cloudinary\.com\/[^/]+\/(?:image|video|raw)\/upload\/(.+)$/.exec(url ?? '');
+  if (!m) return null;
+  const segs = m[1].split(/[?#]/)[0].split('/');
+  while (segs.length > 1 && (/^v\d+$/.test(segs[0]) || segs[0].includes(',') || /^[a-z]{1,3}_[^/]+$/.test(segs[0]))) segs.shift();
+  return segs.join('/').replace(/\.[a-z0-9]+$/i, '') || null;
+}
+
 /** Upload one file into a home's folder. Returns the Cloudinary resource. */
 export async function uploadMedia(file, folder, { caption } = {}) {
   const sig = await call('/api/media/sign', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder, caption }) });
