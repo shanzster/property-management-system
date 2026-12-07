@@ -47,7 +47,7 @@ That matches "open the website and it loads". No 24-hour processes.
    CHAT_DIGEST_TZ=America/New_York
    VAPID_PUBLIC_KEY              (push notifications; same pair as the local .env)
    VAPID_PRIVATE_KEY
-   VAPID_SUBJECT=mailto:hello@nirvanastays.com
+   VAPID_SUBJECT=mailto:onemancreatives.co@gmail.com
    ```
    The quick way is Settings → Environment Variables → Import .env and pick your local `.env`. Leave `VITE_API_BASE` blank on Vercel (the API is the same origin) and ignore `API_PORT` there. A blank value is fine for anything marked blank above.
 

@@ -2,18 +2,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Icon from '../../components/pms/Icon/Icon';
 import Panel from '../../components/pms/Panel/Panel';
-import MiniCalendar from '../../components/pms/MiniCalendar/MiniCalendar';
 import { useAuth } from '../../context/AuthContext';
 import {
   addDays, at, fmtDate, fmtTime12, isSameDay, minutesOf, monthGrid, weekDays, WEEKDAYS_MED,
 } from '../../utils/dates';
 import {
-  PLATFORMS, PLATFORM, STATUSES, STATUS, FORMATS, PROPS, CADENCE, SOCIAL_HOURS, CHECKLIST_BRAND, postsOn,
+  PLATFORMS, PLATFORM, STATUSES, STATUS, FORMATS, PROPS, CADENCE, SOCIAL_HOURS, CHECKLIST_BRAND,
 } from '../../data/social';
 import {
   useSocialPosts, useSocialSync, addPost, updatePost, setStatus as storeSetStatus, movePost, removePost, duplicatePost,
-  snapshot, restore, clearPosts, campaignsOf, importPosts,
-  sendForReview, decidePost, addComment, removeComment, addLink, removeLink, markPublished, awaitingApproval,
+  snapshot, restore, campaignsOf, importPosts,
+  sendForReview, decidePost, addComment, removeComment, addLink, removeLink, markPublished,
   ensureShareKey, shareUrl,
 } from '../../data/socialStore';
 import { isCeo } from '../../data/roles';
@@ -718,7 +717,6 @@ function SocialCalendar() {
   const toView = (p) => ({ ...p, start: wallClock(p.start, viewZone), real: p.start });
   const fromView = (wall) => fromWallClock(wall, viewZone);
   const scopedView = useMemo(() => scoped.map(toView), [scoped, viewZone]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [statusFilter, setStatusFilter] = useState(null);
   const campaignFilter = params.get('campaign') || null;
   const campaignNames = useCampaigns().map((c) => c.name);
   const [openId, setOpenId] = useState(null);
@@ -739,8 +737,8 @@ function SocialCalendar() {
   const notify = (text, undo) => setToast({ text, undo, key: Date.now() });
 
   const visible = useMemo(
-    () => scopedView.filter((p) => enabled[p.platform] && (!statusFilter || p.status === statusFilter) && (!campaignFilter || p.campaign === campaignFilter)),
-    [scopedView, enabled, statusFilter, campaignFilter]
+    () => scopedView.filter((p) => enabled[p.platform] && (!campaignFilter || p.campaign === campaignFilter)),
+    [scopedView, enabled, campaignFilter]
   );
 
   const days = weekDays(anchor);
@@ -750,9 +748,6 @@ function SocialCalendar() {
     return { ...pl, n, target: CADENCE[pl.id], gap: Math.max(0, CADENCE[pl.id] - n) };
   });
   const gaps = perPlatform.reduce((s, p) => s + p.gap, 0);
-  const statusCounts = STATUSES.map((s) => ({ ...s, n: scoped.filter((p) => p.status === s.id).length }));
-  const waiting = awaitingApproval(scoped);
-  const declined = scoped.filter((p) => p.status === 'declined');
   const owners = useMemo(() => [...new Set([user?.name, 'Sean', 'Kim', ...posts.map((p) => p.owner)].filter(Boolean))], [posts, user]);
 
   const move = (dir) => {
@@ -874,12 +869,6 @@ function SocialCalendar() {
     }
   };
   const postSystemPublished = (post, patch) => markPublished(post.id, patch.permalink, me);
-  const clearAll = () => {
-    const before = snapshot();
-    clearPosts();
-    setOpenId(null);
-    notify(`Cleared ${before.length} posts.`, () => restore(before));
-  };
   const importSheet = async (file) => {
     if (!file) return;
     const before = snapshot();
@@ -900,15 +889,6 @@ function SocialCalendar() {
     <div className="page page--left-rail soc">
       {/* ---------- Left rail ---------- */}
       <aside className="page__rail">
-        <Panel tone="beige">
-          <MiniCalendar
-            value={anchor}
-            onChange={(d) => setAnchor(d)}
-            hasEvents={(d) => { const ps = postsOn(d, posts); return ps.length ? PLATFORM[ps[0].platform].tone === 'ink' ? true : PLATFORM[ps[0].platform].tone : false; }}
-            showWeeks={false}
-          />
-        </Panel>
-
         <Panel tone="white" title="Platforms" action={<span className="muted" style={{ fontSize: '0.72rem' }}>Show / hide</span>}>
           {perPlatform.map((pl) => (
             <button type="button" key={pl.id} className={`check ${enabled[pl.id] ? 'is-on' : ''}`} onClick={() => setEnabled((e) => ({ ...e, [pl.id]: !e[pl.id] }))}>
@@ -921,45 +901,11 @@ function SocialCalendar() {
           <div className="muted" style={{ fontSize: '0.68rem', marginTop: '0.5rem' }}>Count is this week&apos;s planned posts against the cadence target in Settings.</div>
         </Panel>
 
-        <Panel tone="white" title="Pipeline" action={statusFilter ? <button type="button" className="btn btn--ghost btn--sm" onClick={() => setStatusFilter(null)}>Clear</button> : <span className="muted" style={{ fontSize: '0.72rem' }}>Click to filter</span>}>
-          {statusCounts.map((s) => (
-            <button type="button" key={s.id} className={`check ${statusFilter === s.id ? 'is-on' : ''}`} onClick={() => setStatusFilter((f) => (f === s.id ? null : s.id))}>
-              <span className="check__box">{statusFilter === s.id && <Icon name="check" size={11} strokeWidth={3} />}</span>
-              <span className={`dot ${s.tone ? `dot--${s.tone}` : ''}`} />
-              <span className="check__label">{s.label}</span>
-              <span className="check__count">{s.n}</span>
-            </button>
-          ))}
-          <div className="soc-store muted">
-            <span>
-              <span className={`dot ${sync.status === 'live' ? 'dot--green' : sync.status === 'error' ? 'dot--coral' : sync.status === 'connecting' ? 'dot--yellow' : ''}`} />{' '}
-              {posts.length} posts ·{' '}
-              {sync.mode === 'local' && 'saved on this device'}
-              {sync.mode === 'firebase' && sync.status === 'live' && `shared via Firebase (${sync.project})`}
-              {sync.mode === 'firebase' && sync.status === 'connecting' && 'connecting to Firebase…'}
-              {sync.mode === 'firebase' && sync.status === 'error' && 'saved on this device'}
-              {sync.note && <> · {sync.note}</>}
-            </span>
-            {posts.length > 0 && !ceo && <button type="button" className="link" onClick={clearAll}>Clear all</button>}
+        {sync.mode === 'firebase' && sync.status !== 'live' && (
+          <div className="muted" style={{ fontSize: '0.7rem', padding: '0 0.25rem' }}>
+            <span className={`dot ${sync.status === 'error' ? 'dot--coral' : 'dot--yellow'}`} /> {sync.status === 'connecting' ? 'Connecting to Firebase…' : `Saved on this device. ${sync.note}`}
           </div>
-        </Panel>
-
-        <Panel tone={waiting.length ? 'pink' : 'white'} title="Approvals" action={<span className={`chip ${waiting.length ? 'chip--white' : 'chip--ghost'}`}>{waiting.length} waiting</span>}>
-          {waiting.length === 0 && <div className="muted" style={{ fontSize: '0.74rem' }}>{ceo ? 'Nothing is waiting on you.' : 'Nothing is waiting on Yash or Khush.'}{declined.length ? ` ${declined.length} declined to revise.` : ''}</div>}
-          {waiting.slice(0, 5).map((p) => (
-            <button type="button" key={p.id} className="soc-wait" onClick={() => { setOpenId(p.id); setAnchor(p.start); }}>
-              <PlatformMark id={p.platform} size={20} />
-              <span className="soc-wait__main"><span className="soc-wait__title">{p.title}</span><span className="muted">{fmtPostWhen(p)} · {p.property.short}</span></span>
-              {ceo ? <span className="chip chip--ink">Review</span> : <span className="chip chip--white">{p.comments?.length ? `${p.comments.length} 💬` : 'Sent'}</span>}
-            </button>
-          ))}
-          {declined.length > 0 && (
-            <div className="muted" style={{ fontSize: '0.7rem', marginTop: '0.4rem' }}>
-              {declined.slice(0, 3).map((p) => <button type="button" key={p.id} className="link" style={{ marginRight: '0.5rem' }} onClick={() => setOpenId(p.id)}>“{p.title}” declined</button>)}
-            </div>
-          )}
-          {pub.online && Object.values(pub.publishers ?? {}).some(Boolean) && <div className="muted" style={{ fontSize: '0.68rem', marginTop: '0.5rem' }}>Auto-posting on: {Object.entries(pub.publishers).filter(([, v]) => v).map(([k]) => PLATFORM[k]?.label ?? k).join(', ')}.</div>}
-        </Panel>
+        )}
 
         <Panel tone="white" title="Open dates" sub={avail ? 'From Hospitable. Push these on socials.' : 'Needs the API running for Hospitable'}>
           {avail && gapList.length === 0 && <div className="muted" style={{ fontSize: '0.74rem' }}>Every night in the next 120 days has guests.</div>}

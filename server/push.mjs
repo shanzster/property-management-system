@@ -35,7 +35,7 @@ import { publisherFor } from './publishers.mjs';
 
 const PUBLIC = (process.env.VAPID_PUBLIC_KEY || '').trim();
 const PRIVATE = (process.env.VAPID_PRIVATE_KEY || '').trim();
-const SUBJECT = (process.env.VAPID_SUBJECT || 'mailto:hello@nirvanastays.com').trim();
+const SUBJECT = (process.env.VAPID_SUBJECT || 'mailto:onemancreatives.co@gmail.com').trim();
 export const pushEnabled = Boolean(PUBLIC && PRIVATE);
 if (pushEnabled) webpush.setVapidDetails(SUBJECT, PUBLIC, PRIVATE);
 
