@@ -784,13 +784,22 @@ function SocialCalendar() {
       const dropped = siblings.filter((p) => !platforms.includes(p.platform));
       const groupId = current.groupId ?? (added.length ? `g-${Date.now().toString(36)}` : undefined);
       updatePost(editor.id, { ...fields, platform, format: formats[platform] ?? current.format, groupId });
+      // A grouped post is one post on several platforms: the caption, media, title and timing are shared, so
+      // every sibling takes the edit. Status stays in step only for siblings that were in step already.
+      siblings.filter((p) => platforms.includes(p.platform)).forEach((p) => updatePost(p.id, {
+        ...fields,
+        status: p.status === current.status ? fields.status : p.status,
+        format: formats[p.platform] ?? p.format,
+        groupId,
+      }));
       added.forEach((id) => addPost({ ...fields, platform: id, format: formats[id], groupId }));
       dropped.forEach((p) => removePost(p.id));
       const bits = [
         added.length ? `added ${added.map((id) => PLATFORM[id].label).join(', ')}` : '',
         dropped.length ? `removed ${dropped.map((p) => PLATFORM[p.platform].label).join(', ')}` : '',
       ].filter(Boolean);
-      notify(bits.length ? `Post updated · ${bits.join(' · ')}.` : 'Post updated.', bits.length ? () => restore(before) : undefined);
+      const kept = siblings.length - dropped.length;
+      notify(bits.length ? `Post updated · ${bits.join(' · ')}.` : kept ? `Post updated on ${kept + 1} platforms.` : 'Post updated.', bits.length ? () => restore(before) : undefined);
     } else {
       const groupId = platforms.length > 1 ? `g-${Date.now().toString(36)}` : undefined;
       const made = platforms.map((platform) => addPost({ ...fields, platform, format: formats[platform], groupId }));
