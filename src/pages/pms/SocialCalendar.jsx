@@ -771,11 +771,26 @@ function SocialCalendar() {
 
   /* --- actions, all persisted through the store --- */
   const create = (wall) => setEditor({ start: fromView(wall), owner: user?.name ?? 'Sean', property: home === 'all' ? 'a22' : home, platform: 'instagram', status: 'draft' });
+  const siblingsOf = (post) => (post?.groupId ? posts.filter((p) => p.groupId === post.groupId && p.id !== post.id) : []);
   const save = ({ platforms = [], formats = {}, ...fields }) => {
     if (editor.id) {
-      const platform = platforms[0] ?? editor.platform;
-      updatePost(editor.id, { ...fields, platform, format: formats[platform] ?? editor.format });
-      notify('Post updated.');
+      const before = snapshot();
+      const current = posts.find((p) => p.id === editor.id) ?? editor;
+      const siblings = siblingsOf(current);
+      const have = new Map(siblings.map((p) => [p.platform, p]));
+      // This post keeps its platform if it is still ticked; otherwise it moves to a ticked platform nobody covers yet.
+      const platform = platforms.includes(current.platform) ? current.platform : platforms.find((id) => !have.has(id)) ?? platforms[0] ?? current.platform;
+      const added = platforms.filter((id) => id !== platform && !have.has(id));
+      const dropped = siblings.filter((p) => !platforms.includes(p.platform));
+      const groupId = current.groupId ?? (added.length ? `g-${Date.now().toString(36)}` : undefined);
+      updatePost(editor.id, { ...fields, platform, format: formats[platform] ?? current.format, groupId });
+      added.forEach((id) => addPost({ ...fields, platform: id, format: formats[id], groupId }));
+      dropped.forEach((p) => removePost(p.id));
+      const bits = [
+        added.length ? `added ${added.map((id) => PLATFORM[id].label).join(', ')}` : '',
+        dropped.length ? `removed ${dropped.map((p) => PLATFORM[p.platform].label).join(', ')}` : '',
+      ].filter(Boolean);
+      notify(bits.length ? `Post updated · ${bits.join(' · ')}.` : 'Post updated.', bits.length ? () => restore(before) : undefined);
     } else {
       const groupId = platforms.length > 1 ? `g-${Date.now().toString(36)}` : undefined;
       const made = platforms.map((platform) => addPost({ ...fields, platform, format: formats[platform], groupId }));
@@ -1063,6 +1078,7 @@ function SocialCalendar() {
           key={editor.id ?? 'new'}
           draft={editor}
           post={editor.id ? posts.find((p) => p.id === editor.id) ?? null : null}
+          siblings={editor.id ? siblingsOf(posts.find((p) => p.id === editor.id) ?? editor) : []}
           me={me}
           ceo={ceo}
           campaigns={[...new Set([...campaignsOf(posts), ...campaignNames])].sort()}

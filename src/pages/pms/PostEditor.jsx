@@ -578,22 +578,30 @@ const keepMedia = ({ id, url = null, cloudId = null, kind = 'image', preview = n
 const normaliseTags = (s) => s.split(/[\s,]+/).filter(Boolean).map((t) => (t.startsWith('#') ? t : `#${t.replace(/^#+/, '')}`)).join(' ');
 
 /**
- * @param draft   fields to start from; `id` present means editing an existing post
- * @param onSave  (fields) => void, where fields.platforms is the list chosen (one for edits)
+ * @param draft     fields to start from; `id` present means editing an existing post
+ * @param siblings  when editing, the other posts in the same group (one per platform)
+ * @param onSave    (fields) => void, where fields.platforms is the full list chosen; when
+ *                  editing, platforms without a post yet get a matching one and unticked
+ *                  siblings are removed
  */
 /**
  * `post` is the live record when editing (comments update as others write);
  * `me`, `ceo` and the on* handlers power the thread beside the mockups.
  */
-export default function PostEditor({ draft, campaigns, owners, onSave, onClose, post = null, me = null, ceo = false, onComment, onUncomment, onDecide, onReview }) {
+export default function PostEditor({ draft, siblings = [], campaigns, owners, onSave, onClose, post = null, me = null, ceo = false, onComment, onUncomment, onDecide, onReview }) {
   const isNew = !draft.id;
   const startPlatform = draft.platform ?? 'instagram';
   const startProperty = typeof draft.property === 'string' ? draft.property : draft.property?.id ?? 'a22';
   const startZone = zoneOf(startProperty);
+  const okFormat = (platform, format) => (format && PLATFORM_FORMATS[platform]?.includes(format) ? format : PLATFORM_FORMATS[platform][0]);
   const [f, setF] = useState(() => ({
     title: draft.title ?? '',
-    platforms: [startPlatform],
-    formats: { [startPlatform]: draft.format && PLATFORM_FORMATS[startPlatform].includes(draft.format) ? draft.format : PLATFORM_FORMATS[startPlatform][0] },
+    // Editing a grouped post: its siblings show as ticked too, so adding a platform never duplicates one.
+    platforms: [startPlatform, ...siblings.map((s) => s.platform).filter((id) => id !== startPlatform && PLATFORM_FORMATS[id])],
+    formats: {
+      [startPlatform]: okFormat(startPlatform, draft.format),
+      ...Object.fromEntries(siblings.filter((s) => PLATFORM_FORMATS[s.platform]).map((s) => [s.platform, okFormat(s.platform, s.format)])),
+    },
     property: startProperty,
     status: draft.status ?? 'draft',
     date: dateStrIn(draft.start ?? new Date(), startZone),
@@ -619,7 +627,6 @@ export default function PostEditor({ draft, campaigns, owners, onSave, onClose, 
 
   const togglePlatform = (id) => setF((x) => {
     const on = x.platforms.includes(id);
-    if (!isNew) return { ...x, platforms: [id], formats: { ...x.formats, [id]: x.formats[id] ?? PLATFORM_FORMATS[id][0] } };
     if (on && x.platforms.length === 1) return x; // keep at least one
     const platforms = on ? x.platforms.filter((p) => p !== id) : [...x.platforms, id];
     return { ...x, platforms, formats: { ...x.formats, [id]: x.formats[id] ?? PLATFORM_FORMATS[id][0] } };
@@ -689,7 +696,7 @@ export default function PostEditor({ draft, campaigns, owners, onSave, onClose, 
             </label>
 
             <div className="field">
-              <span className="field__label">Platforms {isNew && <span className="muted">· pick as many as you like, one post each</span>}</span>
+              <span className="field__label">Platforms <span className="muted">· {isNew ? 'pick as many as you like, one post each' : 'tick another to add a matching post, untick to remove it'}</span></span>
               <div className="soc-plat">
                 {PLATFORMS.map((pl) => {
                   const on = f.platforms.includes(pl.id);
