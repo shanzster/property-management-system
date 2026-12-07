@@ -67,3 +67,18 @@
 .inb-type.is-active { color: var(--cc-text); border-bottom-color: var(--cc-yellow); }
 .inb-type__count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--cc-yellow); color: var(--cc-on-pastel, #0e1013); font-size: 0.68rem; display: inline-flex; align-items: center; justify-content: center; }
 .inb-type__count.is-late { background: var(--cc-coral); }
+
+/* the Open / All / platform filter beside the list title: wraps on a wide screen, scrolls on a phone */
+.inb-filter { flex-wrap: wrap; justify-content: flex-end; }
+
+@media (max-width: 700px) {
+  .section-head { flex-wrap: wrap; }
+  .inb-filter { flex-wrap: nowrap; justify-content: flex-start; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .inb-filter::-webkit-scrollbar { display: none; }
+  .inb-types { overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+  .inb-types::-webkit-scrollbar { display: none; }
+  .inb-type { white-space: nowrap; padding: 0.5rem 0.65rem; font-size: 0.82rem; flex-shrink: 0; }
+  .inb-report__row { grid-template-columns: 24px repeat(2, minmax(0, 1fr)); row-gap: 0.3rem; }
+  .inb-report__row > :first-child { grid-row: span 2; }
+  .inb-detail__actions .btn { flex: 1 1 auto; justify-content: center; }
+}

@@ -386,7 +386,8 @@
 .chat-card__sumrow { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem; align-items: baseline; }
 
 @media (max-width: 700px) {
-  .chat { display: flex; flex-direction: column; gap: 0.5rem; height: calc(100dvh - 215px - env(safe-area-inset-bottom, 0px)); min-height: 420px; }
+  /* --chat-top is measured by the page (how far down the chat starts), so the composer always sits right above the bottom bar */
+  .chat { display: flex; flex-direction: column; gap: 0.5rem; height: calc(100dvh - var(--chat-top, 150px) - 84px - env(safe-area-inset-bottom, 0px)); min-height: 360px; }
   .chat-side { flex: none; max-height: none; margin: 0; padding: 0.35rem 0; border-radius: var(--cc-r-pill); }
   .chat-side__head, .chat-side__group, .chat-people, .chat-side__foot { display: none; }
   .chat-channels { flex-direction: row; gap: 0.3rem; padding: 0 0.4rem; overflow-x: auto; scrollbar-width: none; }

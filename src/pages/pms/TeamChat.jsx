@@ -230,6 +230,18 @@ function Messages({ list, me, onDelete }) {
 /* ---------- Page ---------- */
 
 function TeamChat() {
+  // On a phone the chat fills the screen under whatever sits above it (top bar, install banner): measure that.
+  const chatRoot = useRef(null);
+  useEffect(() => {
+    const el = chatRoot.current;
+    if (!el) return undefined;
+    const measure = () => { const top = el.getBoundingClientRect().top + window.scrollY; el.style.setProperty('--chat-top', `${Math.round(top)}px`); };
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    ro?.observe(document.body);
+    window.addEventListener('resize', measure);
+    return () => { ro?.disconnect(); window.removeEventListener('resize', measure); };
+  }, []);
   const { user } = useAuth();
   const me = memberFor(user);
   const { channel: param } = useParams();
@@ -290,7 +302,7 @@ function TeamChat() {
   };
 
   return (
-    <div className="chat">
+    <div className="chat" ref={chatRoot}>
       {/* ---------- Channels + people ---------- */}
       <aside className="chat-side">
         <div className="chat-side__head">

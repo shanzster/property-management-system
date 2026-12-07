@@ -163,25 +163,26 @@
   position: relative;
   border-radius: var(--cc-r-panel);
   padding: 1.1rem 1.2rem;
-  background: var(--cc-beige);
+  --panel-bg: var(--cc-beige); /* the tone's surface, so sticky table cells and overlays inside can match it */
+  background: var(--panel-bg);
   color: var(--cc-text);
   overflow: hidden;
 }
 
 .panel--white {
-  background: var(--cc-paper);
+  --panel-bg: var(--cc-paper);
   border: 1px solid var(--cc-line);
 }
 
-.panel--yellow { background: var(--cc-yellow-soft); }
-.panel--pink { background: var(--cc-pink-soft); }
-.panel--green { background: var(--cc-green-soft); }
-.panel--blue { background: var(--cc-blue-soft); }
-.panel--coral { background: var(--cc-coral-soft); }
-.panel--lilac { background: var(--cc-lilac-soft); }
+.panel--yellow { --panel-bg: var(--cc-yellow-soft); }
+.panel--pink { --panel-bg: var(--cc-pink-soft); }
+.panel--green { --panel-bg: var(--cc-green-soft); }
+.panel--blue { --panel-bg: var(--cc-blue-soft); }
+.panel--coral { --panel-bg: var(--cc-coral-soft); }
+.panel--lilac { --panel-bg: var(--cc-lilac-soft); }
 
 .panel--ink {
-  background: var(--cc-ink);
+  --panel-bg: var(--cc-ink);
   color: var(--cc-on-ink);
 }
 

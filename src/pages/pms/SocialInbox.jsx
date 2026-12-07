@@ -254,7 +254,7 @@ function SocialInbox() {
           </div>
           <div className="section-head">
             <h2>{typeDef.label === 'DMs' ? 'Direct messages' : typeDef.label}</h2>
-            <div className="seg" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <div className="seg inb-filter">
               {[['open', 'Open'], ['all', 'All'], ...PLATFORMS.filter((p) => !live || CONNECTED.includes(p.id)).map((p) => [p.id, p.label])].map(([k, l]) => (
                 <button type="button" key={k} className={`seg__btn ${filter === k ? 'is-active' : ''}`} onClick={() => setFilter(k)}>{l}</button>
               ))}

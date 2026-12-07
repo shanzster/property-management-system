@@ -239,8 +239,17 @@
   .soc-week__head { grid-template-columns: 44px repeat(7, minmax(0, 1fr)); }
   .soc-week__body { grid-template-columns: 44px repeat(7, minmax(0, 1fr)); }
   .soc-card--compact .soc-card__format { display: none; }
-  .soc-day__row { grid-template-columns: 48px minmax(0, 1fr); gap: 0.5rem; }
-  .soc-day__time { font-size: 0.72rem; }
+  /* Day list reads top-down: the time as a line above the card, the caption under it */
+  .soc-day__list { gap: 0.9rem; }
+  .soc-day__row { grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
+  .soc-day__time { flex-direction: row; align-items: baseline; gap: 0.5rem; padding-top: 0; font-size: 0.78rem; }
+  .soc-day__time span + span::before { content: '· '; }
+  .soc-day__side { grid-column: 1; padding-top: 0; }
+  .soc-day__caption { font-size: 0.8rem; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  /* The home-clock chip wraps instead of widening the page */
+  .soc-toolbar > * { min-width: 0; }
+  .soc-clock { height: auto; min-height: 26px; padding: 0.25rem 0.6rem; white-space: normal; max-width: 100%; line-height: 1.3; }
+  .soc-homes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .soc-month__cell { min-height: 54px; padding: 0.3rem 0.25rem; gap: 0.2rem; }
   .soc-month__num { width: 22px; height: 22px; font-size: 0.7rem; }
   .soc-month__pills { flex-direction: row; flex-wrap: wrap; gap: 3px; }
@@ -584,3 +593,10 @@
 .soc-readmedia { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.4rem; }
 .soc-readmedia img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: color-mix(in srgb, var(--cc-text) 8%, transparent); }
 .check:disabled { cursor: default; opacity: 0.85; }
+
+/* Phone: the home-clock chip wraps under the view title instead of widening the page (after the base .soc-clock rule so it wins). */
+@media (max-width: 700px) {
+  .soc-toolbar > * { min-width: 0; }
+  .soc-clock { height: auto; min-height: 26px; padding: 0.3rem 0.6rem; white-space: normal; max-width: 100%; line-height: 1.35; display: flex; flex-wrap: wrap; row-gap: 0; }
+  .soc-clock .muted { flex-basis: 100%; padding-left: 1.1rem; }
+}

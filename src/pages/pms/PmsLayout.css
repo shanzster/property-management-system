@@ -454,7 +454,9 @@
 .tabbar { display: none; }
 
 @media (max-width: 860px) {
-  .shell { min-height: 100dvh; }
+  .shell { min-height: 100dvh; overflow-x: clip; }
+  .shell__main { overflow-x: clip; }
+  .shell button, .shell a { -webkit-tap-highlight-color: transparent; }
   .shell__frame, .shell__body { min-height: 100dvh; }
   .side__toggle { display: none; }
 
