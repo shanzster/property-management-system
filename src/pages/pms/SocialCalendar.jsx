@@ -19,7 +19,7 @@ import {
 import { isCeo } from '../../data/roles';
 import { memberFor, MEMBER } from '../../data/team';
 import { usePublishStatus, publishNow } from '../../services/publish';
-import { fmtPostTime, fmtPostWhen, fmtTimePair, zoneOf, zoneLabel, placeOf, wallClock, fromWallClock, fmtTimeIn } from '../../utils/zones';
+import { fmtPostTime, fmtPostWhen, fmtTimePair, zoneOf, zoneLabel, placeOf, wallClock, fromWallClock, fmtTimeIn, fmtDateIn } from '../../utils/zones';
 import { useOpenDates } from '../../services/hospitable';
 import { findBanned, voiceFor } from '../../utils/voice';
 import { rewriteCaption } from '../../services/rewrite';
@@ -685,11 +685,7 @@ function SocialCalendar() {
     // A seven-column week does not fit a phone: open on the day list there.
     return typeof window !== 'undefined' && window.matchMedia?.('(max-width: 700px)').matches ? 'daily' : 'weekly';
   });
-  const [anchor, setAnchor] = useState(() => (/^\d{4}-\d{2}-\d{2}$/.test(params.get('date') ?? '') ? new Date(`${params.get('date')}T12:00:00`) : new Date()));
   const openDates = useOpenDates(120);
-  const avail = openDates.status === 'live' && Object.keys(openDates.byHome).length
-    ? { byHome: openDates.byHome, today: dateStr(new Date()), horizon: Object.values(openDates.byHome)[0].horizon }
-    : null;
   const gapList = Object.entries(openDates.byHome).flatMap(([id, g]) => g.gaps.map((gap) => ({ ...gap, home: id }))).filter((g) => g.nights >= 2).sort((a, b) => a.start.localeCompare(b.start)).slice(0, 5);
   const [enabled, setEnabled] = useState(() => Object.fromEntries(PLATFORMS.map((p) => [p.id, true])));
   const [home, setHomeState] = useState(() => {
@@ -714,6 +710,11 @@ function SocialCalendar() {
   const viewZone = zoneOf(viewHome);
   const nowReal = useNow();
   const now = wallClock(nowReal, viewZone);
+  // "Today" is the home's date, not the Philippine one: at 2 AM Tuesday in Manila it is still Monday in Bethel.
+  const [anchor, setAnchor] = useState(() => (/^\d{4}-\d{2}-\d{2}$/.test(params.get('date') ?? '') ? new Date(`${params.get('date')}T12:00:00`) : wallClock(new Date(), viewZone)));
+  const avail = openDates.status === 'live' && Object.keys(openDates.byHome).length
+    ? { byHome: openDates.byHome, today: dateStr(now), horizon: Object.values(openDates.byHome)[0].horizon }
+    : null;
   const toView = (p) => ({ ...p, start: wallClock(p.start, viewZone), real: p.start });
   const fromView = (wall) => fromWallClock(wall, viewZone);
   const scopedView = useMemo(() => scoped.map(toView), [scoped, viewZone]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1027,7 +1028,7 @@ function SocialCalendar() {
             </span>
             <span className={`soc-clock soc-clock--${viewHome}`} title={`The grid, the day list and the month all run on ${placeOf(viewHome)} time (${zoneLabel(viewZone)}), never on the Philippine clock. Each post also shows its PH equivalent.${home === 'all' ? ' Pick Samaya to see its day on Sedona time.' : ''}`}>
               <Icon name="clock" size={12} />
-              <strong>{placeOf(viewHome)} now</strong> {fmtTimePair(nowReal, viewZone)}
+              <strong>{placeOf(viewHome)} now</strong> {fmtDateIn(nowReal, viewZone, { weekday: 'short' })} {fmtTimePair(nowReal, viewZone)}
               {home === 'all' && <span className="muted"> · Sedona {fmtTimeIn(nowReal, zoneOf('samaya'))}</span>}
             </span>
           </div>
