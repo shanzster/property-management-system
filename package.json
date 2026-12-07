@@ -8,6 +8,7 @@
     "dev:web": "vite",
     "api": "node --env-file-if-exists=.env server/summarize.mjs",
     "threads:token": "node --env-file-if-exists=.env server/threads-auth.mjs",
+    "posts:clear": "node --env-file-if-exists=.env scripts/clear-posts.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint ."
