@@ -337,7 +337,7 @@
   .panel__head { flex-wrap: wrap; row-gap: 0.5rem; }
   .panel__action { max-width: 100%; min-width: 0; }
   .panel__action .seg, .panel__action .hstack { max-width: 100%; }
-  .panel__action .hstack { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .panel__action .hstack { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
   .panel__action .hstack::-webkit-scrollbar { display: none; }
 
   /* Small type gets a floor a thumb can read */
