@@ -600,3 +600,9 @@
   .soc-clock { height: auto; min-height: 26px; padding: 0.3rem 0.6rem; white-space: normal; max-width: 100%; line-height: 1.35; display: flex; flex-wrap: wrap; row-gap: 0; }
   .soc-clock .muted { flex-basis: 100%; padding-left: 1.1rem; }
 }
+
+/* The plan: how the post will be made. Leads the editor while the post is an idea or draft. */
+.soc-plan--lead .soc-textarea { border-color: var(--cc-yellow); box-shadow: inset 3px 0 0 var(--cc-yellow); }
+.soc-textarea--plan { background: color-mix(in srgb, var(--cc-yellow) 8%, transparent); }
+.soc-readcap--plan { margin-bottom: 0.8rem; box-shadow: inset 3px 0 0 var(--cc-yellow); }
+.soc-day__plan { font-style: normal; white-space: pre-wrap; }

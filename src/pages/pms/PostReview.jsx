@@ -80,6 +80,7 @@ function PostReview() {
             <div className="eyebrow">Caption</div>
             <p>{post.caption?.trim() ? post.caption : <span className="muted">No caption yet.</span>}</p>
             {post.hashtags?.trim() && <p className="review__tags">{post.hashtags}</p>}
+            {post.plan?.trim() && <><div className="eyebrow" style={{ marginTop: '0.8rem' }}>How {post.owner} will make it</div><p className="review__plan">{post.plan}</p></>}
             <div className="muted review__paths">{siblings.map((p) => `${PLATFORM[p.platform].label}: ${PLATFORM[p.platform].publish}`).join(' · ')}</div>
           </div>
           <PostBrief brief={post.brief} />

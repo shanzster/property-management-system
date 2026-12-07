@@ -53,3 +53,5 @@
   .pub__main { padding: 0.9rem; }
   .pub__title { font-size: 1.25rem; }
 }
+
+.pub__plan { white-space: pre-wrap; margin: 0.25rem 0 0; padding: 0.55rem 0.75rem; border-radius: 12px; background: color-mix(in srgb, var(--cc-yellow) 10%, transparent); box-shadow: inset 3px 0 0 var(--cc-yellow); font-size: 0.86rem; line-height: 1.5; }

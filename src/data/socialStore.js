@@ -193,6 +193,7 @@ export function addPost({ id: givenId, ...fields }) {
     start: new Date(),
     duration: 60,
     caption: '',
+    plan: '',
     hashtags: '',
     groupId: undefined,
     campaign: undefined,

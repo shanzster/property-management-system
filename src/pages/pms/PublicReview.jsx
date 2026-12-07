@@ -128,6 +128,7 @@ function PublicReview() {
             <div className="eyebrow">Caption</div>
             <p>{post.caption?.trim() ? post.caption : <span className="muted">No caption yet.</span>}</p>
             {post.hashtags?.trim() && <p className="pub__tags">{post.hashtags}</p>}
+            {post.plan?.trim() && <><div className="eyebrow" style={{ marginTop: '0.8rem' }}>How {post.owner} will make it</div><p className="pub__plan">{post.plan}</p></>}
           </div>
           {(files.length > 0 || (post.links ?? []).length > 0) && (
             <div className="pub__files">

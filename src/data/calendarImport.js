@@ -99,7 +99,7 @@ export function rowsToPosts(rows, { propertyId = 'a22', source = 'calendar sheet
 }
 
 /** Fields the app owns once a post exists; a re-import refreshes everything else (the brief, the sheet's slot). */
-export const APP_OWNED = ['status', 'caption', 'hashtags', 'media', 'links', 'comments', 'approval', 'publishedAt', 'permalink', 'checks', 'platformPostId', 'log', 'attempts', 'error', 'reviewAt', 'owner', 'start', 'format', 'campaign', 'title', 'assets'];
+export const APP_OWNED = ['status', 'caption', 'plan', 'hashtags', 'media', 'links', 'comments', 'approval', 'publishedAt', 'permalink', 'checks', 'platformPostId', 'log', 'attempts', 'error', 'reviewAt', 'owner', 'start', 'format', 'campaign', 'title', 'assets'];
 
 /** Merge an imported post over an existing one, keeping what the app owns. `was` is a serialized post. */
 export function mergeImported(next, was) {

@@ -246,6 +246,7 @@ function DayList({ anchor, posts, onOpen, onCreate }) {
             <div className="soc-day__side">
               <div className="muted" style={{ fontSize: '0.72rem' }}>{PLATFORM[p.platform].publish}</div>
               {p.caption && <div className="soc-day__caption">“{p.caption}”</div>}
+              {!p.caption && p.plan && <div className="soc-day__caption soc-day__plan"><span className="muted">Plan · </span>{p.plan}</div>}
               {p.error && <div className="chip chip--coral">{p.error}</div>}
             </div>
           </div>
@@ -334,6 +335,8 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
   const checks = post.checks ?? {};
   const allChecked = CHECKLIST_BRAND.every((c) => checks[c.id] || (c.id === 'ugc' && !post.ugc));
   const [caption, setCaption] = useState(post.caption || '');
+  const [plan, setPlan] = useState(post.plan || '');
+  const savePlan = () => { if (plan.trim() !== (post.plan || '')) onPatch({ plan: plan.trim() }); };
   const [hashtags, setHashtags] = useState(post.hashtags || '');
   const [copied, setCopied] = useState(false);
   const [hits, setHits] = useState(null);
@@ -462,13 +465,28 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
 
           {ceo ? (
             <div>
+              {post.plan?.trim() && (
+                <>
+                  <div className="eyebrow" style={{ marginBottom: '0.3rem' }}>The plan</div>
+                  <p className="soc-readcap soc-readcap--plan">{post.plan}</p>
+                </>
+              )}
               <div className="eyebrow" style={{ marginBottom: '0.3rem' }}>Caption</div>
               {caption.trim() ? <p className="soc-readcap">{caption}</p> : <div className="muted soc-note">No caption yet.</div>}
               {hashtags.trim() && <p className="soc-readcap soc-readcap--tags">{hashtags}</p>}
             </div>
           ) : (
           <div>
-            <div className="eyebrow" style={{ marginBottom: '0.3rem' }}>Caption</div>
+            <div className="eyebrow" style={{ marginBottom: '0.3rem' }}>The plan <span className="muted" style={{ textTransform: 'none', letterSpacing: 0 }}>· how you will make it</span></div>
+            <textarea
+              className="input soc-textarea soc-textarea--plan"
+              value={plan}
+              onChange={(e) => setPlan(e.target.value)}
+              onBlur={savePlan}
+              placeholder="The idea, the angle, the shots, what has to happen first. Saves when you click away."
+              rows={3}
+            />
+            <div className="eyebrow" style={{ margin: '0.8rem 0 0.3rem' }}>Caption</div>
             <textarea
               className="input soc-textarea"
               value={caption}

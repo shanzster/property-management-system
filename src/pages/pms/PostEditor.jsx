@@ -611,6 +611,7 @@ export default function PostEditor({ draft, siblings = [], campaigns, owners, on
     owner: draft.owner ?? 'Sean',
     ugc: Boolean(draft.ugc),
     caption: draft.caption ?? '',
+    plan: draft.plan ?? '',
     hashtags: draft.hashtags ?? '',
   }));
   const [media, setMedia] = useState(() => draft.media ?? []);
@@ -661,6 +662,7 @@ export default function PostEditor({ draft, siblings = [], campaigns, owners, on
       owner: f.owner.trim() || 'Sean',
       ugc: f.ugc,
       caption: f.caption,
+      plan: f.plan.trim(),
       hashtags: normaliseTags(f.hashtags),
       media: media.filter((m) => !m.preparing && !m.error).map(keepMedia),
       assets: media.length,
@@ -693,6 +695,11 @@ export default function PostEditor({ draft, siblings = [], campaigns, owners, on
             <label className="field">
               <span className="field__label">Title <span className="muted">· internal, and the pin title on Pinterest</span></span>
               <input className="input" value={f.title} onChange={set('title')} placeholder="What is the post about?" autoFocus required />
+            </label>
+
+            <label className={`field soc-plan ${['idea', 'draft'].includes(f.status) ? 'soc-plan--lead' : ''}`}>
+              <span className="field__label">The plan <span className="muted">· how you will make it: the idea, the angle, the shots, what has to happen first</span></span>
+              <textarea className="input soc-textarea" rows={['idea', 'draft'].includes(f.status) ? 4 : 3} value={f.plan} onChange={set('plan')} placeholder={"e.g. Film the hot tub at blue hour on Saturday, drone pull-back from the deck, voice-over about the 19 beds. Needs: Kim to confirm the house is empty, music cleared."} />
             </label>
 
             <div className="field">
