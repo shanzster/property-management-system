@@ -69,7 +69,7 @@ function PmsLayout() {
   // and a due post goes out when any open PMS tab asks for this status. So the site being open is enough.
   const pub = usePublishStatus();
   useAlertWatcher(me, navigate, pub.publishers);
-  const alerts = useAlerts();
+  const alerts = useAlerts(me);
 
   useEffect(() => {
     setDrawer(false);
@@ -107,8 +107,8 @@ function PmsLayout() {
   const accountTo = isCeo(user) ? '/pms/settings' : '/pms/scorecard';
   const alertTitle = !alerts.supported ? 'This browser cannot show desktop notifications'
     : alerts.permission === 'denied' ? 'Notifications are blocked for this site. Allow them in the browser site settings.'
-      : alerts.on ? 'Desktop alerts on: new chat messages, approvals and posts that are due pop up while the PMS is open in any tab. Click to turn off.'
-        : 'Turn on desktop alerts for chat messages and approvals. No Firebase Cloud Messaging needed; works while a PMS tab is open.';
+      : alerts.on ? `Alerts on: chat messages, approvals and due posts pop up while the PMS is open. ${alerts.push === 'on' ? 'This device also gets a push when a post is due, even with the PMS closed.' : alerts.push === 'no-server' ? 'Push to this device needs VAPID keys on the server.' : alerts.push === 'error' ? `Push to this device failed: ${alerts.pushNote}` : alerts.push === 'subscribing' ? 'Subscribing this device to push…' : 'No push on this device (open the installed app or a production build).'} Click to turn off.`
+        : 'Turn on alerts: chat messages, approvals, and a push to this device when a post is due (works with the PMS closed on Android, desktop, and an iPhone Home Screen install).';
   const quick = QUICK_BY_ROLE[role] ?? QUICK_BY_ROLE.ceo;
   const tabs = TABS_BY_ROLE[role] ?? TABS_BY_ROLE.ceo;
   const countFor = (it) => (it.live === 'chat' ? unread.total : it.live === 'approvals' ? APPROVAL_QUEUE.length + waitingPosts : it.live === 'time' ? onShift : it.live === 'incidents' ? (openInc || undefined) : it.live === 'guests' ? (guestInbox.unanswered || undefined) : it.count);

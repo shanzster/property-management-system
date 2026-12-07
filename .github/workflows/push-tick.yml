@@ -1,0 +1,15 @@
+# Wakes the API every five minutes so "post due" push notifications go out even
+# when nobody has the PMS open (Vercel's Hobby plan only allows daily cron jobs).
+# The route is idempotent: each post is pushed about once per stage. GitHub runs
+# scheduled jobs a few minutes late at busy times; the 15-minute heads-up covers that.
+name: Push tick
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify due posts
+        run: curl -fsS --max-time 50 https://property-management-system-ecru.vercel.app/api/push/tick

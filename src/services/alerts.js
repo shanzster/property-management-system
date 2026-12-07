@@ -1,14 +1,17 @@
 /**
- * Desktop alerts without Firebase Cloud Messaging.
+ * Alerts, two layers, one switch (the bell in the top bar).
  *
- * FCM needs a service worker, a VAPID key and a server to send through, and
- * it did not come up for this project. This does the useful part another way:
- * the PMS already streams chat messages and post approvals through Firestore
- * listeners, so while a tab is open (even in the background) the browser's own
- * Notification API shows a system notification for a new message from someone
- * else or an approval event that concerns you. Nothing leaves the machine;
- * the limit is that a closed browser gets nothing (that would need a server
- * push or an email).
+ * 1. In-tab: the PMS streams chat messages and post approvals through
+ *    Firestore listeners, so while a tab is open (even in the background) a
+ *    system notification shows for a new message from someone else or an
+ *    approval event that concerns you. Nothing leaves the machine.
+ * 2. Push: the same switch also subscribes this device to Web Push through the
+ *    service worker (public/sw.js) and saves the subscription on the API
+ *    (server/push.mjs, Firestore `pushSubscriptions`). The server then pushes
+ *    "post due" alerts to the phone or laptop even when no PMS tab is open:
+ *    Android and desktop browsers, and iPhones once the PMS is added to the
+ *    Home Screen (iOS 16.4+). Needs VAPID keys on the server; without them the
+ *    switch still gives the in-tab alerts.
  *
  * Posts: the watcher also keeps an eye on the content calendar. Fifteen
  * minutes before a scheduled post it says so; at the minute it is due it says
@@ -23,14 +26,19 @@ import { useMessages, CHANNEL, mentions } from '../data/chatStore';
 import { useSocialPosts } from '../data/socialStore';
 import { isCeo } from '../data/roles';
 import { PLATFORM } from '../data/social';
+import { apiUrl } from './apiBase';
 
 const KEY = 'nirvana:alerts-on';
 export const supported = typeof window !== 'undefined' && 'Notification' in window;
+const pushSupported = supported && 'serviceWorker' in navigator && 'PushManager' in window;
+/** 'off' | 'subscribing' | 'on' | 'unsupported' | 'no-server' | 'error' */
+let push = pushSupported ? 'off' : 'unsupported';
+let pushNote = '';
 
 let on = (() => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } })();
 const listeners = new Set();
 const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l); };
-const compute = () => ({ supported, on: on && supported && Notification.permission === 'granted', permission: supported ? Notification.permission : 'unsupported', wanted: on });
+const compute = () => ({ supported, on: on && supported && Notification.permission === 'granted', permission: supported ? Notification.permission : 'unsupported', wanted: on, push, pushNote });
 // useSyncExternalStore needs the same object back until something changed, or React loops.
 let cached = compute();
 const emit = () => { cached = compute(); listeners.forEach((l) => l()); };
@@ -42,29 +50,99 @@ function setOn(v) {
   emit();
 }
 
-/** Ask for permission if needed, then switch alerts on; or switch them off. */
-export async function toggleAlerts() {
+/* ---------- Web Push: keep this device's subscription in step with the switch ---------- */
+
+const setPush = (v, note = '') => { push = v; pushNote = note; emit(); };
+const api = async (path, body) => {
+  const r = await fetch(apiUrl(path), body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error ?? `Request failed (${r.status}).`);
+  return data;
+};
+const b64ToBytes = (b64) => {
+  const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+};
+// The worker is registered on load in production; in dev there is none, so push is simply unavailable there.
+const registration = async () => {
+  if (!pushSupported) return null;
+  const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(() => r(null), 4000))]);
+  return reg ?? (await navigator.serviceWorker.getRegistration('/')) ?? null;
+};
+
+/** Subscribe (or refresh) this device and tell the server who it belongs to. */
+export async function syncPush(member) {
+  if (!pushSupported) return;
+  if (!(on && Notification.permission === 'granted')) return;
+  try {
+    const reg = await registration();
+    if (!reg) { setPush('unsupported', 'No service worker here (dev build or unsupported browser).'); return; }
+    const { enabled, key } = await api('/api/push/key');
+    if (!enabled) { setPush('no-server', 'The server has no VAPID keys yet; in-tab alerts only.'); return; }
+    setPush('subscribing');
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
+    await api('/api/push/subscribe', { subscription: sub.toJSON(), member: member ? { id: member.id, name: member.name } : null });
+    setPush('on');
+  } catch (err) {
+    setPush('error', err.message);
+  }
+}
+
+async function dropPush() {
+  if (!pushSupported) return;
+  try {
+    const reg = await registration();
+    const sub = reg ? await reg.pushManager.getSubscription() : null;
+    if (sub) { await api('/api/push/unsubscribe', { endpoint: sub.endpoint }).catch(() => undefined); await sub.unsubscribe(); }
+  } catch { /* nothing to drop */ }
+  setPush('off');
+}
+
+/** Push "It works" to this device, so the phone can be checked from the phone. */
+export async function testPush() {
+  const reg = await registration();
+  const sub = reg ? await reg.pushManager.getSubscription() : null;
+  if (!sub) throw new Error('This device is not subscribed. Turn alerts off and on again.');
+  return api('/api/push/test', { endpoint: sub.endpoint });
+}
+
+/** Ask for permission if needed, then switch alerts on; or switch them off. `member` tags the device's push subscription. */
+export async function toggleAlerts(member = null) {
   if (!supported) return snapshot();
-  if (on && Notification.permission === 'granted') { setOn(false); return snapshot(); }
+  if (on && Notification.permission === 'granted') { setOn(false); dropPush(); return snapshot(); }
   if (Notification.permission === 'default') await Notification.requestPermission();
   setOn(Notification.permission === 'granted');
   emit();
+  if (Notification.permission === 'granted') await syncPush(member);
   return snapshot();
 }
 
-export function useAlerts() {
+export function useAlerts(member = null) {
   const s = useSyncExternalStore(subscribe, snapshot, snapshot);
-  const toggle = useCallback(() => toggleAlerts(), []);
-  return { ...s, toggle };
+  const toggle = useCallback(() => toggleAlerts(member), [member?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const test = useCallback(() => testPush(), []);
+  // Alerts were on last time: make sure this device is still subscribed and tagged with the right person.
+  useEffect(() => { if (member && s.on && (push === 'off' || push === 'error')) syncPush(member); }, [member?.id, s.on]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { ...s, toggle, test };
 }
 
 export function show(title, body, to, navigate, tag) {
   if (!snapshot().on) return;
-  try {
-    const n = new Notification(title, { body, tag, icon: '/icons/icon-192.png', silent: false });
-    n.onclick = () => { window.focus(); if (to && /^https?:/.test(to)) window.open(to, '_blank', 'noopener'); else if (to && navigate) navigate(to); n.close(); };
-  } catch {
-    /* some browsers only allow notifications from a service worker */
+  const opts = { body, tag, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', silent: false, data: { url: to || '/pms' } };
+  // Phones only allow notifications from a service worker; the worker's click handler opens `to`.
+  if (pushSupported) {
+    navigator.serviceWorker.getRegistration('/').then((reg) => {
+      if (reg) return reg.showNotification(title, opts);
+      throw new Error('no worker');
+    }).catch(() => fallback());
+  } else fallback();
+  function fallback() {
+    try {
+      const n = new Notification(title, opts);
+      n.onclick = () => { window.focus(); if (to && /^https?:/.test(to)) window.open(to, '_blank', 'noopener'); else if (to && navigate) navigate(to); n.close(); };
+    } catch { /* not allowed here */ }
   }
 }
 

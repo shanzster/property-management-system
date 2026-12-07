@@ -5,7 +5,7 @@
    to drop old caches; new deploys also get picked up because navigations are
    network-first. */
 
-const VERSION = 'nirvana-shell-v2'; // v2: icons and manifest went network-first (v1 kept the Dec 1 lettermark icons forever)
+const VERSION = 'nirvana-shell-v3'; // v3: push notifications. v2: icons and manifest went network-first (v1 kept the Dec 1 lettermark icons forever)
 const SHELL = ['/pms', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -61,4 +61,36 @@ self.addEventListener('fetch', (event) => {
   if (/^\/(assets|brand|floorplans)\//.test(url.pathname)) {
     event.respondWith(caches.match(request).then((hit) => hit || fetch(request).then(store)));
   }
+});
+
+/* Push notifications (server/push.mjs sends them): a due post, a result, a test.
+   Shown even when no PMS tab is open; tapping one opens the post. */
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { title: 'Nirvana', body: event.data ? event.data.text() : '' }; }
+  const title = data.title || 'Nirvana';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: data.body || '',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    tag: data.tag || undefined,
+    renotify: Boolean(data.tag),
+    requireInteraction: Boolean(data.requireInteraction),
+    vibrate: [120, 60, 120],
+    data: { url: data.url || '/pms' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = event.notification.data && event.notification.data.url ? event.notification.data.url : '/pms';
+  const url = /^https?:/.test(target) ? target : self.location.origin + target;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
+      const same = wins.find((w) => w.url.startsWith(self.location.origin));
+      if (same && 'navigate' in same && !/^https?:/.test(target)) return same.navigate(url).then((w) => w && w.focus());
+      if (same && /^https?:/.test(target)) { same.focus(); return self.clients.openWindow(url); }
+      return self.clients.openWindow(url);
+    }),
+  );
 });

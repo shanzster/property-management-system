@@ -7,6 +7,7 @@
  *   POST /api/rewrite    { caption, title?, platform?, format?, voice }   caption in a home's brand voice
  *   /api/media/*         Cloudinary media library, see server/media.mjs
  *   /api/publish/*       auto-posting (Threads, Instagram, Facebook), see server/scheduler.mjs
+ *   /api/push/*          push notifications for due posts, see server/push.mjs
  *   /api/hospitable/*    live properties and reservations, see server/hospitable.mjs
  *   /api/klaviyo/*       email marketing numbers, read only, see server/klaviyo.mjs
  *   /api/meta/*          Instagram + Facebook Page stats, social inbox and replies, Meta Ads, see server/meta.mjs
@@ -23,6 +24,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { handleMedia, mediaEnabled } from './media.mjs';
 import { handlePublish, runOnce as publishDue, publishStatus } from './scheduler.mjs';
+import { handlePush, notifyDue, pushStatus } from './push.mjs';
 import { publisherStatus, autoPostOff } from './publishers.mjs';
 import { handleHospitable, hospitableEnabled, hospitableStatus } from './hospitable.mjs';
 import { handleKlaviyo, klaviyoEnabled, klaviyoStatus } from './klaviyo.mjs';
@@ -158,7 +160,7 @@ export async function handle(req, res) {
   if (req.method === 'OPTIONS') return json(res, 204, {});
   if (SERVERLESS && req.method === 'GET') {
     // No scheduler on Vercel: a status poll from an open PMS tab does the due work first.
-    if (req.url.startsWith('/api/publish/status')) await publishDue().catch(() => {});
+    if (req.url.startsWith('/api/publish/status')) { await publishDue().catch(() => {}); await notifyDue().catch(() => {}); }
     if (req.url.startsWith('/api/chat/digest/status')) await digestIfDue().catch(() => {});
   }
   if (req.method === 'GET' && req.url === '/api/health') return json(res, 200, { ok: true, model: MODEL, media: mediaEnabled, publishers: publisherStatus(), hospitable: hospitableEnabled, klaviyo: klaviyoEnabled, meta: metaEnabled, google: { enabled: googleEnabled, searchConsole: searchConsoleEnabled, ga4: ga4Enabled }, sop: sopEnabled });
@@ -171,6 +173,7 @@ export async function handle(req, res) {
       model: MODEL,
       serverless: SERVERLESS,
       publisher: { ...safe(publishStatus), autoPostOff: autoPostOff() },
+      push: safe(pushStatus),
       meta: safe(metaStatus),
       klaviyo: safe(klaviyoStatus),
       hospitable: safe(hospitableStatus),
@@ -183,6 +186,7 @@ export async function handle(req, res) {
   if (await handleSop(req, res, { json, readBody })) return undefined;
   if (await handleMedia(req, res, { json, readBody })) return undefined;
   if (await handlePublish(req, res, { json, readBody })) return undefined;
+  if (await handlePush(req, res, { json, readBody })) return undefined;
   if (await handleHospitable(req, res, { json, readBody })) return undefined;
   if (await handleKlaviyo(req, res, { json })) return undefined;
   if (await handleMeta(req, res, { json, readBody })) return undefined;

@@ -45,11 +45,16 @@ That matches "open the website and it loads". No 24-hour processes.
    GA4_PROPERTY_ID
    CHAT_DIGEST_HOUR=17
    CHAT_DIGEST_TZ=America/New_York
+   VAPID_PUBLIC_KEY              (push notifications; same pair as the local .env)
+   VAPID_PRIVATE_KEY
+   VAPID_SUBJECT=mailto:hello@nirvanastays.com
    ```
    The quick way is Settings → Environment Variables → Import .env and pick your local `.env`. Leave `VITE_API_BASE` blank on Vercel (the API is the same origin) and ignore `API_PORT` there. A blank value is fine for anything marked blank above.
 
    **Auto-posting on Vercel.** The function has no background loop. A scheduled post goes out when any open PMS tab asks the API for the publisher's status, which every page does once a minute. So keep the PMS open in a tab and posts go out on time; close every tab and they wait until one opens.
    Add `THREADS_*`, `IG_USER_ID`, `FB_PAGE_ID`, `META_PAGE_ACCESS_TOKEN` when you have them. Leave `VITE_API_BASE` unset: the API is on the same domain.
+
+   **Push notifications ("time to post" on the phone).** The bell in the top bar subscribes the device to Web Push through the service worker; the API (`server/push.mjs`) pushes when a post is 15 minutes out, due, posted or failed. It needs the two `VAPID_*` keys above on Vercel. The push goes out whenever the API is asked: every status poll from an open tab, plus `.github/workflows/push-tick.yml`, which calls `/api/push/tick` every five minutes from GitHub so a closed PMS still hears about it (Hobby cron jobs can only run daily). Android and desktop browsers get pushes with the browser closed; an iPhone only once the PMS is added to the Home Screen (iOS 16.4+) and alerts are turned on from inside that installed app. Check `/api/push/status` for the device count.
 3. **Redeploy.** Deployments → ⋯ → Redeploy. `VITE_*` values are baked in at build time, so every change to them needs a redeploy. Server-side values take effect on the next request.
 4. **Check** `https://<your-site>/api/health`. Expect `hospitable`, `klaviyo` and `media` to be `true`.
 
