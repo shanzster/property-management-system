@@ -28,6 +28,7 @@
  *   const alerts = useAlerts(me);              // { supported, on, sound, permission, push, toggle, toggleSound, test }
  *   useAlertWatcher(me, navigate, publishers); // mount once in the layout
  *   const toasts = useToasts();                // the in-app stack; <AlertToasts /> renders it
+ *   const log = useAlertLog();                 // the last fifty alerts, newest first, read/unread; the bell lists them
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useMessages, CHANNEL, mentions } from '../data/chatStore';
@@ -142,6 +143,40 @@ export function useToasts() {
   return useSyncExternalStore(toastSubscribe, toastSnapshot, toastSnapshot);
 }
 
+/* ---------- The log: the last fifty alerts, so one that was missed can still be opened from the bell ---------- */
+
+const LOG_KEY = 'nirvana:alerts-log';
+const LOG_MAX = 50;
+let log = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LOG_KEY) || '[]');
+    return Array.isArray(raw) ? raw.map((e) => ({ ...e, at: new Date(e.at) })) : [];
+  } catch { return []; }
+})();
+const logListeners = new Set();
+const logSubscribe = (l) => { logListeners.add(l); return () => logListeners.delete(l); };
+const logSnapshot = () => log;
+function setLog(next) {
+  log = next.slice(0, LOG_MAX);
+  try { localStorage.setItem(LOG_KEY, JSON.stringify(log.map((e) => ({ ...e, at: e.at.toISOString() })))); } catch { /* private mode */ }
+  logListeners.forEach((l) => l());
+}
+function logAlert({ title, body, to, tag }) {
+  setLog([{ id: `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, title, body, to, tag, at: new Date(), read: false }, ...log]);
+}
+/** Newest first; each { id, title, body, to, at, read }. */
+export function useAlertLog() {
+  return useSyncExternalStore(logSubscribe, logSnapshot, logSnapshot);
+}
+export const unreadAlerts = (entries) => entries.filter((e) => !e.read).length;
+export function markAlertsRead() {
+  if (log.every((e) => e.read)) return;
+  setLog(log.map((e) => (e.read ? e : { ...e, read: true })));
+}
+export function clearAlertLog() {
+  if (log.length) setLog([]);
+}
+
 /* ---------- Tab title: "(3) Nirvana Stays" while the tab is in the background ---------- */
 
 let baseTitle = null;
@@ -247,6 +282,7 @@ export function useAlerts(member = null) {
  */
 export function show(title, body, to, navigate, tag) {
   pushToast({ title, body, to, tag });
+  logAlert({ title, body, to, tag });
   chime();
   countInTitle();
   if (!snapshot().on) return;

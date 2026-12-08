@@ -140,3 +140,70 @@
   }
   .albell__menu { position: fixed; top: calc(60px + env(safe-area-inset-top, 0px)); right: 16px; left: 16px; width: auto; }
 }
+
+/* ---------- Notifications list in the bell ---------- */
+.albell__head--row { flex-direction: row; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.albell__headtools { display: inline-flex; align-items: center; gap: 0.5rem; }
+.albell__new { font-size: 0.68rem; font-weight: 700; padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--cc-yellow); color: var(--cc-on-pastel); }
+.albell__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: none;
+  border: 0;
+  padding: 0.15rem 0.3rem;
+  border-radius: 6px;
+  color: var(--cc-text-2);
+  font: inherit;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+.albell__link:hover, .albell__link.is-on { color: var(--cc-text); background: color-mix(in srgb, var(--cc-text) 6%, transparent); }
+.albell__settings { display: flex; flex-direction: column; gap: 0.55rem; }
+.albell__empty { margin: 0; padding: 1.1rem 0.4rem 1.3rem; text-align: center; font-size: 0.76rem; color: var(--cc-text-2); line-height: 1.45; }
+.allog {
+  list-style: none;
+  margin: 0 -0.35rem;
+  padding: 0;
+  max-height: min(56vh, 420px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.allog__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.55rem 0.5rem;
+  border: 0;
+  border-radius: var(--cc-r-tile);
+  background: none;
+  color: var(--cc-text);
+  font: inherit;
+  cursor: pointer;
+}
+.allog__row:hover { background: color-mix(in srgb, var(--cc-text) 6%, transparent); }
+.allog__dot { flex: none; width: 8px; height: 8px; margin-top: 0.4rem; border-radius: 50%; background: transparent; }
+.allog__row.is-new .allog__dot { background: var(--cc-yellow); }
+.allog__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.allog__title { font-size: 0.8rem; font-weight: 600; line-height: 1.3; }
+.allog__row.is-new .allog__title { font-weight: 700; }
+.allog__body { font-size: 0.74rem; color: var(--cc-text-2); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.allog__when { font-size: 0.68rem; color: var(--cc-muted); }
+.albell__menu { width: 360px; }
+.top__badge--count {
+  width: auto;
+  min-width: 16px;
+  height: 16px;
+  top: -3px;
+  right: -3px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+  background: var(--cc-yellow);
+}
