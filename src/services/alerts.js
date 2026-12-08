@@ -1,44 +1,56 @@
 /**
- * Alerts, two layers, one switch (the bell in the top bar).
+ * Alerts: three layers, one bell (the menu in the top bar).
  *
- * 1. In-tab: the PMS streams chat messages and post approvals through
- *    Firestore listeners, so while a tab is open (even in the background) a
- *    system notification shows for a new message from someone else or an
- *    approval event that concerns you. Nothing leaves the machine.
- * 2. Push: the same switch also subscribes this device to Web Push through the
- *    service worker (public/sw.js) and saves the subscription on the API
+ * 1. In-app (always on, no permission needed): the PMS streams chat messages,
+ *    post comments, review requests, decisions and tasks through Firestore
+ *    listeners, so while a tab is open (even in the background, even with the
+ *    OS blocking notifications) a new event rings a chime, shows a toast in
+ *    the corner, and counts in the tab title "(2) Nirvana Stays" until the tab
+ *    is looked at again. The chime is synthesized with Web Audio (no file to
+ *    load); browsers unlock audio on the first click or key press, which any
+ *    PMS session has. The sound has its own switch (`nirvana:alerts-sound`).
+ * 2. Desktop notifications (the "Desktop notifications" switch,
+ *    `nirvana:alerts-on`): the same events also show a system notification
+ *    through the Notification API, so they are seen when another window is on
+ *    top. Phones only allow these from a service worker, hence the detour
+ *    through public/sw.js in production.
+ * 3. Push: with desktop notifications on, this device is also subscribed to
+ *    Web Push through the service worker and the subscription saved on the API
  *    (server/push.mjs, Firestore `pushSubscriptions`). The server then pushes
- *    "post due" alerts to the phone or laptop even when no PMS tab is open:
- *    Android and desktop browsers, and iPhones once the PMS is added to the
- *    Home Screen (iOS 16.4+). Needs VAPID keys on the server; without them the
- *    switch still gives the in-tab alerts.
+ *    "post due" alerts even when no PMS tab is open. Needs VAPID keys on the
+ *    server; without them layers 1 and 2 still work.
  *
  * Posts: the watcher also keeps an eye on the content calendar. Fifteen
  * minutes before a scheduled post it says so; at the minute it is due it says
  * "going out now" when a publisher is on for that platform, or "time to post
  * it by hand" when none is; then "posted" or "failed" when the result lands.
  *
- *   const alerts = useAlerts();                 // { supported, on, permission, toggle }
- *   useAlertWatcher(me, navigate, publishers);  // mount once in the layout
+ *   const alerts = useAlerts(me);              // { supported, on, sound, permission, push, toggle, toggleSound, test }
+ *   useAlertWatcher(me, navigate, publishers); // mount once in the layout
+ *   const toasts = useToasts();                // the in-app stack; <AlertToasts /> renders it
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useMessages, CHANNEL, mentions } from '../data/chatStore';
 import { useSocialPosts } from '../data/socialStore';
+import { useTasks } from '../data/taskStore';
 import { isCeo } from '../data/roles';
 import { PLATFORM } from '../data/social';
 import { apiUrl } from './apiBase';
 
 const KEY = 'nirvana:alerts-on';
+const SOUND_KEY = 'nirvana:alerts-sound';
 export const supported = typeof window !== 'undefined' && 'Notification' in window;
 const pushSupported = supported && 'serviceWorker' in navigator && 'PushManager' in window;
 /** 'off' | 'subscribing' | 'on' | 'unsupported' | 'no-server' | 'error' */
 let push = pushSupported ? 'off' : 'unsupported';
 let pushNote = '';
 
-let on = (() => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } })();
+const read = (k, fallback) => { try { const v = localStorage.getItem(k); return v == null ? fallback : v === '1'; } catch { return fallback; } };
+let on = read(KEY, false);
+let sound = read(SOUND_KEY, true); // the chime is on until someone turns it off
 const listeners = new Set();
 const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l); };
-const compute = () => ({ supported, on: on && supported && Notification.permission === 'granted', permission: supported ? Notification.permission : 'unsupported', wanted: on, push, pushNote });
+const compute = () => ({ supported, on: on && supported && Notification.permission === 'granted', permission: supported ? Notification.permission : 'unsupported', wanted: on, sound, push, pushNote });
 // useSyncExternalStore needs the same object back until something changed, or React loops.
 let cached = compute();
 const emit = () => { cached = compute(); listeners.forEach((l) => l()); };
@@ -48,6 +60,105 @@ function setOn(v) {
   on = v;
   try { localStorage.setItem(KEY, v ? '1' : '0'); } catch { /* private mode */ }
   emit();
+}
+
+export function toggleSound() {
+  sound = !sound;
+  try { localStorage.setItem(SOUND_KEY, sound ? '1' : '0'); } catch { /* private mode */ }
+  emit();
+  if (sound) chime(true);
+  return snapshot();
+}
+
+/* ---------- The chime: a two-note ping from Web Audio, nothing to download ---------- */
+
+let audio = null;
+function audioContext() {
+  if (typeof window === 'undefined') return null;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  try {
+    audio ??= new Ctx();
+    if (audio.state === 'suspended') audio.resume().catch(() => undefined);
+    return audio;
+  } catch { return null; }
+}
+// Browsers only let a page make sound after a gesture: the first tap or key press in the PMS unlocks the context for good.
+if (typeof window !== 'undefined') {
+  const unlock = () => audioContext();
+  window.addEventListener('pointerdown', unlock, { passive: true });
+  window.addEventListener('keydown', unlock, { passive: true });
+}
+
+/** Play the alert sound (two rising notes, about half a second). `force` plays it even while muted, for the switch itself. */
+export function chime(force = false) {
+  if (!sound && !force) return;
+  const ctx = audioContext();
+  if (!ctx) return;
+  try {
+    const t = ctx.currentTime + 0.01;
+    [[880, 0], [1318.5, 0.13]].forEach(([freq, delay]) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, t + delay);
+      gain.gain.exponentialRampToValueAtTime(0.28, t + delay + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + delay + 0.5);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t + delay);
+      osc.stop(t + delay + 0.55);
+    });
+  } catch { /* audio not allowed here */ }
+  try { navigator.vibrate?.([80, 40, 80]); } catch { /* no vibration */ }
+}
+
+/* ---------- In-app toasts: the stack the layout renders in the corner ---------- */
+
+const TOAST_MS = 10000;
+const TOAST_MAX = 5;
+let toasts = [];
+const toastListeners = new Set();
+const toastEmit = () => toastListeners.forEach((l) => l());
+const toastSubscribe = (l) => { toastListeners.add(l); return () => toastListeners.delete(l); };
+const toastSnapshot = () => toasts;
+let toastSeq = 0;
+
+export function dismissToast(id) {
+  if (!toasts.some((t) => t.id === id)) return;
+  toasts = toasts.filter((t) => t.id !== id);
+  toastEmit();
+}
+
+function pushToast({ title, body, to, tag }) {
+  const id = `t${++toastSeq}`;
+  // A second event on the same thing (another chat line in #general) replaces the first toast instead of stacking.
+  toasts = [...toasts.filter((t) => !(tag && t.tag === tag)), { id, title, body, to, tag, at: new Date() }].slice(-TOAST_MAX);
+  toastEmit();
+  setTimeout(() => dismissToast(id), TOAST_MS);
+}
+
+export function useToasts() {
+  return useSyncExternalStore(toastSubscribe, toastSnapshot, toastSnapshot);
+}
+
+/* ---------- Tab title: "(3) Nirvana Stays" while the tab is in the background ---------- */
+
+let baseTitle = null;
+let unseen = 0;
+function countInTitle() {
+  if (typeof document === 'undefined' || !document.hidden) return;
+  unseen += 1;
+  baseTitle ??= document.title.replace(/^\(\d+\)\s*/, '');
+  document.title = `(${unseen}) ${baseTitle}`;
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || baseTitle == null) return;
+    document.title = baseTitle;
+    baseTitle = null;
+    unseen = 0;
+  });
 }
 
 /* ---------- Web Push: keep this device's subscription in step with the switch ---------- */
@@ -108,7 +219,7 @@ export async function testPush() {
   return api('/api/push/test', { endpoint: sub.endpoint });
 }
 
-/** Ask for permission if needed, then switch alerts on; or switch them off. `member` tags the device's push subscription. */
+/** Ask for permission if needed, then switch desktop notifications on; or switch them off. `member` tags the device's push subscription. */
 export async function toggleAlerts(member = null) {
   if (!supported) return snapshot();
   if (on && Notification.permission === 'granted') { setOn(false); dropPush(); return snapshot(); }
@@ -122,15 +233,24 @@ export async function toggleAlerts(member = null) {
 export function useAlerts(member = null) {
   const s = useSyncExternalStore(subscribe, snapshot, snapshot);
   const toggle = useCallback(() => toggleAlerts(member), [member?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toggleSoundCb = useCallback(() => toggleSound(), []);
   const test = useCallback(() => testPush(), []);
   // Alerts were on last time: make sure this device is still subscribed and tagged with the right person.
   useEffect(() => { if (member && s.on && (push === 'off' || push === 'error')) syncPush(member); }, [member?.id, s.on]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { ...s, toggle, test };
+  return { ...s, toggle, toggleSound: toggleSoundCb, test };
 }
 
+/**
+ * Raise an alert: toast + chime + tab-title count always; a system
+ * notification too when desktop notifications are on. `to` is where a click
+ * goes (a PMS path, or an http(s) link opened in a new tab).
+ */
 export function show(title, body, to, navigate, tag) {
+  pushToast({ title, body, to, tag });
+  chime();
+  countInTitle();
   if (!snapshot().on) return;
-  const opts = { body, tag, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', silent: false, data: { url: to || '/pms' } };
+  const opts = { body, tag, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', silent: false, renotify: Boolean(tag), data: { url: to || '/pms' } };
   // Phones only allow notifications from a service worker; the worker's click handler opens `to`.
   if (pushSupported) {
     navigator.serviceWorker.getRegistration('/').then((reg) => {
@@ -146,20 +266,27 @@ export function show(title, body, to, navigate, tag) {
   }
 }
 
+/** The bell's "Send a test alert": rings every layer that is on, so it can be checked on the spot. */
+export function testAlert(navigate) {
+  show('Test alert', 'This is what a comment, a message or an approval sounds and looks like.', '/pms', navigate, 'test-alert');
+}
+
 const HEADS_UP_MS = 15 * 60000;
 const platformLabel = (p) => PLATFORM[p.platform]?.label ?? p.platform;
+const postLink = (p, ceo) => (ceo ? `/pms/review/${p.id}` : `/pms/social?post=${encodeURIComponent(p.id)}`);
 
 /**
- * Watches chat, approvals and the calendar for `me` and shows a desktop
- * notification for anything new since the page opened. `publishers` is the
+ * Watches chat, post comments, approvals, tasks and the calendar for `me` and
+ * raises an alert for anything new since the page opened. `publishers` is the
  * API's { instagram: true, ... } map, so a due post can say whether it goes
  * out on its own or needs a hand.
  */
 export function useAlertWatcher(me, navigate, publishers = {}) {
   const messages = useMessages();
   const posts = useSocialPosts();
+  const tasks = useTasks();
   const since = useRef(Date.now());
-  const seen = useRef(new Set());
+  const seen = useRef(new Set()); // message, comment and task ids already announced
   const approvals = useRef(new Map()); // post id -> last approval/review stamp we told the user about
   const told = useRef(new Map()); // post id -> the last stage we announced: soon | due | published | failed
   const [tick, setTick] = useState(0);
@@ -195,6 +322,7 @@ export function useAlertWatcher(me, navigate, publishers = {}) {
     });
   }, [posts, me, navigate, publishers, tick]);
 
+  // Chat: a line from someone else in a channel I am not looking at right now.
   useEffect(() => {
     if (!me) return;
     const here = window.location.pathname;
@@ -210,6 +338,7 @@ export function useAlertWatcher(me, navigate, publishers = {}) {
     });
   }, [messages, me, navigate]);
 
+  // Review requests and decisions.
   useEffect(() => {
     if (!me) return;
     const ceo = isCeo(me);
@@ -225,4 +354,34 @@ export function useAlertWatcher(me, navigate, publishers = {}) {
       }
     });
   }, [posts, me, navigate]);
+
+  // Comments on a post: for the post's owner, anyone already in the thread, and the CEOs. Approval notes are announced as decisions above.
+  useEffect(() => {
+    if (!me) return;
+    const ceo = isCeo(me);
+    posts.forEach((p) => {
+      const thread = p.comments ?? [];
+      thread.forEach((c) => {
+        if (c.kind !== 'comment' || !c.at || c.at.getTime() <= since.current || seen.current.has(c.id)) return;
+        seen.current.add(c.id);
+        if (c.authorId === me.id) return;
+        const involved = ceo || p.owner === me.name || thread.some((x) => x.authorId === me.id);
+        if (!involved) return;
+        show(`${c.author} commented on “${p.title}”`, (c.text || '').slice(0, 160), postLink(p, ceo), navigate, `comment-${p.id}`);
+      });
+    });
+  }, [posts, me, navigate]);
+
+  // A task someone else just gave me.
+  useEffect(() => {
+    if (!me) return;
+    tasks.forEach((t) => {
+      if (!t.createdAt || t.createdAt.getTime() <= since.current || seen.current.has(t.id)) return;
+      seen.current.add(t.id);
+      const by = t.createdBy?.id ?? t.createdBy;
+      if (t.assignee !== me.id || by === me.id) return;
+      const due = t.due ? ` · due ${t.due.toLocaleDateString([], { month: 'short', day: 'numeric' })}` : '';
+      show('New task for you', `${t.title}${due}`, '/pms/tasks', navigate, `task-${t.id}`);
+    });
+  }, [tasks, me, navigate]);
 }

@@ -17,6 +17,8 @@ import { APPROVAL_QUEUE } from '../../data/ops';
 import { useIncidents, openIncidents } from '../../data/incidentStore';
 import { useGuestInbox, useNewGuestMessages } from '../../services/guestInbox';
 import { show as showAlert } from '../../services/alerts';
+import AlertsMenu from '../../components/pms/Alerts/AlertsMenu';
+import AlertToasts from '../../components/pms/Alerts/AlertToasts';
 import ChangePassword from '../../components/pms/ChangePassword/ChangePassword';
 import Search from '../../components/pms/Search/Search';
 import InstallBanner, { InstallSteps } from '../../components/pms/InstallBanner/InstallBanner';
@@ -105,10 +107,6 @@ function PmsLayout() {
   }
 
   const accountTo = isCeo(user) ? '/pms/settings' : '/pms/scorecard';
-  const alertTitle = !alerts.supported ? 'This browser cannot show desktop notifications'
-    : alerts.permission === 'denied' ? 'Notifications are blocked for this site. Allow them in the browser site settings.'
-      : alerts.on ? `Alerts on: chat messages, approvals and due posts pop up while the PMS is open. ${alerts.push === 'on' ? 'This device also gets a push when a post is due, even with the PMS closed.' : alerts.push === 'no-server' ? 'Push to this device needs VAPID keys on the server.' : alerts.push === 'error' ? `Push to this device failed: ${alerts.pushNote}` : alerts.push === 'subscribing' ? 'Subscribing this device to push…' : 'No push on this device (open the installed app or a production build).'} Click to turn off.`
-        : 'Turn on alerts: chat messages, approvals, and a push to this device when a post is due (works with the PMS closed on Android, desktop, and an iPhone Home Screen install).';
   const quick = QUICK_BY_ROLE[role] ?? QUICK_BY_ROLE.ceo;
   const tabs = TABS_BY_ROLE[role] ?? TABS_BY_ROLE.ceo;
   const countFor = (it) => (it.live === 'chat' ? unread.total : it.live === 'approvals' ? APPROVAL_QUEUE.length + waitingPosts : it.live === 'time' ? onShift : it.live === 'incidents' ? (openInc || undefined) : it.live === 'guests' ? (guestInbox.unanswered || undefined) : it.count);
@@ -229,10 +227,7 @@ function PmsLayout() {
               <Link to={accountTo} className="top__icon" aria-label="Account" title={`${user?.name} · ${user?.roleLabel}`}>
                 <span className="top__initials">{initials(user?.name)}</span>
               </Link>
-              <button type="button" className={`top__icon ${alerts.on ? 'is-on' : ''}`} aria-label={alerts.on ? 'Turn desktop alerts off' : 'Turn desktop alerts on'} aria-pressed={alerts.on} title={alertTitle} onClick={alerts.toggle} disabled={!alerts.supported || alerts.permission === 'denied'}>
-                <Icon name="bell" size={17} />
-                {(unread.total > 0 || waitingPosts > 0) && <span className="top__badge" />}
-              </button>
+              <AlertsMenu alerts={alerts} badge={unread.total > 0 || waitingPosts > 0} />
               {isCeo(user) && (
                 <Link to="/pms/settings" className="top__icon" aria-label="Settings">
                   <Icon name="settings" size={17} />
@@ -245,6 +240,7 @@ function PmsLayout() {
             <InstallBanner />
             <Outlet />
           </main>
+          <AlertToasts />
         </div>
       </div>
 
