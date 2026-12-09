@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PROPS } from '../../../data/ops';
-import { stateFor } from '../../../data/live';
 import { useTeamPresence, onlineCount } from '../../../data/chatStore';
 import { useHomesLive } from '../../../services/hospitable';
 import { PH_ZONE, ZONE_OF, PLACE_OF, zoneLabel, zoneName, fmtTimeIn, dateStrIn, fmtDateIn } from '../../../utils/zones';
@@ -50,9 +49,9 @@ function StatusStrip() {
       })}
       {Object.values(PROPS).map((p) => {
         const h = homes.homes[p.id];
-        const s = h?.live ?? stateFor(p.id);
+        const s = h?.live ?? { tone: 'muted', label: 'Not connected', detail: '' };
         return (
-          <span key={p.id} className="status__home" title={`${p.name}: ${s.label}, ${s.detail} (${h?.source === 'hospitable' ? 'live from Hospitable' : h?.source === 'missing' ? 'not in Hospitable' : 'sample'})`}>
+          <span key={p.id} className="status__home" title={`${p.name}: ${s.label}, ${s.detail} (${h?.source === 'hospitable' ? 'live from Hospitable' : h?.source === 'missing' ? 'not in Hospitable' : 'Hospitable not connected'})`}>
             <span className="status__code">{p.short}</span>
             <span className={`status__led status__led--${s.tone}`} aria-hidden="true" />
             <span className="status__label">{s.label}</span>

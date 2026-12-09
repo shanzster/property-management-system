@@ -2,7 +2,8 @@
  * Email marketing sample data: Klaviyo.
  * The list, flows, campaigns, segments and deliverability. Fictional
  * placeholder numbers until the Klaviyo integration is wired
- * (docs/marketing-dashboard-plan.md). Campaign sends need a CEO approval.
+ * (docs/marketing-dashboard-plan.md). Campaign sends need a CEO approval:
+ * requests live in src/data/emailApprovalStore.js, not on the campaign.
  */
 
 const daysAgo = (n) => new Date(Date.now() - n * 864e5);
@@ -32,15 +33,17 @@ export const FLOWS = [
   { id: 'f5', name: 'Pre-arrival guide', trigger: 'Check-in − 5 days', emails: 1, live: false, sends30: 0, open: 0, click: 0, revenue30: 0, edited: daysAgo(2) },
 ];
 
+/** Klaviyo campaign states as the API snapshot normalises them (server/klaviyo.mjs). */
 export const CAMPAIGN_STATUS = {
   sent: { label: 'Sent', tone: 'green' },
+  sending: { label: 'Sending', tone: 'blue' },
   scheduled: { label: 'Scheduled', tone: 'blue' },
-  approval: { label: 'Awaiting approval', tone: 'yellow' },
   draft: { label: 'Draft', tone: 'white' },
+  cancelled: { label: 'Cancelled', tone: 'coral' },
 };
 
 export const EMAIL_CAMPAIGNS = [
-  { id: 'c1', subject: 'Black Friday: 15% off direct, this weekend only', segment: 'All engaged · 90d', status: 'approval', date: daysAhead(2), open: null, click: null, revenue: null },
+  { id: 'c1', subject: 'Black Friday: 15% off direct, this weekend only', segment: 'All engaged · 90d', status: 'draft', date: daysAhead(2), open: null, click: null, revenue: null },
   { id: 'c2', subject: 'Winter weekends at A22: last call for January', segment: 'Past guests · A22', status: 'draft', date: daysAhead(5), open: null, click: null, revenue: null },
   { id: 'c3', subject: 'Sedona in spring: Samaya dates just opened', segment: 'Past guests · Samaya', status: 'scheduled', date: daysAhead(9), open: null, click: null, revenue: null },
   { id: 'c4', subject: 'November: Winter weekends are back', segment: 'All engaged · 90d', status: 'sent', date: daysAgo(18), open: 0.24, click: 0.03, revenue: 2860 },
@@ -59,7 +62,7 @@ export const SEGMENTS = [
 /** The sends planned this week, Monday to Sunday. */
 export const SEND_PLAN = [
   { id: 'w1', day: 'Tue', label: 'Welcome series · batch', kind: 'Flow', status: 'sent' },
-  { id: 'w2', day: 'Thu', label: 'Black Friday: 15% off direct', kind: 'Campaign', status: 'approval' },
+  { id: 'w2', day: 'Thu', label: 'Black Friday: 15% off direct', kind: 'Campaign', status: 'draft' },
   { id: 'w3', day: 'Sat', label: 'Winter weekends at A22', kind: 'Campaign', status: 'draft' },
   { id: 'w4', day: 'Sun', label: 'Post-stay review ask · weekend checkouts', kind: 'Flow', status: 'scheduled' },
 ];

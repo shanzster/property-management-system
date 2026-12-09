@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Panel from '../../components/pms/Panel/Panel';
 import Icon from '../../components/pms/Icon/Icon';
+import EmailPreview, { EmailFrame, useCampaignPreview, CopyHtmlButton } from '../../components/pms/EmailPreview/EmailPreview';
 import { useAuth } from '../../context/AuthContext';
-import { useKlaviyo, campaignPreview } from '../../services/klaviyo';
-import { EMAIL_STATS, DELIVERABILITY_LIMITS, FLOWS, EMAIL_CAMPAIGNS, SEGMENTS } from '../../data/klaviyo';
+import { useKlaviyo } from '../../services/klaviyo';
+import { EMAIL_STATS, DELIVERABILITY_LIMITS, CAMPAIGN_STATUS } from '../../data/klaviyo';
+import { useEmailApprovals, approvalForCampaign, requestEmailApproval, withdrawEmailRequest, undoEmailDecision, syncEmailApproval } from '../../data/emailApprovalStore';
+import { useDirectEmails, addDirectEmail, updateDirectEmail, removeDirectEmail, markDirectEmailSent, unmarkDirectEmailSent, asCampaign, isDirectCampaignId } from '../../data/directEmailStore';
+import { memberFor } from '../../data/team';
+import { isCeo } from '../../data/roles';
 import { DIGESTS, TOPICS } from '../../data/newsletter';
 import { useIdeas, addIdea, toggleIdea, removeIdea, ideaToTask } from '../../data/ideaStore';
 import { PROPERTIES } from '../../data/pms';
@@ -15,35 +20,31 @@ import './EmailMarketing.css';
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const OPEN_FLOOR = EMAIL_STATS.openFloor;
 
-const CAMPAIGN_STATUS = {
-  sent: { label: 'Sent', tone: 'green' },
-  sending: { label: 'Sending', tone: 'blue' },
-  scheduled: { label: 'Scheduled', tone: 'blue' },
-  draft: { label: 'Draft', tone: 'white' },
-  cancelled: { label: 'Cancelled', tone: 'coral' },
-  approval: { label: 'Awaiting approval', tone: 'yellow' },
+/** The go-ahead state of a campaign, from the emailApprovals store. */
+const APR_STATE = {
+  review: { label: 'Waiting for a CEO', tone: 'yellow' },
+  approved: { label: 'Approved', tone: 'green' },
+  declined: { label: 'Declined', tone: 'coral' },
 };
 const FLOW_STATUS = { live: { label: 'Live', tone: 'green' }, manual: { label: 'Manual', tone: 'yellow' }, draft: { label: 'Draft', tone: 'white' } };
 const NOTE_TONES = ['yellow', 'pink', 'blue', 'green', 'lilac'];
 
-/** Sample data shaped like the live snapshot, for when Klaviyo is off. */
-function sampleSnapshot() {
-  return {
-    listSize: EMAIL_STATS.listSize,
-    totals30: { recipients: 2136, delivered: 2120, openRate: EMAIL_STATS.openRate30, clickRate: EMAIL_STATS.clickRate30, unsubRate: EMAIL_STATS.unsub30, bounceRate: EMAIL_STATS.bounce30, spamRate: EMAIL_STATS.spam30, newSubscribers: EMAIL_STATS.listGrowth30, unsubscribes: 9, campaignsSent: 3 },
-    campaigns: EMAIL_CAMPAIGNS.map((c) => ({ id: c.id, name: c.subject, subject: c.subject, status: c.status, sendTime: c.date.toISOString(), audience: c.segment, recipients: c.open != null ? 640 : null, delivered: c.open != null ? 636 : null, openRate: c.open, clickRate: c.click, unsubRate: c.open != null ? 0.004 : null })),
-    flows: FLOWS.map((f) => ({ id: f.id, name: f.name, status: f.live ? 'live' : 'draft', trigger: f.trigger, messages: f.emails, recipients: f.sends30, delivered: f.sends30, openRate: f.open, clickRate: f.click, updated: f.edited.toISOString() })),
-    lists: [{ id: 'l1', name: 'Newsletter', count: EMAIL_STATS.listSize, sms: false }],
-    segments: SEGMENTS.map((s) => ({ id: s.id, name: s.name, count: s.size, active: true })),
-  };
-}
+/** The shape of the live snapshot with nothing in it, for when Klaviyo is off: every number reads "—". */
+const EMPTY_SNAPSHOT = {
+  listSize: null,
+  totals30: { recipients: null, delivered: null, openRate: null, clickRate: null, unsubRate: null, bounceRate: null, spamRate: null, newSubscribers: null, unsubscribes: null, campaignsSent: null },
+  campaigns: [],
+  flows: [],
+  lists: [],
+  segments: [],
+};
 
 function SourceChip({ k }) {
   if (k.status === 'live') {
     return <span className="chip chip--green" title={k.note || (k.fetchedAt ? `Klaviyo, fetched ${k.fetchedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Klaviyo')}><span className="dot dot--live" /> Live{k.note ? ' · stale' : ''}</span>;
   }
   if (k.status === 'loading' || k.status === 'idle') return <span className="chip chip--white">Loading…</span>;
-  return <span className="chip chip--white" title={k.note || 'Needs a Klaviyo private key'}>Sample</span>;
+  return <span className="chip chip--yellow" title={k.note || 'Needs a Klaviyo private key'}>Not connected</span>;
 }
 
 /** The brain dump: one idea per line, shared, promotable to a task. */
@@ -110,80 +111,239 @@ function IdeasBoard({ channel = 'email' }) {
   );
 }
 
-/** One campaign's email as Klaviyo renders it, in a sandboxed frame. */
-function EmailPreview({ campaign, live, onClose }) {
-  const [state, setState] = useState({ status: 'loading', data: null, error: '' });
-  const [width, setWidth] = useState('desktop');
-  const st = CAMPAIGN_STATUS[campaign.status] ?? { label: campaign.status, tone: 'white' };
-  useEffect(() => {
-    let on = true;
-    if (!live || !campaign.messageId) { setState({ status: 'none', data: null, error: '' }); return undefined; }
-    setState({ status: 'loading', data: null, error: '' });
-    campaignPreview(campaign.messageId)
-      .then((d) => { if (on) setState({ status: d.html || d.text ? 'ready' : 'empty', data: d, error: '' }); })
-      .catch((e) => { if (on) setState({ status: 'error', data: null, error: e.message }); });
-    return () => { on = false; };
-  }, [campaign.messageId, live]);
-  const d = state.data;
+const guessHome = (c) => (/a22|altitude/i.test(c.audience ?? '') ? 'a22' : /samaya|sedona/i.test(c.audience ?? '') ? 'samaya' : '');
+
+/** The approval state of one campaign, in the campaigns table. */
+function ApprovalCell({ campaign, record, canRequest, onRequest }) {
+  if (record) {
+    const st = APR_STATE[record.status];
+    return (
+      <span className="email-mk__apr">
+        <span className={`chip chip--${st.tone}`}>{record.status === 'review' ? st.label : `${st.label} by ${record.approval?.by}`}</span>
+        <span className="muted">{record.status === 'review' ? `${record.requestedBy} · ${ago(record.requestedAt)} ago` : `${ago(record.approval?.at)} ago${record.approval?.note ? ` · “${record.approval.note}”` : ''}`}</span>
+      </span>
+    );
+  }
+  if (campaign.status === 'sent' || campaign.status === 'sending' || campaign.status === 'cancelled') return <span className="muted">—</span>;
+  const ask = canRequest ? <button type="button" className="btn btn--sm btn--light" onClick={(e) => { e.stopPropagation(); onRequest(); }}>Send for approval</button> : null;
+  if (campaign.status === 'scheduled') {
+    return <span className="email-mk__apr"><span className="chip chip--coral">Scheduled, not approved</span>{ask ?? <span className="muted">No go-ahead on record</span>}</span>;
+  }
+  return ask ?? <span className="muted">Not requested</span>;
+}
+
+/** The block at the top of the preview drawer: the request form for Sean, the state and the decisions for everyone. */
+function ApprovalBlock({ campaign, record, me, ceo }) {
+  const [note, setNote] = useState('');
+  const [property, setProperty] = useState(() => guessHome(campaign));
+  const [again, setAgain] = useState(false);
+  const canRequest = Boolean(me) && !ceo && !['sent', 'sending', 'cancelled'].includes(campaign.status);
+  const submit = (e) => {
+    e.preventDefault();
+    requestEmailApproval(campaign, { note, property, member: me });
+    setNote('');
+    setAgain(false);
+  };
+  const form = canRequest && (
+    <form className="email-mk__apr-form" onSubmit={submit}>
+      <div className="eyebrow">{record ? 'Send it again' : 'Ask Yash or Khush for a go-ahead'}</div>
+      <div className="email-mk__apr-row">
+        <textarea className="input email-mk__apr-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why this send: the offer, who it goes to, what you expect. The reviewer reads this first." aria-label="Note for the reviewer" />
+        <select className="input" value={property} onChange={(e) => setProperty(e.target.value)} aria-label="Home">
+          <option value="">Nirvana Stays</option>
+          {PROPERTIES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </div>
+      <div className="email-mk__apr-actions">
+        <span className="muted">{campaign.source === 'direct' ? 'Sent by hand from Gmail once it is approved.' : campaign.sendTime ? `Planned in Klaviyo for ${fmtShort(new Date(campaign.sendTime))}.` : 'No send time yet: schedule it in Klaviyo once it is approved.'}</span>
+        {campaign.status === 'scheduled' && <span className="chip chip--coral">Already scheduled in Klaviyo</span>}
+        {record && <button type="button" className="btn btn--sm btn--ghost" onClick={() => setAgain(false)}>Cancel</button>}
+        <button type="submit" className="btn btn--sm"><Icon name="send" size={12} /> Send for approval</button>
+      </div>
+    </form>
+  );
+  if (!record) {
+    if (form) return form;
+    return <p className="muted" style={{ margin: 0, fontSize: '0.78rem' }}>{['sent', 'sending', 'cancelled'].includes(campaign.status) ? 'This campaign is past the point of approval.' : 'Sean has not asked for a go-ahead on this one yet.'}</p>;
+  }
+  const st = APR_STATE[record.status];
+  const mine = record.requestedById === me?.id;
+  return (
+    <>
+      <div className="email-mk__apr-state">
+        <div>
+          <span className={`chip chip--${st.tone}`}>{record.status === 'review' ? st.label : `${st.label} by ${record.approval?.by}`}</span>
+          <p>{record.status === 'review'
+            ? `${record.requestedBy} asked ${ago(record.requestedAt)} ago${record.note ? `: “${record.note}”` : '.'}`
+            : `${record.approval?.by} ${record.status} it ${ago(record.approval?.at)} ago${record.approval?.note ? `: “${record.approval.note}”` : '.'}`}</p>
+          {record.status === 'approved' && campaign.status === 'draft' && <p className="muted">{campaign.source === 'direct' ? 'Approved. Copy it for Gmail, send it, then mark it sent.' : 'Approved. Schedule it in Klaviyo; it is still a draft there.'}</p>}
+          {record.status === 'declined' && !ceo && !again && <p className="muted">{campaign.source === 'direct' ? 'Fix the HTML, then send it again.' : 'Fix the email in Klaviyo, then send it again.'}</p>}
+        </div>
+        <div className="hstack">
+          {record.status === 'review' && ceo && <Link to={`/pms/approvals?item=email-${record.id}`} className="btn btn--sm">Decide in Approvals</Link>}
+          {record.status === 'review' && mine && <button type="button" className="btn btn--sm btn--light" onClick={() => withdrawEmailRequest(record.id, me)}>Withdraw</button>}
+          {record.status !== 'review' && ceo && record.approval?.byId === me?.id && <button type="button" className="btn btn--sm btn--light" onClick={() => undoEmailDecision(record.id, me)}>Undo my decision</button>}
+          {record.status === 'declined' && canRequest && !again && <button type="button" className="btn btn--sm" onClick={() => setAgain(true)}>Send again</button>}
+        </div>
+      </div>
+      {again && <div style={{ marginTop: '0.7rem' }}>{form}</div>}
+    </>
+  );
+}
+
+const DIRECT_STATUS = { draft: { label: 'Draft', tone: 'white' }, sent: { label: 'Sent', tone: 'green' } };
+
+/** Write or edit a direct email: the facts, the pasted HTML and a live preview. */
+function DirectEmailEditor({ email, me, onClose }) {
+  const [form, setForm] = useState(() => ({ subject: email?.subject ?? '', to: email?.to ?? '', from: email?.from ?? '', preview: email?.preview ?? '', property: email?.property ?? '', html: email?.html ?? '' }));
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const previewCampaign = useMemo(() => ({ source: 'direct', subject: form.subject || 'Untitled email', html: form.html }), [form.subject, form.html]);
+  const state = useCampaignPreview(previewCampaign, false);
+  const save = (e) => {
+    e.preventDefault();
+    if (email) updateDirectEmail(email.id, { ...form, property: form.property || null });
+    else addDirectEmail({ ...form, member: me });
+    onClose();
+  };
   return (
     <>
       <button type="button" className="drawer-scrim" aria-label="Close" onClick={onClose} />
-      <aside className="drawer email-mk__drawer" aria-label="Email preview">
-        <div className="drawer__head">
-          <div style={{ minWidth: 0 }}>
-            <div className="eyebrow">Email preview</div>
-            <h2 className="drawer__title email-mk__drawer-title">{d?.subject || campaign.subject}</h2>
-            <div className="muted email-mk__drawer-sub">
-              {(d?.from || campaign.from) && <span>From {d?.from || campaign.from}</span>}
-              {campaign.audience && <span>To {campaign.audience}</span>}
-              {campaign.sendTime && <span>{campaign.status === 'sent' ? 'Sent' : 'Goes'} {fmtShort(new Date(campaign.sendTime))}</span>}
-              <span className={`chip chip--${st.tone}`}>{st.label}</span>
+      <aside className="drawer email-mk__editor" aria-label={email ? 'Edit direct email' : 'New direct email'}>
+        <form onSubmit={save} style={{ display: 'contents' }}>
+          <div className="drawer__head">
+            <div>
+              <div className="eyebrow">Direct email · Gmail</div>
+              <h2 className="drawer__title">{email ? 'Edit the email' : 'New direct email'}</h2>
             </div>
-            {(d?.preview || campaign.preview) && <div className="email-mk__drawer-preview muted">Preview text: {d?.preview || campaign.preview}</div>}
+            <button type="button" className="btn btn--icon btn--light" aria-label="Close" onClick={onClose}><Icon name="x" size={16} /></button>
           </div>
-          <button type="button" className="btn btn--icon btn--light" aria-label="Close" onClick={onClose}><Icon name="x" size={16} /></button>
-        </div>
-        <div className="email-mk__drawer-tools">
-          <div className="seg">
-            <button type="button" className={`seg__btn ${width === 'desktop' ? 'is-active' : ''}`} onClick={() => setWidth('desktop')}>Desktop</button>
-            <button type="button" className={`seg__btn ${width === 'phone' ? 'is-active' : ''}`} onClick={() => setWidth('phone')}>Phone</button>
-          </div>
-          <span className="muted" style={{ fontSize: '0.72rem' }}>{d?.templateName ? `Template: ${d.templateName}` : ''}</span>
-          <a className="btn btn--light btn--sm" href="https://www.klaviyo.com/campaigns" target="_blank" rel="noreferrer"><Icon name="arrowUpRight" size={12} /> Open in Klaviyo</a>
-        </div>
-        <div className={`email-mk__frame-wrap is-${width}`}>
-          {state.status === 'loading' && <div className="empty">Fetching the email from Klaviyo…</div>}
-          {state.status === 'none' && <div className="empty">{live ? 'This campaign has no email message yet.' : 'Previews come from Klaviyo. Connect it (KLAVIYO_API_KEY) to see the real email here.'}</div>}
-          {state.status === 'empty' && <div className="empty">Klaviyo has no rendered content for this campaign yet. Open it in Klaviyo to finish the design.</div>}
-          {state.status === 'error' && (
-            <div className="empty email-mk__scope">
-              {/templates:read/.test(state.error) ? (
-                <>
-                  <strong>The Klaviyo key cannot read templates yet.</strong>
-                  <span>Previews need the <code>templates:read</code> scope. In Klaviyo go to Settings → API keys → Create private key, tick the read scopes you have now plus <em>Templates: read</em>, then put the new key in <code>.env</code> as <code>KLAVIYO_API_KEY</code> and on Vercel, and restart <code>npm run dev</code>.</span>
-                </>
-              ) : state.error}
+          <div className="drawer__body">
+            <div className="email-mk__editor-grid">
+              <div className="field field--wide"><label htmlFor="de-subject">Subject</label><input id="de-subject" className="input" value={form.subject} onChange={set('subject')} placeholder="e.g. January at Altitude 22: three weekends left" required /></div>
+              <div className="field"><label htmlFor="de-to">To (who gets it)</label><input id="de-to" className="input" value={form.to} onChange={set('to')} placeholder="e.g. 14 past guests who asked about winter" /></div>
+              <div className="field"><label htmlFor="de-from">From</label><input id="de-from" className="input" value={form.from} onChange={set('from')} placeholder="e.g. Sean at Nirvana Stays" /></div>
+              <div className="field"><label htmlFor="de-preview">Preview text</label><input id="de-preview" className="input" value={form.preview} onChange={set('preview')} placeholder="The line under the subject in the inbox" /></div>
+              <div className="field"><label htmlFor="de-home">Home</label>
+                <select id="de-home" className="input" value={form.property} onChange={set('property')}>
+                  <option value="">Nirvana Stays</option>
+                  {PROPERTIES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </div>
+              <div className="field field--wide"><label htmlFor="de-html">HTML</label>
+                <textarea id="de-html" className="input email-mk__html" value={form.html} onChange={set('html')} placeholder="Paste the email's HTML here. It renders below exactly as it will in the inbox." spellCheck={false} />
+                <p className="email-mk__editor-hint">Full documents and fragments both work. The preview is sandboxed: no scripts run.</p>
+              </div>
             </div>
-          )}
-          {state.status === 'ready' && (d.html
-            ? <iframe className="email-mk__frame" title={`Preview of ${campaign.subject}`} sandbox="" srcDoc={d.html} />
-            : <pre className="email-mk__text">{d.text}</pre>)}
-        </div>
+            <div className="email-mk__editor-preview">
+              <span className="eyebrow">Preview</span>
+              <EmailFrame campaign={previewCampaign} live={false} state={state} />
+            </div>
+          </div>
+          <div className="drawer__foot">
+            <button type="button" className="btn btn--light" onClick={onClose}>Cancel</button>
+            <button type="submit" className="btn" disabled={!form.subject.trim()}>{email ? 'Save' : 'Add email'}</button>
+          </div>
+        </form>
       </aside>
     </>
+  );
+}
+
+/** The targeted emails sent by hand from Gmail: list, state, approval, copy, mark sent. */
+function DirectEmailsPanel({ emails, recordFor, me, ceo, onPreview, onEdit }) {
+  const [arm, setArm] = useState(null); // id armed for delete
+  useEffect(() => { if (!arm) return undefined; const t = setTimeout(() => setArm(null), 4000); return () => clearTimeout(t); }, [arm]);
+  const canEdit = Boolean(me) && !ceo;
+  return (
+    <Panel
+      tone="white"
+      title="Direct emails"
+      sub="Targeted emails sent by hand from Gmail, not Klaviyo. Paste the HTML so it can be previewed and approved before it goes out, then copy it into Gmail."
+      action={canEdit ? <button type="button" className="btn btn--sm" onClick={() => onEdit(null)}><Icon name="plus" size={13} strokeWidth={2.4} /> New direct email</button> : null}
+    >
+      <div className="table-wrap">
+        <table className="table">
+          <thead><tr><th>Email</th><th>Status</th><th>Approval</th><th>Updated</th><th /></tr></thead>
+          <tbody>
+            {emails.map((e) => {
+              const c = asCampaign(e);
+              const st = DIRECT_STATUS[e.status] ?? DIRECT_STATUS.draft;
+              const rec = recordFor(c);
+              return (
+                <tr key={e.id} className="is-clickable" onClick={() => onPreview(c)} title="Preview the email">
+                  <td>
+                    <span className="email-mk__direct">
+                      <span className="email-mk__subject">{e.subject}</span>
+                      <span className="muted">{e.to ? `To ${e.to}` : 'No recipients noted'}{e.sentAt ? ` · sent ${fmtShort(e.sentAt)}` : ''}</span>
+                    </span>
+                  </td>
+                  <td><span className={`chip chip--${st.tone}`}>{st.label}</span></td>
+                  <td><ApprovalCell campaign={c} record={rec} canRequest={canEdit} onRequest={() => onPreview(c)} /></td>
+                  <td className="muted">{e.updatedAt ? `${ago(e.updatedAt)} ago` : '—'}</td>
+                  <td onClick={(ev) => ev.stopPropagation()}>
+                    {canEdit && (
+                      <span className="hstack" style={{ justifyContent: 'flex-end' }}>
+                        <CopyHtmlButton html={e.html} className="btn btn--sm btn--ghost" />
+                        <button type="button" className="btn btn--sm btn--ghost" onClick={() => onEdit(e)}>Edit</button>
+                        {e.status === 'sent'
+                          ? <button type="button" className="btn btn--sm btn--ghost" onClick={() => unmarkDirectEmailSent(e.id)}>Not sent</button>
+                          : <button type="button" className="btn btn--sm btn--light" disabled={rec?.status !== 'approved'} title={rec?.status === 'approved' ? 'It went out from Gmail' : 'Needs a CEO go-ahead first'} onClick={() => markDirectEmailSent(e.id)}>Mark sent</button>}
+                        <button type="button" className={`btn btn--sm ${arm === e.id ? '' : 'btn--ghost'}`} onClick={() => (arm === e.id ? removeDirectEmail(e.id) : setArm(e.id))}>{arm === e.id ? 'Really delete' : 'Delete'}</button>
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+            {emails.length === 0 && <tr><td colSpan={5} className="empty">{canEdit ? 'No direct emails yet. Paste the next one before it goes out.' : 'No direct emails yet.'}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
   );
 }
 
 /** Sean's email marketing page: Klaviyo numbers, read only, plus the ideas board. */
 function EmailMarketing() {
   const k = useKlaviyo();
+  const { user } = useAuth();
+  const me = memberFor(user);
+  const ceo = isCeo(user);
+  const approvals = useEmailApprovals();
+  const directs = useDirectEmails();
+  const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState('all');
-  const [preview, setPreview] = useState(null); // the campaign whose email is open
+  const [preview, setPreview] = useState(null); // the campaign (Klaviyo or direct) whose email is open
+  const [editing, setEditing] = useState(undefined); // undefined closed, null new, or the direct email being edited
   const live = k.status === 'live' && k.data;
-  const snap = useMemo(() => (live ? k.data : sampleSnapshot()), [live, k.data]);
+  const snap = live ? k.data : EMPTY_SNAPSHOT;
   const t = snap.totals30;
+  const recordFor = (c) => approvalForCampaign(approvals, c.id);
+  const waitingCount = approvals.filter((r) => r.status === 'review').length;
 
-  const campaigns = snap.campaigns.filter((c) => filter === 'all' || c.status === filter);
+  // Keep open and approved requests in step with Klaviyo (subject edits, a send time set after approval).
+  useEffect(() => {
+    if (!live) return;
+    approvals.filter((r) => r.source !== 'direct' && (r.status === 'review' || r.status === 'approved')).forEach((r) => {
+      const c = snap.campaigns.find((x) => x.id === r.campaignId);
+      if (c) syncEmailApproval(r.id, c);
+    });
+  }, [live, snap, approvals]);
+
+  // /pms/email-marketing?campaign=ID opens that campaign's preview (alerts and chat cards link here).
+  const wanted = params.get('campaign');
+  const wantedDirect = params.get('direct');
+  useEffect(() => {
+    if (!wanted && !wantedDirect) return;
+    const c = wantedDirect ? asCampaign(directs.find((d) => d.id === wantedDirect)) : snap.campaigns.find((x) => x.id === wanted);
+    if (c) { setPreview(c); setParams({}, { replace: true }); }
+  }, [wanted, wantedDirect, snap, directs, setParams]);
+  // The open preview follows the record it shows (a direct email edited, a Klaviyo campaign refreshed).
+  const previewNow = preview
+    ? (isDirectCampaignId(preview.id) ? asCampaign(directs.find((d) => d.id === preview.directEmailId)) : snap.campaigns.find((c) => c.id === preview.id)) ?? preview
+    : null;
+
+  const campaigns = snap.campaigns.filter((c) => (filter === 'all' ? true : filter === 'waiting' ? recordFor(c)?.status === 'review' : c.status === filter));
   const flows = snap.flows;
   const flagged = flows.filter((f) => f.status === 'live' && f.recipients > 0 && f.openRate != null && f.openRate < OPEN_FLOOR);
   const flowSends = flows.reduce((s, f) => s + (f.recipients ?? 0), 0);
@@ -210,11 +370,14 @@ function EmailMarketing() {
         <div>
           <h1 className="page-head__title">Email marketing</h1>
           <p className="page-head__lede">
-            Klaviyo, read only. Templates, campaigns and flows are built in Klaviyo; this page shows how they are doing and holds the ideas waiting to be built. Keep every send above the {pct(OPEN_FLOOR, 0)} open floor.
+            Klaviyo, read only. Templates, campaigns and flows are built in Klaviyo; this page shows how they are doing and holds the ideas waiting to be built. No email goes out without a CEO go-ahead: open a Klaviyo draft or a pasted direct email and send it for approval, and it lands in the Approvals queue. Keep every send above the {pct(OPEN_FLOOR, 0)} open floor.
           </p>
         </div>
         <div className="page-head__tools">
           <SourceChip k={k} />
+          {waitingCount > 0 && (ceo
+            ? <Link to="/pms/approvals?type=email" className="chip chip--yellow">{waitingCount} email{waitingCount === 1 ? '' : 's'} waiting for you</Link>
+            : <button type="button" className="chip chip--yellow" onClick={() => setFilter('waiting')}>{waitingCount} waiting for a CEO</button>)}
           {k.status === 'live' && <button type="button" className="btn btn--ghost btn--sm" onClick={k.reload} title="Ask Klaviyo again"><Icon name="refresh" size={13} /> Refresh</button>}
           <a className="btn btn--light" href="https://www.klaviyo.com/" target="_blank" rel="noreferrer">Open Klaviyo <Icon name="arrowUpRight" size={13} /></a>
         </div>
@@ -264,7 +427,7 @@ function EmailMarketing() {
           sub="One-off sends, newest first. Numbers are unique opens and clicks."
           action={
             <div className="seg">
-              {[['all', 'All'], ['sent', 'Sent'], ['scheduled', 'Scheduled'], ['draft', 'Drafts']].map(([key, l]) => (
+              {[['all', 'All'], ['waiting', 'Waiting'], ['sent', 'Sent'], ['scheduled', 'Scheduled'], ['draft', 'Drafts']].map(([key, l]) => (
                 <button type="button" key={key} className={`seg__btn ${filter === key ? 'is-active' : ''}`} onClick={() => setFilter(key)}>{l}</button>
               ))}
             </div>
@@ -272,7 +435,7 @@ function EmailMarketing() {
         >
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Campaign</th><th>Status</th><th className="num">Sent to</th><th className="num">Open</th><th className="num">Click</th><th className="num">Unsub</th></tr></thead>
+              <thead><tr><th>Campaign</th><th>Status</th><th>Approval</th><th className="num">Sent to</th><th className="num">Open</th><th className="num">Click</th><th className="num">Unsub</th></tr></thead>
               <tbody>
                 {campaigns.slice(0, 12).map((c) => {
                   const st = CAMPAIGN_STATUS[c.status] ?? { label: c.status, tone: 'white' };
@@ -286,6 +449,7 @@ function EmailMarketing() {
                         </span>
                       </td>
                       <td><span className={`chip chip--${st.tone}`}>{st.label}</span></td>
+                      <td><ApprovalCell campaign={c} record={recordFor(c)} canRequest={Boolean(me) && !ceo} onRequest={() => setPreview(c)} /></td>
                       <td className="num">{c.recipients != null ? num(c.recipients) : '—'}</td>
                       <td className={`num ${under ? 'email-mk__open-under' : ''}`}>{c.openRate != null ? pct(c.openRate, 0) : '—'}</td>
                       <td className="num">{c.clickRate != null ? pct(c.clickRate) : '—'}</td>
@@ -293,7 +457,7 @@ function EmailMarketing() {
                     </tr>
                   );
                 })}
-                {campaigns.length === 0 && <tr><td colSpan={6} className="empty">No campaigns in this state.</td></tr>}
+                {campaigns.length === 0 && <tr><td colSpan={7} className="empty">{filter === 'waiting' ? 'Nothing is waiting for a go-ahead.' : live ? 'No campaigns in this state.' : 'Klaviyo is not connected: no campaigns to show.'}</td></tr>}
               </tbody>
             </table>
           </div>
@@ -338,6 +502,8 @@ function EmailMarketing() {
         </div>
       </div>
 
+      <DirectEmailsPanel emails={directs} recordFor={recordFor} me={me} ceo={ceo} onPreview={setPreview} onEdit={setEditing} />
+
       <Panel
         tone="white"
         title="Flows"
@@ -370,13 +536,13 @@ function EmailMarketing() {
                   </tr>
                 );
               })}
-              {flows.length === 0 && <tr><td colSpan={7} className="empty">No flows in Klaviyo yet.</td></tr>}
+              {flows.length === 0 && <tr><td colSpan={7} className="empty">{live ? 'No flows in Klaviyo yet.' : 'Klaviyo is not connected.'}</td></tr>}
             </tbody>
           </table>
         </div>
       </Panel>
 
-      <div className="grid-split grid-split--wide">
+      <div className={ceo ? '' : 'grid-split grid-split--wide'}>
         <Panel tone="beige" title="Lists and segments" sub="Who a campaign can go to">
           <div className="email-mk__segments">
             {emailLists.map((l) => (
@@ -399,7 +565,7 @@ function EmailMarketing() {
           </div>
         </Panel>
 
-        <Panel tone="white" title="Ideas from the newsletter" sub="Digests tagged Email or Direct bookings" action={<Link to="/pms/newsletter" className="link" style={{ fontSize: '0.74rem' }}>All digests</Link>}>
+        {!ceo && <Panel tone="white" title="Ideas from the newsletter" sub="Digests tagged Email or Direct bookings" action={<Link to="/pms/newsletter" className="link" style={{ fontSize: '0.74rem' }}>All digests</Link>}>
           <ul className="rows">
             {ideas.map((d) => (
               <li key={d.id}>
@@ -417,9 +583,17 @@ function EmailMarketing() {
             ))}
             {ideas.length === 0 && <li className="empty">No email digests yet.</li>}
           </ul>
-        </Panel>
+        </Panel>}
       </div>
-      {preview && <EmailPreview campaign={preview} live={Boolean(live)} onClose={() => setPreview(null)} />}
+      {previewNow && (
+        <EmailPreview
+          campaign={previewNow}
+          live={Boolean(live)}
+          onClose={() => setPreview(null)}
+          panel={<ApprovalBlock campaign={previewNow} record={recordFor(previewNow)} me={me} ceo={ceo} />}
+        />
+      )}
+      {editing !== undefined && <DirectEmailEditor email={editing} me={me} onClose={() => setEditing(undefined)} />}
     </div>
   );
 }

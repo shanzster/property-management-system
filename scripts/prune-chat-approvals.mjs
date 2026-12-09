@@ -27,7 +27,7 @@ const posts = new Set((await getDocsFromServer(collection(db, 'socialPosts'))).d
 const msgs = (await getDocsFromServer(collection(db, 'chatMessages'))).docs;
 const stale = msgs.filter((d) => {
   const m = d.data();
-  if (m.kind !== 'approval') return false;
+  if (m.kind !== 'approval' || m.meta?.emailApprovalId) return false;
   if (owner && String(m.author ?? '').toLowerCase() !== owner && String(m.authorId ?? '').toLowerCase() !== owner) return false;
   return !m.meta?.postId || !posts.has(m.meta.postId);
 });

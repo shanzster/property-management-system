@@ -20,7 +20,6 @@ import Library from './pages/pms/Library';
 import Finance from './pages/pms/Finance';
 import EmailTriage from './pages/pms/EmailTriage';
 import Settings from './pages/pms/Settings';
-import Scorecard from './pages/pms/Scorecard';
 import Newsletter from './pages/pms/Newsletter';
 import Website from './pages/pms/Website';
 import EmailMarketing from './pages/pms/EmailMarketing';
@@ -33,6 +32,7 @@ import PostReview from './pages/pms/PostReview';
 import PublicReview from './pages/pms/PublicReview';
 import AskSops from './pages/pms/AskSops';
 import Timesheet from './pages/pms/Timesheet';
+import Notebook from './pages/pms/Notebook';
 import FeedGrid from './pages/pms/FeedGrid';
 import Reports from './pages/pms/Reports';
 import SocialAnalytics from './pages/pms/SocialAnalytics';
@@ -76,6 +76,7 @@ function App() {
         <Route path="library" element={<Library />} />
         <Route path="ask" element={<AskSops />} />
         <Route path="time" element={<Timesheet />} />
+        <Route path="notebook" element={<Notebook />} />
         <Route path="feed" element={<FeedGrid />} />
         <Route path="reports" element={<Reports />} />
         <Route path="analytics" element={<SocialAnalytics />} />
@@ -83,7 +84,6 @@ function App() {
         <Route path="finance" element={<Finance />} />
         <Route path="email" element={<EmailTriage />} />
         <Route path="settings" element={<Settings />} />
-        <Route path="scorecard" element={<Scorecard />} />
         <Route path="newsletter" element={<Newsletter />} />
         <Route path="website" element={<Website />} />
         <Route path="email-marketing" element={<EmailMarketing />} />

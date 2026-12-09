@@ -1,154 +1,125 @@
 import { Link } from 'react-router-dom';
 import Panel from '../../components/pms/Panel/Panel';
 import Icon from '../../components/pms/Icon/Icon';
-import { BASELANE, BILLS, RECEIPTS, SPEND_LOG, AMAZON_CARDS, PRICING, PRICING_REQUESTS } from '../../data/admin';
-import { money, ago, fmtShort, pct } from '../../utils/format';
+import { useHospitable, useHomesLive } from '../../services/hospitable';
+import { PROPERTIES } from '../../data/pms';
+import { PROPS } from '../../data/ops';
+import { money, fmtShort } from '../../utils/format';
 import './Finance.css';
 
-const BILL_TONE = { 'Needs approval': 'yellow', 'Ready to pay': 'green', Disputed: 'coral', Paid: 'ink' };
-const PROP_TONE = { A22: 'yellow', SAM: 'pink' };
+const DAY = 86400000;
+const isoIn = (days) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
+const fmtDay = (s) => new Date(`${s}T12:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' });
 
+/**
+ * The money side as the PMS can really see it: booked revenue from Hospitable,
+ * read only. Bills, receipts, cards and PriceLabs pricing have no integration
+ * yet, so those sections say so instead of showing placeholder numbers.
+ */
 function Finance() {
+  const h = useHospitable();
+  const homes = useHomesLive();
+  const connected = h.status === 'live';
+  const today = isoIn(0);
+  const live = (h.data?.reservations ?? []).filter((r) => r.accepted);
+  const upcoming = live.filter((r) => r.arrival >= today && r.arrival < isoIn(30)).sort((a, b) => a.arrival.localeCompare(b.arrival));
+  const inHouse = live.filter((r) => r.arrival <= today && r.departure > today);
+  const rows = Object.values(homes.homes);
+  const sum = (key) => (rows.some((x) => x[key] != null) ? rows.reduce((s, x) => s + (x[key] ?? 0), 0) : null);
+  const revenueMtd = sum('revenueMtd');
+  const nights30 = sum('bookedNights30');
+  const occVals = rows.map((x) => x.occupancy30).filter((v) => v != null);
+  const occupancy = occVals.length ? occVals.reduce((s, v) => s + v, 0) / occVals.length : null;
+  const next30Revenue = connected ? upcoming.reduce((s, r) => s + (r.revenue ?? 0), 0) : null;
+
   return (
     <div className="page fin">
       <div className="page-head">
         <div>
           <h1 className="page-head__title">Finance &amp; pricing</h1>
-          <p className="page-head__lede">Bills, receipts and the spend log under the $200 rule, plus the PriceLabs read view. Baselane is visible to the CEO only; Kim never files or archives Baselane mail.</p>
+          <p className="page-head__lede">What Hospitable reports as booked, read only. Payouts, bills, receipts, the cards and PriceLabs are not connected yet, so those sections stay empty rather than showing numbers that are not real.</p>
         </div>
         <div className="page-head__tools">
-          <button type="button" className="btn btn--light"><Icon name="file" size={14} /> Upload receipt</button>
-          <Link to="/pms/approvals" className="btn">Open approvals</Link>
+          {connected ? <span className="chip chip--green"><span className="dot dot--live" /> Hospitable live</span> : <span className="chip chip--yellow">Hospitable not connected</span>}
+          <button type="button" className="btn btn--light" onClick={() => h.reload()} disabled={h.status === 'loading'}><Icon name="refresh" size={14} /> {h.status === 'loading' ? 'Syncing…' : 'Sync'}</button>
         </div>
+      </div>
+
+      {!connected && h.status !== 'loading' && (
+        <Panel tone="yellow" shape="cross">
+          <div className="eyebrow" style={{ color: 'var(--cc-text-2)' }}>No revenue numbers yet</div>
+          <div style={{ fontSize: '0.84rem', marginTop: 4 }}>{h.note || 'Hospitable is not answering.'}</div>
+        </Panel>
+      )}
+
+      <div className="grid-4">
+        <Panel tone="yellow" shape="cross"><div className="stat"><span className="stat__value">{revenueMtd != null ? money(revenueMtd) : '—'}</span><span className="stat__label">Booked revenue, month to date</span></div></Panel>
+        <Panel tone="pink" shape="heart"><div className="stat"><span className="stat__value">{next30Revenue != null ? money(next30Revenue) : '—'}</span><span className="stat__label">Arriving in the next 30 days · {connected ? `${upcoming.length} booking${upcoming.length === 1 ? '' : 's'}` : 'no data'}</span></div></Panel>
+        <Panel tone="green" shape="triangle"><div className="stat"><span className="stat__value">{occupancy != null ? `${Math.round(occupancy * 100)}%` : '—'}</span><span className="stat__label">Booked, next 30 days{nights30 != null ? ` · ${nights30} nights` : ''}</span></div></Panel>
+        <Panel tone="blue" shape="star"><div className="stat"><span className="stat__value">{connected ? inHouse.reduce((s, r) => s + (r.guests ?? 0), 0) : '—'}</span><span className="stat__label">Guests in the houses tonight</span></div></Panel>
       </div>
 
       <div className="fin-top">
-        <Panel tone="ink" shape="blob" className="fin-baselane">
-          <div className="spread" style={{ marginBottom: '0.8rem' }}>
-            <h2 className="panel__title">Baselane</h2>
-            <span className="chip chip--yellow">CEO only</span>
-          </div>
-          <div className="stat-row">
-            <div className="stat"><span className="stat__value">{money(BASELANE.payouts7d)}</span><span className="stat__label">Payouts received, 7d</span></div>
-            <div className="stat"><span className="stat__value">{BASELANE.billsToPay}</span><span className="stat__label">Bills to pay · {money(BASELANE.billsAmount)}</span></div>
-            <div className="stat"><span className="stat__value">{BASELANE.receiptsFiled}<small>/{BASELANE.receiptsFiled + BASELANE.receiptsUnmatched}</small></span><span className="stat__label">Receipts matched</span></div>
-          </div>
-          <div className="panel__sub">Access method is an open question: CSV import until the API is confirmed.</div>
-        </Panel>
-
-        <Panel tone="beige" title="Amazon cards" sub="One card per property; the order form picks the right one">
-          <div className="fin-cards">
-            {AMAZON_CARDS.map((c) => (
-              <div key={c.ending} className={`fin-card fin-card--${c.tone}`}>
-                <span className="fin-card__num">•••• {c.ending}</span>
-                <span className="fin-card__use">{c.use}</span>
-              </div>
-            ))}
-          </div>
-          <div className="muted" style={{ fontSize: '0.7rem', marginTop: '0.6rem' }}>Under $200 routine: Kim pays with the virtual card. Over $200 or non-routine: approval first. Disputed invoices are never paid until reviewed.</div>
-        </Panel>
-      </div>
-
-      <Panel tone="white" title="Bills to pay" sub="From the Gmail label 04_Finance/Bills_To_Pay">
-        <div className="table-wrap">
-          <table className="table">
-            <thead><tr><th>Vendor</th><th>Property</th><th className="num">Amount</th><th>Due</th><th>Status</th><th /></tr></thead>
-            <tbody>
-              {BILLS.map((b) => (
-                <tr key={b.id}>
-                  <td>{b.vendor}</td>
-                  <td><span className={`chip chip--${PROP_TONE[b.property]}`}>{b.property}</span></td>
-                  <td className="num">{money(b.amount)}{b.amount > 200 && b.status !== 'Paid' && <span className="sub">Over $200</span>}</td>
-                  <td className={b.due < new Date() && b.status !== 'Paid' ? 'text-2' : ''}>{fmtShort(b.due)}</td>
-                  <td><span className={`chip chip--${BILL_TONE[b.status]}`}>{b.status}</span></td>
-                  <td className="num">
-                    {b.status === 'Needs approval' && <Link to="/pms/approvals" className="btn btn--light btn--sm">Approve</Link>}
-                    {b.status === 'Ready to pay' && <button type="button" className="btn btn--sm">Mark paid</button>}
-                    {b.status === 'Disputed' && <span className="muted" style={{ fontSize: '0.7rem' }}>Hold until reviewed</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Panel>
-
-      <div className="grid-split grid-split--wide">
-        <Panel tone="white" title="Receipts" sub="Filed to Receipts > [Property | General Business] > Year > Type > Vendor">
-          <div className="table-wrap">
-            <table className="table">
-              <thead><tr><th>Generated filename</th><th className="num">Amount</th><th>Drive match</th></tr></thead>
-              <tbody>
-                {RECEIPTS.map((r) => (
-                  <tr key={r.id}>
-                    <td><code className="fin-filename">{r.filename}</code></td>
-                    <td className="num">{money(r.amount, 2)}</td>
-                    <td>{r.matched ? <span className="chip chip--green">Matched</span> : <span className="chip chip--yellow">Unmatched</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
-
-        <Panel tone="white" title="Spend log" sub="Everything charged to the virtual cards">
-          <ul className="rows">
-            {SPEND_LOG.map((s) => (
-              <li key={s.id} className="row row--static">
-                <span className={`row__icon row__icon--${PROP_TONE[s.property]}`}><Icon name="dollar" size={15} /></span>
-                <span className="row__main">
-                  <span className="row__title">{s.what}</span>
-                  <span className="row__meta">{s.who} · {s.property} · card {s.card} · {ago(s.at)} ago{s.approval ? ` · ${s.approval}` : ''}</span>
-                </span>
-                <span className={`chip ${s.amount > 200 ? 'chip--yellow' : 'chip--white'}`}>{money(s.amount, 2)}</span>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      </div>
-
-      <div className="section-head"><h2>Pricing</h2><span className="muted" style={{ fontSize: '0.76rem' }}>PriceLabs read view · changes go through Approvals</span></div>
-      <div className="grid-3">
-        {PRICING.map((p) => {
-          const diff = (p.actual - p.recommended) / p.recommended;
+        {PROPERTIES.map((p) => {
+          const hl = homes.homes[p.id];
           return (
-            <Panel key={p.id} tone={PROP_TONE[p.id === 'a22' ? 'A22' : 'SAM']} shape={p.anomaly ? 'triangle' : 'blob'}>
-              <div className="spread"><h3 className="panel__title">{p.name}</h3>{p.anomaly && <span className="chip chip--coral">Anomaly</span>}</div>
-              <div className="stat-row" style={{ marginTop: '0.6rem' }}>
-                <div className="stat"><span className="stat__value">{money(p.actual)}</span><span className="stat__label">Actual tonight</span></div>
-                <div className="stat"><span className="stat__value">{money(p.recommended)}</span><span className="stat__label">Recommended</span></div>
-                <div className="stat"><span className="stat__value">{diff >= 0 ? '+' : ''}{pct(diff, 0)}</span><span className="stat__label">vs rec.</span></div>
+            <Panel key={p.id} tone={p.tone} className="fin-card">
+              <div className="spread">
+                <strong>{p.name}</strong>
+                <span className="chip chip--white"><span className={`status__led status__led--${hl?.live?.tone ?? 'muted'}`} /> {hl?.live?.label ?? '—'}</span>
               </div>
-              <dl className="facts">
-                <dt>Min / max</dt><dd>{money(p.min)} – {money(p.max)}</dd>
-                <dt>Min stay</dt><dd>{p.minStay} nights</dd>
-                <dt>Occupancy 30d</dt><dd>{pct(p.occupancy30, 0)}</dd>
-              </dl>
-              {p.anomaly && <div className="chip chip--white" style={{ marginTop: '0.6rem' }}>{p.anomaly} · flagged to the revenue team</div>}
+              <div className="stat-row" style={{ marginTop: '0.6rem' }}>
+                <div className="stat"><span className="stat__value">{hl?.revenueMtd != null ? money(hl.revenueMtd) : '—'}</span><span className="stat__label">Rev. MTD</span></div>
+                <div className="stat"><span className="stat__value">{hl?.occupancy30 != null ? `${Math.round(hl.occupancy30 * 100)}%` : '—'}</span><span className="stat__label">Booked 30d</span></div>
+                <div className="stat"><span className="stat__value">{hl?.next ? fmtShort(hl.next.checkIn) : '—'}</span><span className="stat__label">Next arrival</span></div>
+              </div>
+              <div className="panel__sub" style={{ marginTop: '0.4rem' }}>{hl?.source === 'hospitable' ? 'From Hospitable' : hl?.live?.detail ?? ''}</div>
             </Panel>
           );
         })}
       </div>
 
-      <Panel tone="white" title="Pricing change requests" sub="Written approval before anything changes in PriceLabs">
+      <Panel tone="white" title="Upcoming bookings" sub="Arrivals in the next 30 days, from Hospitable, with the host revenue on each">
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Ref</th><th>Property</th><th>Change</th><th>Requested by</th><th>Age</th><th>Status</th></tr></thead>
+            <thead><tr><th>Guest</th><th>Home</th><th>Stay</th><th className="num">Nights</th><th>Platform</th><th className="num">Revenue</th></tr></thead>
             <tbody>
-              {PRICING_REQUESTS.map((r) => (
+              {upcoming.map((r) => (
                 <tr key={r.id}>
-                  <td>{r.ref}</td>
-                  <td><span className={`chip chip--${PROP_TONE[r.property]}`}>{r.property}</span></td>
-                  <td style={{ whiteSpace: 'normal' }}>{r.change}</td>
-                  <td>{r.requestedBy}</td>
-                  <td>{r.age}</td>
-                  <td>{r.status === 'Waiting' ? <Link to="/pms/approvals" className="chip chip--yellow">Waiting · decide</Link> : <span className="chip chip--green">{r.status}</span>}</td>
+                  <td>{r.guest}{r.guests != null && <span className="sub">{r.guests} guests</span>}</td>
+                  <td><span className={`chip chip--${PROPS[r.localId]?.tone ?? 'white'}`}>{PROPS[r.localId]?.short ?? r.propertyName ?? '—'}</span></td>
+                  <td>{fmtDay(r.arrival)} – {fmtDay(r.departure)}</td>
+                  <td className="num">{r.nights ?? '—'}</td>
+                  <td className="muted">{r.platform ?? 'direct'}</td>
+                  <td className="num">{r.revenue != null ? money(r.revenue) : '—'}</td>
                 </tr>
               ))}
+              {upcoming.length === 0 && <tr><td colSpan={6} className="empty">{connected ? 'No arrivals booked in the next 30 days.' : 'Nothing to show until Hospitable is connected.'}</td></tr>}
             </tbody>
           </table>
         </div>
       </Panel>
+
+      <div className="grid-split">
+        <Panel tone="beige" title="Not connected yet" sub="These stay empty until the integration lands">
+          <ul className="rows">
+            {[
+              ['Baselane', 'Payouts, bills to pay, receipts and the spend log'],
+              ['Amazon business cards', 'Spend per card and property'],
+              ['PriceLabs', 'Pricing per home, anomalies and the weekly data pack'],
+            ].map(([name, what]) => (
+              <li key={name} className="row row--static">
+                <span className="row__icon"><Icon name="dollar" size={15} /></span>
+                <span className="row__main"><span className="row__title">{name}</span><span className="row__meta">{what}</span></span>
+                <span className="chip chip--white">Not connected</span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+        <Panel tone="white" title="Pricing changes" sub="Written approval before anything changes in PriceLabs">
+          <p className="muted" style={{ margin: 0, fontSize: '0.8rem', lineHeight: 1.5 }}>Minimum and maximum prices, stay lengths, seasonal restrictions and date overrides need a CEO go-ahead. There is no form for those requests in the PMS yet, so none are listed here; when one exists they will appear in <Link to="/pms/approvals" className="link">Approvals</Link> like posts and emails do.</p>
+        </Panel>
+      </div>
     </div>
   );
 }

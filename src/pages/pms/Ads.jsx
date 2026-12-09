@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Panel from '../../components/pms/Panel/Panel';
 import Icon from '../../components/pms/Icon/Icon';
-import { CAMPAIGNS, CREATIVES, SEARCH_TERMS, AD_TARGETS } from '../../data/marketing';
+import { AD_TARGETS } from '../../data/marketing';
 import { money, num, pct } from '../../utils/format';
 import { useMeta } from '../../services/meta';
 import './Ads.css';
@@ -25,16 +25,11 @@ const SCORE_TONE = { Winner: 'green', Watch: 'yellow', Loser: 'coral', Pending: 
 
 function Ads() {
   const [platform, setPlatform] = useState('all');
-  const [negatives, setNegatives] = useState({});
   const meta = useMeta();
   const ads = meta.status === 'live' && meta.data ? meta.data.ads : null;
   const metaLive = Boolean(ads?.enabled);
-  // Meta campaigns come from the ad account when the System User can see it; Google Ads stays sample until that integration lands.
-  const rows = useMemo(() => {
-    const google = CAMPAIGNS.filter((c) => c.platform === 'google');
-    const metaRows = metaLive ? ads.campaigns : CAMPAIGNS.filter((c) => c.platform === 'meta');
-    return [...metaRows, ...google].map(derive);
-  }, [metaLive, ads]);
+  // Meta campaigns come from the ad account when the System User can see it. Google Ads is not connected yet, so there are no Google rows: nothing on this page is sample.
+  const rows = useMemo(() => (metaLive ? ads.campaigns.map(derive) : []), [metaLive, ads]);
   const shown = rows.filter((r) => platform === 'all' || r.platform === platform);
 
   const live = rows.filter((r) => r.status !== 'Needs approval');
@@ -51,10 +46,10 @@ function Ads() {
       <div className="page-head">
         <div>
           <h1 className="page-head__title">Ads</h1>
-          <p className="page-head__lede">Google Ads and Meta Ads in one table, scored against the targets in Settings. {metaLive ? `Meta campaigns are live from the ${ads.account.name} ad account (${ads.period}); Google Ads is sample until that integration lands.` : 'Read only for now: write actions come in a later phase, and a paid social launch needs an approval record first.'}</p>
+          <p className="page-head__lede">Google Ads and Meta Ads in one table, scored against the targets in Settings. {metaLive ? `Meta campaigns are live from the ${ads.account.name} ad account (${ads.period}). Google Ads is not connected yet, so it has no rows here.` : 'Nothing is connected yet: Meta needs the ad account assigned to the PMS system user, and Google Ads has no integration. The table fills in from the real accounts, never from placeholders.'}</p>
         </div>
         <div className="page-head__tools">
-          {metaLive ? <span className="chip chip--green"><span className="dot dot--live" /> Meta live</span> : <span className="chip chip--yellow" title={ads?.reason ?? meta.note}>Sample data</span>}
+          {metaLive ? <span className="chip chip--green"><span className="dot dot--live" /> Meta live</span> : <span className="chip chip--yellow" title={ads?.reason ?? meta.note}>Not connected</span>}
           <span className="chip chip--white chip--lg">Targets: {money(AD_TARGETS.costPerBooking)} per booking · {AD_TARGETS.roas}x ROAS</span>
           <Link to="/pms/approvals" className="btn btn--light">Request paid social launch</Link>
           <button type="button" className="btn btn--icon btn--light" aria-label="Sync now" title="Ask Meta again" onClick={meta.reload} disabled={meta.status === 'loading'}><Icon name="refresh" size={15} /></button>
@@ -70,7 +65,7 @@ function Ads() {
       )}
       {(meta.status === 'off' || meta.status === 'error') && (
         <Panel tone="yellow" shape="cross">
-          <div className="eyebrow" style={{ color: 'var(--cc-text-2)' }}>Showing sample campaigns</div>
+          <div className="eyebrow" style={{ color: 'var(--cc-text-2)' }}>The API is not answering, so no campaigns</div>
           <div style={{ fontSize: '0.84rem', marginTop: 4 }}>{meta.note}</div>
         </Panel>
       )}
@@ -85,7 +80,7 @@ function Ads() {
       <Panel
         tone="white"
         title="Campaigns"
-        sub={metaLive ? 'Meta live, month to date · Google sample' : 'Daily sync · month to date'}
+        sub={metaLive ? 'Meta live, month to date · Google Ads not connected' : 'Month to date, once an ad account is connected'}
         action={
           <div className="seg">
             {[['all', 'Both'], ['google', 'Google'], ['meta', 'Meta']].map(([k, l]) => (
@@ -117,6 +112,7 @@ function Ads() {
                   <td><span className={`chip chip--${SCORE_TONE[r.score]}`}>{r.score}</span></td>
                 </tr>
               ))}
+              {shown.length === 0 && <tr><td colSpan={11} className="empty">{platform === 'google' ? 'Google Ads is not connected.' : metaLive ? 'No campaigns in this period.' : 'No ad account connected yet.'}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -132,6 +128,7 @@ function Ads() {
                 <span className="chip chip--white">Scale?</span>
               </li>
             ))}
+            {winners.length === 0 && <li className="empty">Nothing above target yet.</li>}
           </ul>
         </Panel>
         <Panel tone="coral" shape="triangle" title="What's not" sub="Over 1.5x target cost per booking or under half the target ROAS">
@@ -148,47 +145,9 @@ function Ads() {
         </Panel>
       </div>
 
-      <div className="grid-split grid-split--wide">
-        <Panel tone="white" title="Creative gallery" sub="Shares the asset library with the content calendar">
-          <div className="ads-gallery">
-            {CREATIVES.map((c) => (
-              <div key={c.id} className="ads-creative">
-                <div className="ads-creative__media"><Icon name={c.format === 'Reel' || c.format === 'Video' ? 'video' : c.format === 'RSA' ? 'search' : 'image'} size={22} /></div>
-                <div className="ads-creative__body">
-                  <div className="hstack"><span className={`chip chip--${PLATFORM_TONE[c.platform]}`}>{c.format}</span><span className="chip chip--ghost">{c.property}</span></div>
-                  <div className="ads-creative__headline">{c.headline}</div>
-                  <div className="muted" style={{ fontSize: '0.7rem' }}>CTR {pct(c.ctr)}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Panel>
-
-        <Panel tone="white" title="Search terms" sub="Google Ads, last 30 days">
-          <div className="table-wrap">
-            <table className="table">
-              <thead><tr><th>Term</th><th className="num">Clicks</th><th className="num">Conv.</th><th className="num">CPC</th><th /></tr></thead>
-              <tbody>
-                {SEARCH_TERMS.map((t) => {
-                  const neg = negatives[t.id] ?? false;
-                  return (
-                    <tr key={t.id}>
-                      <td style={{ whiteSpace: 'normal', minWidth: 150 }}>{t.term}{(t.negative || neg) && <span className="sub">Flagged as off-brand</span>}</td>
-                      <td className="num">{t.clicks}</td>
-                      <td className="num">{t.conversions}</td>
-                      <td className="num">{money(t.cpc, 2)}</td>
-                      <td className="num">
-                        {neg ? <span className="chip chip--ink">Negative queued</span> : <button type="button" className="btn btn--light btn--sm" onClick={() => setNegatives((n) => ({ ...n, [t.id]: true }))}>Add as negative</button>}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <div className="muted" style={{ fontSize: '0.7rem', marginTop: '0.5rem' }}>Negatives are queued for Sean to push once Google Ads write access is enabled.</div>
-        </Panel>
-      </div>
+      <Panel tone="beige" title="Google Ads" sub="Search campaigns, search terms and negatives">
+        <p className="muted" style={{ margin: 0, fontSize: '0.8rem', lineHeight: 1.5 }}>Not connected. When the Google Ads API is wired, the campaigns join the table above and the search terms list returns here with the add-as-negative queue. Until then this section stays empty rather than showing placeholder rows.</p>
+      </Panel>
     </div>
   );
 }

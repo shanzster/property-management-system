@@ -90,7 +90,21 @@ export function parseLoom(input) {
   return { id, url: `https://www.loom.com/share/${id}${qs}`, embed: `https://www.loom.com/embed/${id}${qs}` };
 }
 
-export function addLoomReport({ title, url, note = '', createdBy }) {
+/**
+ * Who may watch a Loom: `audience` is a list of team ids (sean, kim, yash, khush).
+ * A Loom with no audience (the ones made before 2026-12-10) is open to everyone.
+ * The person who added it always sees it.
+ */
+export const EVERYONE = ['sean', 'kim', 'yash', 'khush'];
+export function canSeeReport(r, memberId) {
+  if (!r || r.kind !== 'loom') return true;
+  if (r.createdById && r.createdById === memberId) return true;
+  if (!Array.isArray(r.audience)) return true;
+  return r.audience.includes(memberId);
+}
+export const setReportAudience = (id, audience) => reports.update(id, { audience: [...new Set(audience)] });
+
+export function addLoomReport({ title, url, note = '', createdBy, createdById = null, audience = EVERYONE }) {
   const loom = parseLoom(url);
   if (!loom) return null;
   return reports.set({
@@ -98,6 +112,8 @@ export function addLoomReport({ title, url, note = '', createdBy }) {
     kind: 'loom',
     title: (title ?? '').trim() || 'Loom walkthrough',
     loom,
+    audience: [...new Set(audience)],
+    createdById,
     note,
     period: '',
     tags: [],

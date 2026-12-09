@@ -6,10 +6,9 @@
  * call and nothing else in the app needs to change.
  *
  * Roles (see src/data/roles.js):
- *   marketing  Sean. Social, Webflow website, Klaviyo email, ads, CRM and leads, newsletter. Weekly scorecard.
- *   ops        Kimberly. Reservations, turnovers, incidents, properties, email triage. Weekly scorecard.
- *   ceo        Yash and Khush. Everything, plus finance, approvals, settings, the team's tasks
- *              and the scorecards with comments. No scorecard of their own.
+ *   marketing  Sean. Social, Webflow website, Klaviyo email, ads, CRM and leads, newsletter.
+ *   ops        Kimberly. Reservations, turnovers, incidents, properties, email triage.
+ *   ceo        Yash and Khush. Everything, plus finance, approvals, settings, the team's tasks.
  */
 
 import { doc, getDoc, setDoc } from 'firebase/firestore';

@@ -112,3 +112,9 @@
 .rp-loom__title { font-weight: 600; font-size: 0.9rem; }
 .rp-loom__sub { font-size: 0.72rem; }
 .rp-loom__tools { margin-top: 0.3rem; gap: 0.35rem; }
+
+/* ---------- who can watch a Loom ---------- */
+.rp-audience { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.rp-audience__chip { cursor: pointer; border: 0; font: inherit; font-size: 0.7rem; font-weight: 600; }
+.rp-loom__who { display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.72rem; }
+.rp-loom__who .link { display: inline-flex; align-items: center; gap: 0.3rem; border: 0; background: none; color: var(--cc-text-2); font: inherit; font-size: 0.72rem; cursor: pointer; padding: 0; }

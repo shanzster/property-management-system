@@ -2,7 +2,7 @@
  * Alerts: three layers, one bell (the menu in the top bar).
  *
  * 1. In-app (always on, no permission needed): the PMS streams chat messages,
- *    post comments, review requests, decisions and tasks through Firestore
+ *    post comments, review requests (posts and email campaigns), decisions and tasks through Firestore
  *    listeners, so while a tab is open (even in the background, even with the
  *    OS blocking notifications) a new event rings a chime, shows a toast in
  *    the corner, and counts in the tab title "(2) Nirvana Stays" until the tab
@@ -33,6 +33,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useMessages, CHANNEL, mentions } from '../data/chatStore';
 import { useSocialPosts } from '../data/socialStore';
+import { useEmailApprovals } from '../data/emailApprovalStore';
 import { useTasks } from '../data/taskStore';
 import { isCeo } from '../data/roles';
 import { PLATFORM } from '../data/social';
@@ -320,6 +321,7 @@ const postLink = (p, ceo) => (ceo ? `/pms/review/${p.id}` : `/pms/social?post=${
 export function useAlertWatcher(me, navigate, publishers = {}) {
   const messages = useMessages();
   const posts = useSocialPosts();
+  const emails = useEmailApprovals();
   const tasks = useTasks();
   const since = useRef(Date.now());
   const seen = useRef(new Set()); // message, comment and task ids already announced
@@ -390,6 +392,24 @@ export function useAlertWatcher(me, navigate, publishers = {}) {
       }
     });
   }, [posts, me, navigate]);
+
+  // Email campaigns sent for a go-ahead, and the decisions on them.
+  useEffect(() => {
+    if (!me) return;
+    const ceo = isCeo(me);
+    emails.forEach((r) => {
+      const stamp = r.status === 'review' ? r.requestedAt?.getTime() : r.approval?.at?.getTime();
+      if (!stamp || stamp <= since.current) return;
+      const key = `email-${r.id}`;
+      if (approvals.current.get(key) === stamp) return;
+      approvals.current.set(key, stamp);
+      if (r.status === 'review' && ceo && r.requestedById !== me.id) {
+        show('Email waiting for your approval', `${r.requestedBy} sent “${r.subject}”${r.audience ? ` to ${r.audience}` : ''}`, `/pms/approvals?item=email-${r.id}`, navigate, `review-${key}`);
+      } else if (r.approval && r.approval.byId !== me.id && (r.requestedById === me.id || !ceo)) {
+        show(`${r.approval.by} ${r.approval.decision} the email “${r.subject}”`, r.approval.note || (r.approval.decision === 'approved' ? (r.source === 'direct' ? 'Send it from Gmail and mark it sent.' : 'Schedule it in Klaviyo.') : 'See the note on the request.'), r.source === 'direct' ? `/pms/email-marketing?direct=${encodeURIComponent(r.directEmailId)}` : `/pms/email-marketing?campaign=${encodeURIComponent(r.campaignId)}`, navigate, `decision-${key}`);
+      }
+    });
+  }, [emails, me, navigate]);
 
   // Comments on a post: for the post's owner, anyone already in the thread, and the CEOs. Approval notes are announced as decisions above.
   useEffect(() => {

@@ -49,7 +49,7 @@ function Avatar({ member, size = 'md' }) {
 /* ---------- System cards ---------- */
 
 const APPROVAL_TONE = { review: 'pink', approved: 'green', declined: 'coral', published: 'ink' };
-const APPROVAL_LABEL = { review: 'Needs approval', approved: 'Approved', declined: 'Declined', published: 'Published' };
+const APPROVAL_LABEL = { review: 'Needs approval', approved: 'Approved', declined: 'Declined', published: 'Published', withdrawn: 'Withdrawn' };
 
 /** A highlighted approval notice: what happened, and the way to the post. */
 function ApprovalCard({ m, me }) {
@@ -62,13 +62,17 @@ function ApprovalCard({ m, me }) {
       <div className="chat-card__head">
         <span className={`chip chip--${tone === 'ink' ? 'ink' : tone}`}>{APPROVAL_LABEL[meta.status] ?? 'Approval'}</span>
         {platform && <span className="chip chip--white">{platform.label}</span>}
+        {meta.channel === 'email' && <span className="chip chip--white">Email</span>}
         <span className="chat-card__time">{fmtTime12(m.at)}</span>
       </div>
       <div className="chat-card__text"><Rich text={m.text} me={me} /></div>
       {meta.note && <div className="chat-card__note">“{meta.note}”</div>}
       <div className="chat-card__actions">
         {meta.postId && <Link to={`/pms/review/${encodeURIComponent(meta.postId)}`} className="btn btn--sm">{meta.status === 'review' && ceo ? 'Review the mockups' : 'Open the post'}</Link>}
-        {meta.status === 'review' && <Link to="/pms/approvals" className="btn btn--sm btn--ghost">Approvals queue</Link>}
+        {meta.emailApprovalId && (ceo && meta.status === 'review'
+          ? <Link to={`/pms/approvals?item=email-${encodeURIComponent(meta.emailApprovalId)}`} className="btn btn--sm">Review the email</Link>
+          : <Link to={meta.directEmailId ? `/pms/email-marketing?direct=${encodeURIComponent(meta.directEmailId)}` : `/pms/email-marketing?campaign=${encodeURIComponent(meta.campaignId ?? '')}`} className="btn btn--sm">{meta.directEmailId ? 'Open the email' : 'Open the campaign'}</Link>)}
+        {meta.status === 'review' && !meta.emailApprovalId && <Link to="/pms/approvals" className="btn btn--sm btn--ghost">Approvals queue</Link>}
         {meta.permalink && <a href={meta.permalink} target="_blank" rel="noreferrer" className="btn btn--sm btn--ghost">Live post</a>}
       </div>
     </div>

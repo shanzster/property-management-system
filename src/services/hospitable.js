@@ -2,11 +2,10 @@
  * Hospitable snapshot for the browser: properties with their live state and
  * headline numbers, plus the reservations around today. Fetched once per
  * five minutes through the Node API (which holds the token) and shared by
- * every component through useHospitable(). Falls back to the sample data in
- * src/data when the API is down or a home is not in Hospitable yet.
+ * every component through useHospitable(). With no token or no API there are
+ * no numbers: homes read "Not connected" and nothing is made up.
  */
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import { stateFor as sampleStateFor, nextArrival as sampleNextArrival } from '../data/live';
 import { PROPERTIES } from '../data/pms';
 import { apiUrl, apiOfflineHint } from './apiBase';
 
@@ -67,7 +66,7 @@ export function useHospitable() {
   return useMemo(() => ({ ...s, reload: () => loadHospitable(true) }), [s]);
 }
 
-/** Every PMS home with live numbers where Hospitable has them, sample otherwise. */
+/** Every PMS home with live numbers where Hospitable has them; "not connected" otherwise. */
 export function useHomesLive() {
   const h = useHospitable();
   return useMemo(() => {
@@ -85,16 +84,15 @@ export function useHomesLive() {
           hospitable: hp,
         }];
       }
-      const sampleNext = sampleNextArrival(p.id);
       if (h.status === 'loading' || h.status === 'idle') {
         return [p.id, { source: 'loading', live: { tone: 'muted', label: 'Loading…', detail: 'asking Hospitable' }, occupancy30: null, revenueMtd: null, next: null, hospitable: null }];
       }
       return [p.id, {
-        source: h.status === 'live' ? 'missing' : 'sample',
-        live: h.status === 'live' ? { tone: 'muted', label: 'No listing', detail: 'not in Hospitable yet' } : sampleStateFor(p.id),
-        occupancy30: h.status === 'live' ? null : p.occupancy30,
-        revenueMtd: h.status === 'live' ? null : p.revenueMtd,
-        next: h.status === 'live' ? null : sampleNext ? { checkIn: sampleNext.checkIn, guests: sampleNext.guests } : null,
+        source: h.status === 'live' ? 'missing' : 'off',
+        live: h.status === 'live' ? { tone: 'muted', label: 'No listing', detail: 'not in Hospitable yet' } : { tone: 'muted', label: 'Not connected', detail: h.status === 'off' ? 'no Hospitable token' : 'API not answering' },
+        occupancy30: null,
+        revenueMtd: null,
+        next: null,
         hospitable: null,
       }];
     }));

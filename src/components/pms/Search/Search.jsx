@@ -2,8 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '../Icon/Icon';
 import { navFor } from '../../../data/roles';
-import { DOCUMENTS } from '../../../data/admin';
-import { INBOX } from '../../../data/marketing';
 import { PROPS } from '../../../data/ops';
 import { useSocialPosts } from '../../../data/socialStore';
 import { useLeads } from '../../../data/leadStore';
@@ -53,7 +51,7 @@ function useResults(role, q) {
 
   return useMemo(() => {
     if (q.trim().length < 2) return {};
-    const inbox = meta.status === 'live' && meta.data ? meta.data.inbox : INBOX;
+    const inbox = meta.status === 'live' && meta.data ? meta.data.inbox : [];
     const r = {
       Posts: posts.filter((p) => hits(q, p.title, p.caption, p.hashtags, p.platform, p.home)).map((p) => ({
         id: p.id, icon: 'calendar', title: p.title, sub: clip(p.caption) || p.platform, chip: p.start ? fmtDateIn(p.start, PH_ZONE) : p.status, to: `/pms/social?post=${p.id}`,
@@ -85,7 +83,6 @@ function useResults(role, q) {
           const secs = (d.sections ?? []).filter((s) => hits(q, s.heading)).slice(0, 3).map((s) => ({ id: `${d.id}#${s.id}`, icon: 'file', title: s.heading, sub: d.title, chip: d.tag, to: `/pms/ask?doc=${encodeURIComponent(d.id)}&section=${encodeURIComponent(s.id)}` }));
           return [...own, ...secs];
         }),
-        ...DOCUMENTS.filter((d) => !docsApi.some((x) => norm(x.title) === norm(d.title)) && hits(q, d.title, d.type, d.tag)).map((d) => ({ id: d.id, icon: 'book', title: d.title, sub: `${d.type} · v${d.version}`, chip: d.status, to: `/pms/library?q=${encodeURIComponent(d.title)}` })),
       ],
     };
     if (ops && q.trim()) r.Docs.push({ id: 'ask', icon: 'sparkle', title: `Ask the SOPs: “${q.trim()}”`, sub: 'Claude answers from the SOP library with citations', to: `/pms/ask?q=${encodeURIComponent(q.trim())}` });

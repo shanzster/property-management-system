@@ -121,45 +121,6 @@ export const KPIS = {
   },
 };
 
-export const APPROVALS = [
-  {
-    id: 'apr-1',
-    kind: 'Spend over $200',
-    property: 'Altitude 22',
-    ref: 'TKT-112',
-    title: 'Replace hot tub cover strap and hinge, vendor estimate $640',
-    requestedBy: 'Kim',
-    age: '26h',
-    urgent: true,
-    facts: [
-      { label: 'Amount', value: '$640' },
-      { label: 'Vendor', value: 'Bethel Spa Services' },
-      { label: 'Impact', value: 'Hot tub unusable until fixed' },
-      { label: 'Next guest', value: 'Tonight, 8 guests' },
-    ],
-    recommendation: 'Approve. Guest-facing amenity, next stay is tonight.',
-  },
-  {
-    id: 'apr-2',
-    kind: 'Pricing change',
-    property: 'Altitude 22',
-    ref: 'PRC-031',
-    title: 'Raise minimum stay to 3 nights for Presidents Day week',
-    requestedBy: 'Kim',
-    age: '6h',
-    urgent: false,
-  },
-  {
-    id: 'apr-3',
-    kind: 'Booking exception',
-    property: 'Samaya',
-    ref: 'RES-2291',
-    title: 'Guest asks for 2 day visitors on Saturday, 12 registered',
-    requestedBy: 'Kim',
-    age: '2h',
-    urgent: false,
-  },
-];
 
 export const INCIDENTS = [
   { id: 'inc-1', property: 'Altitude 22', title: 'Hot tub cover strap broken', status: 'Vendor booked', tone: 'warn', meta: 'TKT-112 · reported by Maria' },

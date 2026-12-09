@@ -6,277 +6,252 @@ import Icon from '../../components/pms/Icon/Icon';
 import MiniCalendar from '../../components/pms/MiniCalendar/MiniCalendar';
 import { useAuth } from '../../context/AuthContext';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { fmtTime, fmtLongDate, greeting, minutesOf, isToday } from '../../utils/dates';
-import { PROPERTIES, KPIS, APPROVALS, INCIDENTS, LIVE } from '../../data/pms';
-import { WEEK_EVENTS, KINDS, eventsOn } from '../../data/schedule';
-import { SCORED_PEOPLE } from '../../data/roles';
-import { scorecard, COMMENTS, weekKey } from '../../data/scorecards';
+import { fmtTime, fmtLongDate, greeting, minutesOf, isToday, isSameDay, startOfWeek, addDays } from '../../utils/dates';
+import { fmtShort } from '../../utils/format';
+import { PROPERTIES } from '../../data/pms';
+import { PROPS } from '../../data/ops';
+import { KINDS } from '../../data/schedule';
+import { useSocialPosts, awaitingApproval } from '../../data/socialStore';
+import { useEmailApprovals, awaitingEmailApproval } from '../../data/emailApprovalStore';
+import { useIncidents, openIncidents } from '../../data/incidentStore';
+import { useScheduleEvents } from '../../data/scheduleEvents';
+import { useHospitable, useHomesLive } from '../../services/hospitable';
+import { PLATFORM, FORMATS } from '../../data/social';
 import MarketingHome from './MarketingHome';
 import OpsHome from './OpsHome';
 import './Dashboard.css';
 import './Home.css';
 
-/* ---------- Stat panels (reference image 1, top row) ---------- */
+/*
+ * The CEO home. Everything on it is real or empty: bookings, revenue and the
+ * schedule from Hospitable, approvals from the content calendar and the email
+ * queue, incidents from the incident log, reports from the reports store. Nothing is sample data (2026-12-10).
+ */
 
-function OccupancyPanel() {
-  const k = KPIS.occupancy;
-  const bars = [0.6, 0.8, 0.5, 0.9, 1, 0.7, 0.85, 0.95, 0.65, 0.8, 1, 0.9, 0.75, 0.85];
+const DAY = 86400000;
+const isoIn = (days) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
+const hoursSince = (d) => (d ? Math.max(0, Math.round((Date.now() - d.getTime()) / 36e5)) : 0);
+
+/* ---------- Stat panels (top row) ---------- */
+
+function OccupancyPanel({ homes, reservations, connected }) {
+  const vals = Object.values(homes).map((h) => h.occupancy30).filter((v) => v != null);
+  const occ = vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null;
+  const total = PROPERTIES.length;
+  const occupiedOn = (d) => new Set(reservations.filter((r) => r.accepted && r.arrival <= d && r.departure > d).map((r) => r.localId)).size;
+  const tonight = occupiedOn(isoIn(0));
+  const bars = Array.from({ length: 14 }, (_, i) => occupiedOn(isoIn(i)) / total);
   return (
     <Panel tone="yellow" shape="cross" className="dash-stat">
       <h2 className="panel__title">Occupancy:</h2>
       <div className="stat-row">
-        <div className="stat"><span className="stat__value">{Math.round(k.value * 100)}%</span><span className="stat__label">Next 30 days</span></div>
-        <div className="stat"><span className="stat__value">+{Math.round((k.value - k.target) * 100)} pts</span><span className="stat__label">vs target</span></div>
-        <div className="stat"><span className="stat__value">{LIVE.occupied}/{LIVE.total}</span><span className="stat__label">Homes tonight</span></div>
+        <div className="stat"><span className="stat__value">{occ != null ? `${Math.round(occ * 100)}%` : '—'}</span><span className="stat__label">Next 30 days</span></div>
+        <div className="stat"><span className="stat__value">{connected ? `${tonight}/${total}` : '—'}</span><span className="stat__label">Homes with guests tonight</span></div>
+        <div className="stat"><span className="stat__value">{connected ? bars.filter((b) => b > 0).length : '—'}</span><span className="stat__label">of next 14 nights booked</span></div>
       </div>
       <div className="dash-bars" aria-hidden="true">
-        {bars.map((b, i) => <span key={i} style={{ height: `${b * 100}%` }} className={i === 10 ? 'is-peak' : ''} />)}
+        {bars.map((b, i) => <span key={i} style={{ height: `${Math.max(4, b * 100)}%`, opacity: b ? 1 : 0.25 }} className={i === 0 ? 'is-peak' : ''} />)}
       </div>
-      <div className="dash-axis"><span>Today</span><span>+14d</span></div>
+      <div className="dash-axis"><span>Tonight</span><span>+14 nights</span></div>
     </Panel>
   );
 }
 
-function RevenuePanel() {
-  const k = KPIS.revenue;
-  const pts = [38, 42, 40, 47, 44, 52, 50, 58, 55, 62, 60, 66, 64, 70, 74];
+function RevenuePanel({ homes, reservations, connected }) {
+  const vals = Object.entries(homes).filter(([, h]) => h.revenueMtd != null);
+  const total = vals.length ? vals.reduce((s, [, h]) => s + h.revenueMtd, 0) : null;
+  const top = vals.sort((a, b) => b[1].revenueMtd - a[1].revenueMtd)[0];
+  // Cumulative booked revenue through the month, by arrival day.
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
+  const days = now.getDate();
+  const pts = [];
+  let run = 0;
+  for (let d = 1; d <= days; d += 1) {
+    const day = new Date(now.getFullYear(), now.getMonth(), d).toISOString().slice(0, 10);
+    run += reservations.filter((r) => r.accepted && r.arrival === day && r.arrival >= monthStart).reduce((s, r) => s + (r.revenue ?? 0), 0);
+    pts.push(run);
+  }
   const w = 100;
   const h = 40;
-  const max = Math.max(...pts);
-  const min = Math.min(...pts);
-  const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${(i / (pts.length - 1)) * w} ${h - 3 - ((p - min) / (max - min)) * (h - 6)}`).join(' ');
+  const max = Math.max(1, ...pts);
+  const path = pts.length > 1 ? pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${(i / (pts.length - 1)) * w} ${h - 3 - (p / max) * (h - 6)}`).join(' ') : '';
   return (
     <Panel tone="pink" shape="heart" className="dash-stat">
-      <h2 className="panel__title">Revenue, month to date:</h2>
+      <h2 className="panel__title">Booked revenue, month to date:</h2>
       <div className="stat-row">
-        <div className="stat"><span className="stat__value">{formatCurrency(k.value)}</span><span className="stat__label">Payouts</span></div>
-        <div className="stat"><span className="stat__value">+{Math.round(k.delta * 100)}%</span><span className="stat__label">vs last month</span></div>
-        <div className="stat"><span className="stat__value">{formatCurrency(k.byProperty[0].value)}</span><span className="stat__label">Top: A22</span></div>
+        <div className="stat"><span className="stat__value">{total != null ? formatCurrency(total) : '—'}</span><span className="stat__label">Host revenue</span></div>
+        {PROPERTIES.map((p) => (
+          <div className="stat" key={p.id}><span className="stat__value">{homes[p.id]?.revenueMtd != null ? formatCurrency(homes[p.id].revenueMtd) : '—'}</span><span className="stat__label">{p.tag}{top && top[0] === p.id ? ' · top' : ''}</span></div>
+        ))}
       </div>
       <svg className="dash-line" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
-        <path d={d} fill="none" stroke="var(--cc-text)" strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-        <circle cx={(10 / (pts.length - 1)) * w} cy={h - 3 - ((pts[10] - min) / (max - min)) * (h - 6)} r="2.2" fill="var(--cc-text)" />
+        {connected && path && <path d={path} fill="none" stroke="var(--cc-text)" strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />}
       </svg>
-      <div className="dash-axis"><span>1st</span><span>8th</span><span>15th</span><span>Today</span></div>
+      <div className="dash-axis"><span>1st</span><span>Today</span></div>
     </Panel>
   );
 }
 
-function TurnoverPanel() {
+function TodayPanel({ events, connected }) {
+  const today = events.filter((e) => isToday(e.start));
   const stages = [
-    { label: 'Cleaning', n: 1 },
-    { label: 'Inspection', n: 1 },
-    { label: 'Guest ready', n: 1 },
+    { label: 'Arrivals', n: today.filter((e) => e.kind === 'arrival').length },
+    { label: 'Departures', n: today.filter((e) => e.kind === 'departure').length },
+    { label: 'Turnovers', n: today.filter((e) => e.kind === 'clean').length },
   ];
+  const total = Math.max(1, stages.reduce((s, x) => s + x.n, 0));
   return (
     <Panel tone="green" shape="triangle" className="dash-stat dash-stat--short">
-      <h2 className="panel__title">Turnovers today:</h2>
+      <h2 className="panel__title">At the homes today:</h2>
       <div className="stat-row">
         {stages.map((s) => (
-          <div className="stat" key={s.label}><span className="stat__value">{s.n}</span><span className="stat__label">{s.label}</span></div>
+          <div className="stat" key={s.label}><span className="stat__value">{connected ? s.n : '—'}</span><span className="stat__label">{s.label}</span></div>
         ))}
       </div>
       <div className="dash-seg" aria-hidden="true">
-        <span style={{ flex: 1, background: 'color-mix(in srgb, var(--cc-text) 75%, transparent)' }} />
-        <span style={{ flex: 1, background: 'color-mix(in srgb, var(--cc-text) 35%, transparent)' }} />
-        <span style={{ flex: 1, background: 'color-mix(in srgb, var(--cc-raise) 55%, transparent)' }} />
+        <span style={{ flex: stages[0].n / total, background: 'color-mix(in srgb, var(--cc-text) 75%, transparent)' }} />
+        <span style={{ flex: stages[1].n / total, background: 'color-mix(in srgb, var(--cc-text) 35%, transparent)' }} />
+        <span style={{ flex: Math.max(0.1, stages[2].n / total), background: 'color-mix(in srgb, var(--cc-raise) 55%, transparent)' }} />
       </div>
     </Panel>
   );
 }
 
-function ApprovalsPanel() {
-  const over24 = APPROVALS.filter((a) => parseInt(a.age, 10) >= 24).length;
+/** What is really waiting on a CEO: posts in review and email campaigns sent for a go-ahead, oldest first. */
+function useWaiting() {
+  const posts = useSocialPosts();
+  const emails = useEmailApprovals();
+  return useMemo(() => [
+    ...awaitingApproval(posts).map((p) => ({ id: `post-${p.id}`, title: p.title, kind: 'Content post', property: p.property.name, ref: `${PLATFORM[p.platform]?.label ?? p.platform} ${FORMATS[p.format]?.label ?? p.format}`, by: p.owner, hours: hoursSince(p.reviewAt ?? p.comments?.[p.comments.length - 1]?.at), icon: PLATFORM[p.platform]?.icon ?? 'image', tone: PLATFORM[p.platform]?.tone ?? 'yellow' })),
+    ...awaitingEmailApproval(emails).map((r) => ({ id: `email-${r.id}`, title: r.subject, kind: 'Email campaign', property: PROPERTIES.find((h) => h.id === r.property)?.name ?? 'Nirvana Stays', ref: r.audience ? `To ${r.audience}` : r.source === 'direct' ? 'Direct email · Gmail' : 'Klaviyo campaign', by: r.requestedBy, hours: hoursSince(r.requestedAt), icon: 'mail', tone: 'yellow' })),
+  ].sort((a, b) => b.hours - a.hours), [posts, emails]);
+}
+
+function ApprovalsPanel({ waiting, escalations }) {
+  const over24 = waiting.filter((a) => a.hours >= 24).length;
+  const total = Math.max(1, waiting.length + escalations);
   return (
     <Panel tone="blue" shape="star" className="dash-stat dash-stat--short">
       <h2 className="panel__title">Needs you:</h2>
       <div className="stat-row">
-        <div className="stat"><span className="stat__value">{APPROVALS.length}</span><span className="stat__label">Approvals</span></div>
+        <div className="stat"><span className="stat__value">{waiting.length}</span><span className="stat__label">Approvals</span></div>
         <div className="stat"><span className="stat__value">{over24}</span><span className="stat__label">Over 24h</span></div>
-        <div className="stat"><span className="stat__value">1</span><span className="stat__label">Escalation</span></div>
+        <div className="stat"><span className="stat__value">{escalations}</span><span className="stat__label">Escalation{escalations === 1 ? '' : 's'}</span></div>
       </div>
       <div className="dash-seg" aria-hidden="true">
-        <span style={{ flex: 2, background: 'var(--cc-yellow)' }} />
-        <span style={{ flex: 1, background: 'var(--cc-coral)' }} />
-        <span style={{ flex: 3, background: 'color-mix(in srgb, var(--cc-raise) 55%, transparent)' }} />
+        <span style={{ flex: Math.max(0, waiting.length - over24) / total, background: 'var(--cc-yellow)' }} />
+        <span style={{ flex: over24 / total, background: 'var(--cc-coral)' }} />
+        <span style={{ flex: Math.max(0.15, 1 - waiting.length / total), background: 'color-mix(in srgb, var(--cc-raise) 55%, transparent)' }} />
       </div>
     </Panel>
   );
 }
 
-/* ---------- Approvals list + detail (reference: patient list + visit details) ---------- */
+/* ---------- Approvals list: the real queue, each row opens the decision in /pms/approvals ---------- */
 
-const APPROVAL_ICON = { 'Spend over $200': 'dollar', 'Pricing change': 'trend', 'Booking exception': 'users' };
-
-function ApprovalsList() {
-  const [selectedId, setSelectedId] = useState(APPROVALS[0].id);
-  const [decided, setDecided] = useState({});
-  const selected = APPROVALS.find((a) => a.id === selectedId);
-  const decide = (id, d) => setDecided((x) => ({ ...x, [id]: d }));
-
+function ApprovalsList({ waiting }) {
   return (
-    <div className="dash-split">
-      <div>
-        <div className="section-head">
-          <h2>Approvals</h2>
-          <span className="seg"><button type="button" className="seg__btn is-active">Waiting</button><button type="button" className="seg__btn">Decided</button></span>
-        </div>
-        <ul className="rows">
-          {APPROVALS.map((a) => (
-            <li key={a.id}>
-              <button type="button" className={`row ${a.id === selectedId ? 'is-selected' : ''}`} onClick={() => setSelectedId(a.id)}>
-                <span className="row__icon"><Icon name={APPROVAL_ICON[a.kind] ?? 'checkCircle'} size={16} /></span>
-                <span className="row__main">
-                  <span className="row__title">{a.title}</span>
-                  <span className="row__meta">{a.kind} · {a.property}</span>
-                </span>
-                <span className="row__side">
-                  {decided[a.id] ? (
-                    <span className={`chip ${decided[a.id] === 'approved' ? 'chip--green' : 'chip--coral'}`}>{decided[a.id]}</span>
-                  ) : (
-                    <span className={`chip ${parseInt(a.age, 10) >= 24 ? 'chip--yellow' : 'chip--white'}`}>{a.age}</span>
-                  )}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+    <div>
+      <div className="section-head">
+        <h2>Approvals</h2>
+        <Link to="/pms/approvals" className="link" style={{ fontSize: '0.76rem' }}>Open the queue</Link>
       </div>
-
-      <div>
-        <div className="section-head"><h2>Decision details</h2></div>
-        <Panel tone="pink" className="dash-detail">
-          <div className="dash-detail__top">
-            <div>
-              <Link to="/pms/approvals" className="dash-detail__title">{selected.title}</Link>
-              <div className="panel__sub">{selected.kind} · requested by {selected.requestedBy} · {selected.age} ago</div>
-            </div>
-            <span className="chip chip--white">{selected.ref}</span>
-          </div>
-          <div className="hstack" style={{ margin: '0.6rem 0 0.9rem' }}>
-            <span className="chip chip--ghost">{selected.property}</span>
-            {selected.urgent && <span className="chip chip--yellow">Urgent</span>}
-            {parseInt(selected.age, 10) >= 24 && <span className="chip chip--coral">Over 24h</span>}
-          </div>
-          <dl className="facts">
-            {(selected.facts ?? [
-              { label: 'Request', value: selected.title },
-              { label: 'Property', value: selected.property },
-              { label: 'Requested by', value: `${selected.requestedBy}, ${selected.age} ago` },
-            ]).map((f) => (
-              <div key={f.label} style={{ display: 'contents' }}>
-                <dt>{f.label}</dt>
-                <dd>{f.value}</dd>
-              </div>
-            ))}
-            {selected.recommendation && (
-              <div style={{ display: 'contents' }}>
-                <dt>Recommendation</dt>
-                <dd>{selected.recommendation}</dd>
-              </div>
-            )}
-          </dl>
-          <div className="dash-detail__actions">
-            {decided[selected.id] ? (
-              <span className={`chip chip--lg ${decided[selected.id] === 'approved' ? 'chip--green' : 'chip--coral'}`}>
-                {decided[selected.id] === 'approved' ? 'Approved' : 'Declined'} just now
+      <ul className="rows">
+        {waiting.slice(0, 6).map((a) => (
+          <li key={a.id}>
+            <Link to={`/pms/approvals?item=${encodeURIComponent(a.id)}`} className="row">
+              <span className={`row__icon row__icon--${a.tone}`}><Icon name={a.icon} size={16} /></span>
+              <span className="row__main">
+                <span className="row__title">{a.title}</span>
+                <span className="row__meta">{a.kind} · {a.property} · {a.ref} · {a.by}</span>
               </span>
-            ) : (
-              <>
-                <button type="button" className="btn btn--light btn--sm" onClick={() => decide(selected.id, 'declined')}>Decline</button>
-                <button type="button" className="btn btn--light btn--sm">Ask a question</button>
-                <button type="button" className="btn btn--sm" onClick={() => decide(selected.id, 'approved')}>Approve</button>
-              </>
-            )}
-          </div>
-        </Panel>
-      </div>
+              <span className="row__side">
+                <span className={`chip ${a.hours >= 72 ? 'chip--coral' : a.hours >= 24 ? 'chip--yellow' : 'chip--white'}`}>{a.hours}h</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+        {waiting.length > 6 && <li className="empty">{waiting.length - 6} more in the queue.</li>}
+        {waiting.length === 0 && <li className="empty">Nothing is waiting for your decision.</li>}
+      </ul>
     </div>
   );
 }
 
 /* ---------- Properties strip + incidents ---------- */
 
-function PropertyStrip() {
+function PropertyStrip({ homes }) {
   return (
     <div className="dash-props">
-      {PROPERTIES.map((p) => (
-        <Link to="/pms/properties" key={p.id} className={`panel panel--${p.tone} dash-prop`}>
-          <div className="dash-prop__head">
-            <span className="chip chip--ghost">{p.tag}</span>
-            <span className="chip chip--white">{p.status}</span>
-          </div>
-          <div className="dash-prop__name">{p.name}</div>
-          <div className="panel__sub">{p.location} · sleeps {p.capacity}</div>
-          <div className="dash-prop__stats">
-            <div><span className="stat__value">{Math.round(p.occupancy30 * 100)}%</span><span className="stat__label">Occ. 30d</span></div>
-            <div><span className="stat__value">{formatCurrency(p.revenueMtd)}</span><span className="stat__label">Rev. MTD</span></div>
-          </div>
-          <div className="dash-prop__note">{p.note}</div>
-        </Link>
-      ))}
+      {PROPERTIES.map((p) => {
+        const hl = homes[p.id];
+        return (
+          <Link to="/pms/bookings" key={p.id} className={`panel panel--${p.tone} dash-prop`}>
+            <div className="dash-prop__head">
+              <span className="chip chip--ghost">{p.tag}</span>
+              <span className="chip chip--white"><span className={`status__led status__led--${hl?.live?.tone ?? 'muted'}`} /> {hl?.live?.label ?? '—'}</span>
+            </div>
+            <div className="dash-prop__name">{p.name}</div>
+            <div className="panel__sub">{p.location} · sleeps {p.capacity}</div>
+            <div className="dash-prop__stats">
+              <div><span className="stat__value">{hl?.occupancy30 != null ? `${Math.round(hl.occupancy30 * 100)}%` : '—'}</span><span className="stat__label">Booked 30d</span></div>
+              <div><span className="stat__value">{hl?.revenueMtd != null ? formatCurrency(hl.revenueMtd) : '—'}</span><span className="stat__label">Rev. MTD</span></div>
+            </div>
+            <div className="dash-prop__note">{hl?.next ? `Next arrival ${fmtShort(hl.next.checkIn)}${hl.next.guests ? ` · ${hl.next.guests} guests` : ''}` : hl?.source === 'hospitable' ? 'No arrival booked yet' : hl?.live?.detail ?? ''}</div>
+          </Link>
+        );
+      })}
     </div>
   );
 }
 
-const INCIDENT_TONE = { warn: 'yellow', critical: 'coral', good: 'green', neutral: 'white' };
+const INCIDENT_TONE = { escalated: 'coral', open: 'yellow', resolved: 'green' };
 
-function IncidentList() {
+function IncidentList({ incidents }) {
   return (
     <div>
       <div className="section-head">
-        <h2>Active incidents</h2>
+        <h2>Open incidents</h2>
         <Link to="/pms/incidents" className="link" style={{ fontSize: '0.78rem' }}>Escalation board</Link>
       </div>
       <ul className="rows">
-        {INCIDENTS.slice(0, 4).map((i) => (
+        {incidents.slice(0, 4).map((i) => (
           <li key={i.id}>
             <Link to="/pms/incidents" className="row">
-              <span className={`row__icon row__icon--${INCIDENT_TONE[i.tone] === 'white' ? '' : INCIDENT_TONE[i.tone]}`}><Icon name="alert" size={15} /></span>
+              <span className={`row__icon row__icon--${INCIDENT_TONE[i.status] ?? 'yellow'}`}><Icon name="alert" size={15} /></span>
               <span className="row__main">
                 <span className="row__title">{i.title}</span>
-                <span className="row__meta">{i.property} · {i.meta}</span>
+                <span className="row__meta">{PROPS[i.property]?.name ?? i.property} · {i.type}{i.openedAt ? ` · ${hoursSince(i.openedAt)}h ago` : ''}</span>
               </span>
-              <span className="row__side"><span className={`chip chip--${INCIDENT_TONE[i.tone]}`}>{i.status}</span></span>
+              <span className="row__side"><span className={`chip chip--${INCIDENT_TONE[i.status] ?? 'white'}`}>{i.status}</span></span>
             </Link>
           </li>
         ))}
+        {incidents.length === 0 && <li className="empty">No incidents open.</li>}
       </ul>
     </div>
   );
 }
 
-/* ---------- Right rail: mini calendar + today's timeline ---------- */
+/* ---------- Right rail: mini calendar + the day's timeline from Hospitable ---------- */
 
-export function TodayRail() {
+export function TodayRail({ events, connected }) {
   const [day, setDay] = useState(() => new Date());
-  const events = useMemo(() => eventsOn(day).sort((a, b) => a.start - b.start), [day]);
+  const shown = useMemo(() => events.filter((e) => isSameDay(e.start, day)).sort((a, b) => a.start - b.start), [events, day]);
   const nowMin = minutesOf(new Date());
-  const [filter, setFilter] = useState('all');
-  const shown = filter === 'all' ? events : events.filter((e) => e.mine);
-
-  // index of the first event that has not started yet, to draw the now line before it
   const nowIdx = isToday(day) ? shown.findIndex((e) => minutesOf(e.start) > nowMin) : -1;
 
   return (
     <aside className="page__rail dash-rail">
-      <MiniCalendar value={day} onChange={setDay} hasEvents={(d) => eventsOn(d).length > 0} />
-      <div className="hstack">
-        <Link to="/pms/schedule" className="btn" style={{ flex: 1 }}>Add event</Link>
-        <button type="button" className="btn btn--icon btn--light" aria-label="Refresh"><Icon name="refresh" size={15} /></button>
-        <button type="button" className="btn btn--icon btn--light" aria-label="Export"><Icon name="file" size={15} /></button>
-      </div>
-
+      <MiniCalendar value={day} onChange={setDay} hasEvents={(d) => events.some((e) => isSameDay(e.start, d))} />
       <div>
         <h2 className="dash-rail__date">{fmtLongDate(day)}</h2>
         <div className="spread" style={{ margin: '0.4rem 0 0.6rem' }}>
-          <span className="panel__sub">{isToday(day) ? "Today's timeline" : 'Timeline'}</span>
-          <select className="input select" style={{ width: 'auto', padding: '0.25rem 1.8rem 0.25rem 0.7rem', fontSize: '0.72rem' }} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter timeline">
-            <option value="all">All</option>
-            <option value="mine">Mine</option>
-          </select>
+          <span className="panel__sub">{isToday(day) ? "Today at the homes" : 'At the homes'}</span>
+          <span className="muted" style={{ fontSize: '0.7rem' }}>home-clock times</span>
         </div>
-        {shown.length === 0 && <div className="empty">Nothing scheduled.</div>}
+        {shown.length === 0 && <div className="empty">{connected ? 'Nothing booked that day.' : 'Hospitable is not connected.'}</div>}
         <ol className="tl">
           {shown.map((e, i) => {
             const startMin = minutesOf(e.start);
@@ -294,12 +269,12 @@ export function TodayRail() {
                 <li className={`tl__item ${isNow ? 'is-now' : ''} ${done ? 'is-done' : ''}`}>
                   <span className="tl__time">{fmtTime(e.start)}</span>
                   <div className="tl__card">
-                    <span className="tl__icon"><Icon name={KINDS[e.kind].icon} size={14} /></span>
+                    <span className="tl__icon"><Icon name={KINDS[e.kind]?.icon ?? 'calendar'} size={14} /></span>
                     <div>
                       <div className="tl__title">{e.title}</div>
-                      <div className="tl__meta">{e.place}{e.note ? ` · ${e.note}` : ''}</div>
+                      <div className="tl__meta">{e.property?.short} · {e.place}{e.note ? ` · ${e.note}` : ''}{e.status ? ` · ${e.status}` : ''}</div>
                       <div className="tl__meta">{fmtTime(e.start)} – {fmtTime(e.end)}</div>
-                      {e.people.length > 0 && (
+                      {e.people?.length > 0 && (
                         <div className="avatars" style={{ marginTop: '0.35rem' }}>
                           {e.people.map((p) => <span key={p.id} className={`avatar avatar--sm avatar--${p.tone}`}>{p.initials}</span>)}
                         </div>
@@ -317,35 +292,6 @@ export function TodayRail() {
   );
 }
 
-/* ---------- Team scorecards (CEO only) ---------- */
-
-function TeamScorecards() {
-  return (
-    <div>
-      <div className="section-head">
-        <h2>Team this week</h2>
-        <Link to="/pms/scorecard" className="link" style={{ fontSize: '0.78rem' }}>Scorecards and comments</Link>
-      </div>
-      <div className="home-team">
-        {SCORED_PEOPLE.map((p) => {
-          const c = scorecard(p.id, 0);
-          const latest = COMMENTS.filter((x) => x.person === p.id && x.week === weekKey(0) && x.author !== p.id).slice(-1)[0];
-          return (
-            <Link to="/pms/scorecard" key={p.id} className={`panel panel--${p.tone} home-team__card`}>
-              <span className="avatar avatar--lg" style={{ background: 'var(--cc-paper)', color: 'var(--cc-text)' }}>{p.initials}</span>
-              <span className="home-team__main">
-                <span className="home-team__name">{p.name} <span className="muted">· {p.role === 'marketing' ? 'Marketing' : 'Operations'}</span></span>
-                <span className="home-team__comment">{latest ? `“${latest.text}”` : 'No comment yet this week.'}</span>
-              </span>
-              <span className="home-team__score">{c.score}</span>
-            </Link>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 /* ---------- Page ---------- */
 
 function Dashboard() {
@@ -356,8 +302,17 @@ function Dashboard() {
 }
 
 function CeoHome({ user }) {
-  const todayCount = eventsOn(new Date()).length;
-  const weekCount = WEEK_EVENTS.length;
+  const waiting = useWaiting();
+  const h = useHospitable();
+  const homesLive = useHomesLive();
+  const events = useScheduleEvents();
+  const incidents = openIncidents(useIncidents());
+  const connected = h.status === 'live';
+  const reservations = h.data?.reservations ?? [];
+  const todayCount = events.filter((e) => isToday(e.start)).length;
+  const monday = startOfWeek(new Date());
+  const sunday = addDays(monday, 7);
+  const weekCount = events.filter((e) => e.start >= monday && e.start < sunday).length;
 
   return (
     <div className="page page--rail">
@@ -366,36 +321,42 @@ function CeoHome({ user }) {
           <div>
             <h1 className="page-head__title">{greeting()}, {user?.name}</h1>
             <p className="page-head__lede">
-              Nirvana wishes you a good and productive day. {APPROVALS.length} approvals are waiting for you,
-              {' '}{todayCount} events are on today&apos;s schedule and {weekCount} this week. Every number here is sample data until the integrations land.
+              {waiting.length === 0 ? 'Nothing is waiting for your approval' : `${waiting.length} approval${waiting.length === 1 ? ' is' : 's are'} waiting for you`}
+              {connected ? `, ${todayCount} thing${todayCount === 1 ? '' : 's'} happen${todayCount === 1 ? 's' : ''} at the homes today and ${weekCount} this week.` : '. Hospitable is not connected, so bookings, revenue and the schedule are empty until it is.'}
+              {' '}Everything on this page is live or empty; nothing is sample data.
             </p>
           </div>
         </div>
 
+        {!connected && h.status !== 'loading' && (
+          <Panel tone="yellow" shape="cross">
+            <div className="eyebrow" style={{ color: 'var(--cc-text-2)' }}>Hospitable is not connected</div>
+            <div style={{ fontSize: '0.84rem', marginTop: 4 }}>{h.note || 'The API is not answering.'}</div>
+          </Panel>
+        )}
+
         <div className="spread">
           <span className="eyebrow">Portfolio</span>
-          <Link to="/pms/properties" className="link" style={{ fontSize: '0.76rem' }}>Show all …</Link>
+          <Link to="/pms/bookings" className="link" style={{ fontSize: '0.76rem' }}>Bookings …</Link>
         </div>
 
         <div className="dash-stats">
-          <OccupancyPanel />
-          <RevenuePanel />
-          <TurnoverPanel />
-          <ApprovalsPanel />
+          <OccupancyPanel homes={homesLive.homes} reservations={reservations} connected={connected} />
+          <RevenuePanel homes={homesLive.homes} reservations={reservations} connected={connected} />
+          <TodayPanel events={events} connected={connected} />
+          <ApprovalsPanel waiting={waiting} escalations={incidents.filter((i) => i.status === 'escalated').length} />
         </div>
-
-        <TeamScorecards />
 
         <ReportHighlights tone="white" />
 
-        <ApprovalsList />
+        <ApprovalsList waiting={waiting} />
 
-        <PropertyStrip />
+        <PropertyStrip homes={homesLive.homes} />
 
-        <IncidentList />
+        <IncidentList incidents={incidents} />
       </div>
 
-      <TodayRail />
+      <TodayRail events={events} connected={connected} />
     </div>
   );
 }

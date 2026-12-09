@@ -2,7 +2,14 @@ import { lazy, Suspense, useState } from 'react';
 import Panel from '../../components/pms/Panel/Panel';
 import Icon from '../../components/pms/Icon/Icon';
 import { PLATFORMS } from '../../data/social';
-import { INTEGRATIONS, USERS, TARGETS, SPEND_RULES, ATTRIBUTION, JOBS } from '../../data/admin';
+import { TARGETS, SPEND_RULES, ATTRIBUTION } from '../../data/admin';
+import { DEV_ACCOUNTS } from '../../services/auth';
+import { useApiHealth } from '../../services/health';
+import { useHospitable } from '../../services/hospitable';
+import { useKlaviyo } from '../../services/klaviyo';
+import { useMeta } from '../../services/meta';
+import { useSocialSync } from '../../data/socialStore';
+import { useTeamPresence, PRESENCE_LABEL, PRESENCE_TONE } from '../../data/chatStore';
 import { ago, money, pct } from '../../utils/format';
 import CloudinaryMeter from '../../components/pms/CloudinaryMeter/CloudinaryMeter';
 const Brain3D = lazy(() => import('../../components/pms/Brain3D/Brain3D'));
@@ -10,41 +17,55 @@ import { Link } from 'react-router-dom';
 import './Settings.css';
 
 const TABS = [['brain', 'Business Brain'], ['integrations', 'Integrations'], ['users', 'Users'], ['targets', 'Targets'], ['spend', 'Spend & pricing'], ['attribution', 'Attribution'], ['automations', 'Automations']];
-const STATUS_TONE = { Connected: 'green', 'Needs reconnect': 'yellow', 'Not connected': 'white' };
-
-function Toggle({ on, onChange, label }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} className={`set-toggle ${on ? 'is-on' : ''}`} onClick={() => onChange(!on)}>
-      <span className="set-toggle__knob" />
-    </button>
-  );
-}
-
+/**
+ * What is really wired, from the API's health check and the client services.
+ * No invented accounts or sync times: a line is Connected when the key is on
+ * the API and the data is arriving, otherwise it says what is missing.
+ */
 function Integrations() {
-  const needs = INTEGRATIONS.filter((i) => i.status !== 'Connected').length;
+  const health = useApiHealth();
+  const hosp = useHospitable();
+  const klav = useKlaviyo();
+  const meta = useMeta();
+  const sync = useSocialSync();
+  const up = health.status === 'live';
+  const h = health.data ?? {};
+  const pubs = Object.entries(h.publishers ?? {}).filter(([, on]) => on).map(([k]) => k);
+  const loading = health.status === 'loading';
+  const rows = [
+    { id: 'api', name: 'Node API', scope: 'Publishing, Hospitable, Klaviyo, Meta, email previews, Ask the SOPs', on: up, detail: up ? `Answering · model ${h.model ?? '?'}` : health.note },
+    { id: 'firebase', name: 'Firebase (Firestore)', scope: 'Posts, approvals, tasks, chat, incidents, timesheets, notebooks', on: sync.status === 'live', detail: sync.status === 'live' ? `Project ${sync.project}` : sync.note },
+    { id: 'hospitable', name: 'Hospitable', scope: 'Reservations, homes, guest inbox, schedule', on: Boolean(h.hospitable), detail: hosp.status === 'live' ? 'Reading live' : hosp.note || (up ? 'No HOSPITABLE_TOKEN on the API' : 'Needs the API') },
+    { id: 'klaviyo', name: 'Klaviyo', scope: 'List, campaigns, flows, email previews', on: Boolean(h.klaviyo), detail: klav.status === 'live' ? 'Reading live' : klav.note || (up ? 'No KLAVIYO_API_KEY on the API' : 'Needs the API') },
+    { id: 'meta', name: 'Meta (Instagram + Facebook)', scope: 'Social inbox, insights, ads', on: Boolean(h.meta), detail: meta.status === 'live' ? (meta.data?.ads?.enabled ? 'Inbox, stats and ads live' : 'Inbox and stats live · ad account not assigned yet') : meta.note || (up ? 'No META_PAGE_ACCESS_TOKEN on the API' : 'Needs the API') },
+    { id: 'publish', name: 'Auto-posting', scope: 'Approved posts go out on their own at their time', on: pubs.length > 0, detail: pubs.length ? `On for ${pubs.join(', ')}` : up ? 'Off: no platform has publishing tokens' : 'Needs the API' },
+    { id: 'google', name: 'Google (Search Console + GA4)', scope: 'Website traffic', on: Boolean(h.google?.enabled), detail: h.google?.enabled ? [h.google.searchConsole && 'Search Console', h.google.ga4 && 'GA4'].filter(Boolean).join(' + ') : 'No service-account key yet (docs/setup-webflow-search-console.md)' },
+    { id: 'media', name: 'Cloudinary', scope: 'Photos, videos, report PDFs', on: Boolean(h.media), detail: h.media ? 'Uploads on' : 'No Cloudinary keys on the API' },
+    { id: 'sop', name: 'SOP index', scope: 'Ask the SOPs, SOP library', on: Boolean(h.sop), detail: h.sop ? 'Index loaded' : 'server/data/sop-index.json missing or no Anthropic key' },
+    { id: 'googleads', name: 'Google Ads', scope: 'Search campaigns', on: false, detail: 'No integration yet' },
+    { id: 'baselane', name: 'Baselane', scope: 'Payouts, bills, receipts', on: false, detail: 'No integration yet' },
+    { id: 'pricelabs', name: 'PriceLabs', scope: 'Pricing', on: false, detail: 'No integration yet' },
+  ];
+  const connected = rows.filter((r) => r.on).length;
   return (
     <>
       <div className="hstack">
-        <span className="chip chip--green chip--lg">{INTEGRATIONS.length - needs} connected</span>
-        <span className="chip chip--yellow chip--lg">{needs} need attention</span>
+        <span className="chip chip--green chip--lg">{loading ? '…' : connected} connected</span>
+        <span className="chip chip--yellow chip--lg">{loading ? '…' : rows.length - connected} not connected</span>
+        <button type="button" className="btn btn--ghost btn--sm" onClick={health.reload}><Icon name="refresh" size={13} /> Check again</button>
       </div>
       <div className="set-grid">
         <CloudinaryMeter />
-        {INTEGRATIONS.map((i) => (
-          <Panel key={i.id} tone={i.status === 'Connected' ? 'white' : i.status === 'Needs reconnect' ? 'yellow' : 'beige'} className="set-int">
+        {rows.map((i) => (
+          <Panel key={i.id} tone={i.on ? 'white' : 'beige'} className="set-int">
             <div className="spread" style={{ marginBottom: '0.4rem' }}>
               <strong>{i.name}</strong>
-              <span className={`chip chip--${STATUS_TONE[i.status]}`}>{i.status}</span>
+              <span className={`chip ${loading ? 'chip--white' : i.on ? 'chip--green' : 'chip--yellow'}`}>{loading ? 'Checking…' : i.on ? 'Connected' : 'Not connected'}</span>
             </div>
             <dl className="facts set-int__facts">
-              <dt>Account</dt><dd>{i.account}</dd>
               <dt>Scope</dt><dd>{i.scope}</dd>
-              <dt>Last sync</dt><dd>{i.lastSync ? `${ago(i.lastSync)} ago` : '—'}</dd>
-              <dt>Last error</dt><dd>{i.lastError ?? <span className="muted">none</span>}</dd>
+              <dt>State</dt><dd>{loading ? 'Asking the API…' : i.detail || '—'}</dd>
             </dl>
-            <div className="set-int__foot">
-              {i.status === 'Connected' ? <button type="button" className="btn btn--ghost btn--sm">Sync now</button> : <button type="button" className="btn btn--sm">{i.status === 'Needs reconnect' ? 'Reconnect' : 'Connect'}</button>}
-            </div>
           </Panel>
         ))}
       </div>
@@ -52,23 +73,27 @@ function Integrations() {
   );
 }
 
+/** The four PMS logins and whether they are in the PMS right now (chat presence). */
 function Users() {
-  const [users, setUsers] = useState(USERS);
+  const team = useTeamPresence();
   return (
-    <Panel tone="white" title="Users and roles" sub="Deactivating a user starts the access-removal checklist (codes, Slack, Drive, Hospitable)." action={<button type="button" className="btn btn--sm"><Icon name="plus" size={13} strokeWidth={2.4} /> Add user</button>}>
+    <Panel tone="white" title="Users and roles" sub="Who can sign in to the PMS. Presence comes from the team chat heartbeat.">
       <div className="table-wrap">
         <table className="table">
-          <thead><tr><th>Name</th><th>Role</th><th>Last seen</th><th>Active</th><th /></tr></thead>
+          <thead><tr><th>Name</th><th>Role</th><th>Now</th><th>Last seen</th></tr></thead>
           <tbody>
-            {users.map((u) => (
-              <tr key={u.id}>
-                <td><span className="hstack"><span className={`avatar ${u.roleTone ? `avatar--${u.roleTone}` : ''}`}>{u.name.slice(0, 2).toUpperCase()}</span> {u.name}</span></td>
-                <td><span className={`chip ${u.roleTone ? `chip--${u.roleTone}` : ''}`}>{u.role}</span></td>
-                <td className="muted">{ago(u.lastSeen)} ago</td>
-                <td><Toggle on={u.active} label={`${u.name} active`} onChange={(v) => setUsers((xs) => xs.map((x) => (x.id === u.id ? { ...x, active: v } : x)))} /></td>
-                <td className="num">{u.id !== 'sean' && <button type="button" className="btn btn--light btn--sm" onClick={() => setUsers((xs) => xs.map((x) => (x.id === u.id ? { ...x, active: false } : x)))}>Deactivate</button>}</td>
-              </tr>
-            ))}
+            {DEV_ACCOUNTS.map((u) => {
+              const p = team.find((m) => m.id === u.username);
+              const state = p?.state ?? 'offline';
+              return (
+                <tr key={u.username}>
+                  <td><span className="hstack"><span className={`avatar ${p?.tone ? `avatar--${p.tone}` : ''}`}>{u.name.slice(0, 2).toUpperCase()}</span> {u.name}</span></td>
+                  <td><span className="chip chip--white">{u.roleLabel}</span></td>
+                  <td><span className={`chip ${PRESENCE_TONE[state] ? `chip--${PRESENCE_TONE[state]}` : 'chip--ghost'}`}>{PRESENCE_LABEL[state]}</span></td>
+                  <td className="muted">{p?.lastSeen ? `${ago(p.lastSeen)} ago` : 'not yet'}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -104,14 +129,6 @@ function Targets() {
             </li>
           ))}
         </ul>
-      </Panel>
-      <Panel tone="white" title="Inventory reorder points">
-        <div className="table-wrap">
-          <table className="table">
-            <thead><tr><th>Item</th><th>Property</th><th className="num">Reorder at</th><th className="num">Target</th></tr></thead>
-            <tbody>{TARGETS.inventory.map((i) => <tr key={i.item + i.property}><td>{i.item}</td><td>{i.property}</td><td className="num">{i.reorderAt}</td><td className="num">{i.target}</td></tr>)}</tbody>
-          </table>
-        </div>
       </Panel>
     </div>
   );
@@ -150,26 +167,36 @@ function Attribution() {
   );
 }
 
+/** The jobs the Node API runs on its own. Running whenever the API is up; there is no per-job switch. */
+const API_JOBS = [
+  { id: 'scheduler', name: 'Post scheduler', schedule: 'Every minute', what: 'Publishes approved posts at their time on the platforms with auto-posting on' },
+  { id: 'push', name: 'Due-post push', schedule: 'Every minute', what: 'Pushes "post due" alerts to the devices that subscribed' },
+  { id: 'digest', name: 'Daily chat digest', schedule: '17:00 New York', what: 'Claude summarises each chat channel\'s day into the channel' },
+  { id: 'klaviyo', name: 'Klaviyo snapshot', schedule: 'Every 15 minutes', what: 'Refreshes list, campaign and flow numbers while a page is open' },
+  { id: 'hospitable', name: 'Hospitable snapshot', schedule: 'Every few minutes', what: 'Refreshes reservations, home states and the guest inbox while a page is open' },
+];
+
 function Automations() {
-  const [jobs, setJobs] = useState(JOBS);
+  const health = useApiHealth();
+  const up = health.status === 'live';
   return (
-    <Panel tone="white" title="Viktor's jobs" sub="Each job has a run log and an on/off switch" action={<span className="chip chip--green">{jobs.filter((j) => j.on).length} running</span>}>
+    <Panel tone="white" title="Automations" sub="What runs on its own in the Node API" action={<span className={`chip ${up ? 'chip--green' : 'chip--yellow'}`}>{health.status === 'loading' ? 'Checking…' : up ? 'API running' : 'API offline'}</span>}>
       <div className="table-wrap">
         <table className="table">
-          <thead><tr><th>Job</th><th>Schedule</th><th>Last run</th><th>Status</th><th>On</th></tr></thead>
+          <thead><tr><th>Job</th><th>Schedule</th><th>What it does</th><th>State</th></tr></thead>
           <tbody>
-            {jobs.map((j) => (
+            {API_JOBS.map((j) => (
               <tr key={j.id}>
                 <td>{j.name}</td>
                 <td className="muted">{j.schedule}</td>
-                <td className="muted">{j.lastRun ? `${ago(j.lastRun)} ago` : '—'}</td>
-                <td><span className={`chip ${j.status === 'OK' ? 'chip--green' : j.status.startsWith('Fired') ? 'chip--yellow' : 'chip--white'}`}>{j.status}</span></td>
-                <td><Toggle on={j.on} label={`${j.name} on`} onChange={(v) => setJobs((xs) => xs.map((x) => (x.id === j.id ? { ...x, on: v } : x)))} /></td>
+                <td className="muted" style={{ whiteSpace: 'normal', minWidth: 260 }}>{j.what}</td>
+                <td><span className={`chip ${up ? 'chip--green' : 'chip--white'}`}>{up ? 'Running' : 'Stopped'}</span></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {!up && health.status !== 'loading' && <p className="muted" style={{ fontSize: '0.76rem', marginTop: '0.6rem' }}>{health.note}</p>}
     </Panel>
   );
 }
@@ -193,7 +220,7 @@ function Settings() {
       <div className="page-head">
         <div>
           <h1 className="page-head__title">Settings</h1>
-          <p className="page-head__lede">The Business Brain, integrations, users, targets, spend and pricing authority, attribution rules and the automation jobs. CEO only.</p>
+          <p className="page-head__lede">The Business Brain, what is connected, who can sign in, the targets, spend and pricing authority, attribution rules and what the API runs on its own. CEO only.</p>
         </div>
         <div className="page-head__tools">
           <div className="seg">

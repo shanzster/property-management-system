@@ -12,7 +12,6 @@ import { INBOX, CAMPAIGNS, AD_TARGETS, CRM_STATS } from '../../data/marketing';
 import { PRIORITY } from '../../data/ops';
 import { useTasks } from '../../data/taskStore';
 import { awaitingApproval } from '../../data/socialStore';
-import { scorecard, COMMENTS, AUTHORS, weekKey } from '../../data/scorecards';
 import { PROPERTIES } from '../../data/pms';
 import { PLACES, seasonFor } from '../../data/places';
 import { useHomesLive, useOpenDates } from '../../services/hospitable';
@@ -59,8 +58,6 @@ function MarketingHome() {
   const conv = CAMPAIGNS.reduce((s, c) => s + (c.conversions ?? 0), 0);
   const cpb = conv ? Math.round(spend / conv) : 0;
   const myTasks = TASKS.filter((t) => t.assignee === 'sean' && t.status === 'open');
-  const card = scorecard('sean', 0);
-  const latest = COMMENTS.filter((c) => c.person === 'sean' && c.week === weekKey(0) && c.author !== 'sean').slice(-1)[0];
 
   return (
     <div className="page page--rail">
@@ -69,7 +66,7 @@ function MarketingHome() {
           <div>
             <h1 className="page-head__title">{greeting()}, {user?.name}</h1>
             <p className="page-head__lede">
-              {todayPosts.length} posts go out today, {openInbox.length} conversations are waiting in the inbox and the week is scoring {card.score} so far.
+              {todayPosts.length} posts go out today, {openInbox.length} conversations are waiting in the inbox.
               {gaps > 0 ? ` ${gaps} cadence gaps to fill before Sunday.` : ' Cadence is covered for the week.'}
               {waiting.length ? ` ${waiting.length} post${waiting.length === 1 ? '' : 's'} waiting on Yash and Khush.` : ''}
               {declined.length ? ` ${declined.length} declined to revise.` : ''}
@@ -250,21 +247,6 @@ function MarketingHome() {
             </Panel>
           );
         })()}
-        <Panel tone="pink" shape="heart" className="home-score">
-          <div className="eyebrow" style={{ color: 'var(--cc-text-2)' }}>Your week so far</div>
-          <div className="home-score__row">
-            <span className="home-score__num">{card.score}</span>
-            <span className={`chip ${card.grade.tone === 'green' ? 'chip--green' : card.grade.tone === 'coral' ? 'chip--coral' : 'chip--white'}`}>{card.grade.label}</span>
-          </div>
-          {latest && (
-            <div className="home-score__comment">
-              <span className={`avatar avatar--sm avatar--${AUTHORS[latest.author].tone}`}>{AUTHORS[latest.author].initials}</span>
-              <span>“{latest.text}” <span className="muted">· {AUTHORS[latest.author].name}</span></span>
-            </div>
-          )}
-          <Link to="/pms/scorecard" className="btn btn--block btn--sm" style={{ marginTop: '0.7rem' }}>Open my scorecard</Link>
-        </Panel>
-
         <Panel tone="white" title="My tasks" action={<Link to="/pms/tasks" className="link" style={{ fontSize: '0.74rem' }}>All</Link>}>
           <ul className="rows">
             {myTasks.map((t) => (

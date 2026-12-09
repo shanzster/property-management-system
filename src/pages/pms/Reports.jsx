@@ -4,9 +4,9 @@ import Icon from '../../components/pms/Icon/Icon';
 import Panel from '../../components/pms/Panel/Panel';
 import ReportHighlights from '../../components/pms/ReportHighlights/ReportHighlights';
 import { useAuth } from '../../context/AuthContext';
-import { memberFor } from '../../data/team';
+import { TEAM, memberFor } from '../../data/team';
 import { useSocialPosts } from '../../data/socialStore';
-import { useReports, useReportSync, addGeneratedReport, addUploadedReport, addLoomReport, parseLoom, removeReport, updateReport, reportSnapshot, restoreReports, metricOf, weekBefore, latestGenerated, weekStart, weekKeyOf, weekLabelOf, addAttachment, removeAttachment, isPdf } from '../../data/reportStore';
+import { useReports, useReportSync, addGeneratedReport, addUploadedReport, addLoomReport, parseLoom, canSeeReport, setReportAudience, EVERYONE, removeReport, updateReport, reportSnapshot, restoreReports, metricOf, weekBefore, latestGenerated, weekStart, weekKeyOf, weekLabelOf, addAttachment, removeAttachment, isPdf } from '../../data/reportStore';
 import { useMeta } from '../../services/meta';
 import { useKlaviyo } from '../../services/klaviyo';
 import { useHomesLive } from '../../services/hospitable';
@@ -139,15 +139,34 @@ function Trend({ points, fmt }) {
 
 /* ---------- Loom ---------- */
 
+/** Who can watch a Loom: one toggle chip per person. The person adding it is always in. */
+function AudiencePicker({ value, onChange, me }) {
+  const others = TEAM.filter((m) => m.id !== me?.id);
+  const all = others.every((m) => value.includes(m.id));
+  const toggle = (id) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
+  return (
+    <div className="rp-audience">
+      <button type="button" className={`chip ${all ? 'chip--ink' : 'chip--white'} rp-audience__chip`} onClick={() => onChange(all ? [me?.id].filter(Boolean) : EVERYONE)}>Everyone</button>
+      {others.map((m) => <button type="button" key={m.id} className={`chip ${value.includes(m.id) ? `chip--${m.tone}` : 'chip--white'} rp-audience__chip`} onClick={() => toggle(m.id)} aria-pressed={value.includes(m.id)}>{value.includes(m.id) ? '✓ ' : ''}{m.name}</button>)}
+    </div>
+  );
+}
+const audienceLine = (r) => {
+  if (!Array.isArray(r.audience)) return 'Everyone';
+  const others = TEAM.filter((m) => m.id !== r.createdById && r.audience.includes(m.id));
+  if (others.length === TEAM.length - (r.createdById ? 1 : 0)) return 'Everyone';
+  return others.length ? others.map((m) => m.name).join(', ') : 'Only you';
+};
+
 function LoomDrawer({ onClose, onSave, me }) {
-  const [form, setForm] = useState({ title: '', url: '', note: '' });
+  const [form, setForm] = useState({ title: '', url: '', note: '', audience: EVERYONE });
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const loom = parseLoom(form.url);
   const bad = form.url.trim() && !loom;
   const save = (e) => {
     e.preventDefault();
     if (!loom) return;
-    onSave({ title: form.title, url: form.url, note: form.note.trim(), createdBy: me?.name ?? null });
+    onSave({ title: form.title, url: form.url, note: form.note.trim(), createdBy: me?.name ?? null, createdById: me?.id ?? null, audience: [...new Set([...form.audience, me?.id].filter(Boolean))] });
   };
   return (
     <>
@@ -175,6 +194,11 @@ function LoomDrawer({ onClose, onSave, me }) {
             <span className="eyebrow">Note (optional)</span>
             <textarea className="input rp-textarea" value={form.note} onChange={set('note')} placeholder="What it covers, who it is for" />
           </label>
+          <div className="rp-field">
+            <span className="eyebrow">Who can watch it</span>
+            <AudiencePicker value={form.audience} onChange={(audience) => setForm((f) => ({ ...f, audience }))} me={me} />
+            <span className="muted" style={{ fontSize: '0.72rem' }}>Only the people ticked see this Loom on their Reports page. You can change it on the card later.</span>
+          </div>
           {loom && (
             <div className="rp-loom__player rp-loom__player--preview">
               <iframe src={loom.embed} title="Loom preview" allowFullScreen allow="autoplay; fullscreen; picture-in-picture" />
@@ -191,7 +215,8 @@ function LoomDrawer({ onClose, onSave, me }) {
 }
 
 /** One Loom: a play tile until clicked, then the player inline. The newest one starts open. */
-function LoomCard({ r, open, onToggle, onDelete, canEdit = true }) {
+function LoomCard({ r, open, onToggle, onDelete, canEdit = true, me }) {
+  const [picking, setPicking] = useState(false);
   return (
     <article className={`rp-loom ${open ? 'is-open' : ''}`}>
       {open
@@ -205,6 +230,12 @@ function LoomCard({ r, open, onToggle, onDelete, canEdit = true }) {
       <div className="rp-loom__meta">
         <div className="rp-loom__title">{r.title}</div>
         <div className="muted rp-loom__sub">{fmtDay(r.createdAt)}{r.createdBy ? ` · ${r.createdBy}` : ''}{r.note ? ` · ${r.note}` : ''}</div>
+        {canEdit && (
+          <div className="rp-loom__who">
+            <button type="button" className="link" onClick={() => setPicking((v) => !v)}><Icon name="users" size={12} /> {audienceLine(r)}{picking ? '' : ' · change'}</button>
+            {picking && <AudiencePicker value={Array.isArray(r.audience) ? r.audience : EVERYONE} onChange={(a) => setReportAudience(r.id, [...new Set([...a, me?.id].filter(Boolean))])} me={me} />}
+          </div>
+        )}
         <div className="hstack rp-loom__tools">
           {open && <button type="button" className="btn btn--ghost btn--sm" onClick={onToggle}>Close player</button>}
           <a className="btn btn--light btn--sm" href={r.loom.url} target="_blank" rel="noreferrer"><Icon name="arrowUpRight" size={12} /> Open in Loom</a>
@@ -492,7 +523,9 @@ function Reports() {
   const { user } = useAuth();
   const me = memberFor(user);
   const ceo = user?.role === 'ceo'; // Yash and Khush read; Sean makes and deletes
-  const list = useReports();
+  const ops = user?.role === 'ops'; // Kim watches the Looms Sean shares with her, nothing else
+  const every = useReports();
+  const list = useMemo(() => every.filter((r) => canSeeReport(r, me?.id) && (!ops || r.kind === 'loom')), [every, me?.id, ops]);
   const sync = useReportSync();
   const meta = useMeta();
   const klaviyo = useKlaviyo();
@@ -578,6 +611,24 @@ function Reports() {
 
   const keyNumbers = (r) => ['email.bounceRate', 'social.igViews', 'social.igReach28', 'email.openRate'].map((k) => metricOf(r, k)).filter((mt) => mt && mt.value != null).slice(0, 3);
 
+  if (ops) {
+    return (
+      <div className="page rp">
+        <div className="page-head">
+          <div>
+            <h1 className="page-head__title">Reports</h1>
+            <p className="page-head__lede">Walkthrough videos Sean recorded for you. They play right here; no Loom account needed. New ones appear as soon as he shares them.</p>
+          </div>
+        </div>
+        <Panel tone="white" title="Loom walkthroughs" sub={looms.length ? `${looms.length} video${looms.length === 1 ? '' : 's'}` : undefined}>
+          {looms.length === 0
+            ? <div className="empty">Nothing shared with you yet. When Sean records a walkthrough for you, it shows up here.</div>
+            : <div className="rp-looms">{looms.map((r) => <LoomCard key={r.id} r={r} open={playing === r.id} onToggle={() => setOpenLoom(playing === r.id ? 'none' : r.id)} canEdit={false} me={me} />)}</div>}
+        </Panel>
+      </div>
+    );
+  }
+
   return (
     <div className="page rp">
       <div className="page-head">
@@ -606,7 +657,7 @@ function Reports() {
           <Panel tone="white" title="Loom walkthroughs" sub={looms.length ? `${looms.length} video${looms.length === 1 ? '' : 's'} · play here, no Loom account needed to watch` : 'Paste a Loom link and it plays right here'} action={ceo ? null : <button type="button" className="btn btn--light btn--sm" onClick={() => setDrawer('loom')}><Icon name="plus" size={12} strokeWidth={2.6} /> Add Loom</button>}>
             {looms.length === 0
               ? <div className="empty">{ceo ? 'No Loom walkthroughs from Sean yet.' : 'No Looms yet. Record one, click Share in Loom, paste the link here.'}</div>
-              : <div className="rp-looms">{looms.map((r) => <LoomCard key={r.id} r={r} open={playing === r.id} onToggle={() => setOpenLoom(playing === r.id ? 'none' : r.id)} onDelete={remove} canEdit={!ceo} />)}</div>}
+              : <div className="rp-looms">{looms.map((r) => <LoomCard key={r.id} r={r} open={playing === r.id} onToggle={() => setOpenLoom(playing === r.id ? 'none' : r.id)} onDelete={remove} canEdit={!ceo} me={me} />)}</div>}
           </Panel>
 
           <Panel tone="white" flush title={week === 'all' ? 'All reports' : `${weekName(week)} · ${weekLabelOf(week)}`} sub={week === 'all' ? 'Grouped by week, Monday to Sunday' : undefined} action={<span className="hstack" style={{ gap: '0.4rem' }}>{week !== 'all' && <button type="button" className="btn btn--ghost btn--sm" onClick={() => setWeek('all')}>All weeks</button>}<span className="chip chip--white">{shown.length}</span></span>} className={dragging ? 'is-dragover' : ''}>

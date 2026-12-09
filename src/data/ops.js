@@ -4,7 +4,6 @@
  * turnover modules feed this (docs/modules.md M03, M06, M08–M12, M17, M18).
  */
 import { addDays, startOfDay } from '../utils/dates';
-import { APPROVALS as DASH_APPROVALS } from './pms';
 import { PEOPLE } from './schedule';
 
 const today = startOfDay(new Date());
@@ -203,60 +202,12 @@ export function approvalIcon(kind) {
   return TYPE_ICON[kind] ?? 'checkCircle';
 }
 
-const more = [
-  {
-    id: 'apr-4', kind: 'Paid social launch', property: 'Nirvana Stays', ref: 'SOC-014',
-    title: 'Meta campaign "Winter weekends", $900 over 3 weeks', requestedBy: 'Kim', ageHours: 80, urgent: false,
-    facts: [
-      { label: 'Budget', value: '$900 total, $43/day' },
-      { label: 'Targeting', value: 'Boston + Portland, 28–55, ski and family interests' },
-      { label: 'Creative', value: '2 Reels, 1 carousel from the asset library' },
-      { label: 'Goal', value: 'Direct bookings for Jan–Feb weekends' },
-    ],
-    recommendation: 'Approve. Creative passed the brand check, budget within the monthly cap.',
-  },
-  {
-    id: 'apr-6', kind: 'Cancellation exception', property: 'Samaya', ref: 'RES-2298',
-    title: 'Full refund requested 9 days out, outside the 14-day window', requestedBy: 'Kim', ageHours: 30, urgent: false,
-    facts: [
-      { label: 'Channel policy', value: 'Strict, 50% refund' },
-      { label: 'Reason', value: 'Family medical emergency, note provided' },
-      { label: 'Amount', value: '$1,530 gross' },
-      { label: 'Rebooking odds', value: 'High, Thanksgiving week' },
-    ],
-    recommendation: 'Approve a credit for a future stay rather than a cash refund.',
-  },
-  {
-    id: 'apr-7', kind: 'Access authorization', property: 'Altitude 22', ref: 'ACC-022',
-    title: 'New staff code for backup cleaner Rosa at A22', requestedBy: 'Kim', ageHours: 2, urgent: false,
-    facts: [
-      { label: 'Scope', value: 'Front door, cleaning window only' },
-      { label: 'Active', value: 'Dec 1 to Mar 31' },
-      { label: 'Audit', value: 'Logged in the access register' },
-    ],
-    recommendation: 'Approve. Rosa already holds codes at Samaya.',
-  },
-  {
-    id: 'apr-9', kind: 'Klaviyo campaign send', property: 'Nirvana Stays', ref: 'KLV-031',
-    title: 'December "book direct" email to 1,840 past guests', requestedBy: 'Kim', ageHours: 50, urgent: false,
-    facts: [
-      { label: 'Audience', value: 'Past guests, engaged 180 days' },
-      { label: 'Offer', value: '10% off direct, code WINTER' },
-      { label: 'Send', value: 'Dec 2, 9 AM MST' },
-    ],
-    recommendation: 'Approve. Subject line A/B test attached.',
-  },
-];
-
-export const APPROVAL_QUEUE = [
-  ...DASH_APPROVALS.map((a) => ({ ...a, ageHours: parseInt(a.age, 10) })),
-  ...more,
-].map((a) => ({ ...a, age: `${a.ageHours}h` }));
-
-export const DECIDED = [
-  { id: 'apr-d1', kind: 'Pricing change', property: 'Samaya', ref: 'PRC-029', title: 'Lower minimum stay to 2 nights midweek in December', decision: 'approved', by: 'Sean', at: iso(d(-1)), note: 'Fine through Dec 20. Revisit for the holidays.' },
-  { id: 'apr-d3', kind: 'Returning guest rate', property: 'Altitude 22', ref: 'RES-2287', title: '10% returning rate for the Garcia family, 3rd stay', decision: 'declined', by: 'Sean', at: iso(d(-4)), note: 'Offer late checkout instead, peak week.' },
-];
+/*
+ * The queue itself is real: content posts (socialStore) and email campaigns
+ * (emailApprovalStore) waiting on a CEO. Operations requests of the kinds above
+ * have no source in the PMS yet, so nothing is listed for them; the sample rows
+ * that used to stand in for them were removed on 2026-12-10.
+ */
 
 /* ---------- Incidents and escalation (M17, M18) ---------- */
 

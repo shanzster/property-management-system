@@ -1,0 +1,20 @@
+/* ---------- email preview drawer, shared by Email marketing and Approvals ---------- */
+.email-prev__drawer { width: min(900px, calc(100vw - 32px)); display: flex; flex-direction: column; }
+.email-prev__title { white-space: normal; }
+.email-prev__sub { display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; align-items: center; font-size: 0.74rem; margin-top: 0.25rem; }
+.email-prev__preview { font-size: 0.74rem; margin-top: 0.3rem; }
+.email-prev__panel { padding: 0.8rem 1rem; border-bottom: 1px solid var(--cc-line); background: color-mix(in srgb, var(--cc-raise) 45%, transparent); }
+.email-prev__tools { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 1rem; border-bottom: 1px solid var(--cc-line); }
+.email-prev__tools .muted { flex: 1; }
+/* the wrap scrolls; the frame is as tall as the email, so the whole email reads top to bottom */
+.email-prev__frame-wrap { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: flex-start; padding: 0.8rem; background: color-mix(in srgb, var(--cc-ink) 6%, var(--cc-paper)); overflow: auto; }
+.email-prev__frame { width: 100%; border: 0; border-radius: var(--cc-r-tile); background: #fff; transition: width 0.2s; display: block; flex: none; }
+.email-prev__frame-wrap.is-phone .email-prev__frame { width: 390px; max-width: 100%; }
+.email-prev__text { width: 100%; margin: 0; padding: 1rem; border-radius: var(--cc-r-tile); background: #fff; color: #111; font: 0.8rem/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+.email-prev__frame-wrap .empty { align-self: center; margin: auto; }
+.email-prev__drawer.is-full { top: 0; right: 0; bottom: 0; left: 0; width: auto; border-radius: 0; }
+.email-prev__scope { display: flex; flex-direction: column; gap: 0.5rem; max-width: 460px; text-align: left; line-height: 1.5; }
+.email-prev__scope code { font-size: 0.78em; }
+
+/* inline, inside a panel (the Approvals detail): the full email, as tall as it is, no inner scrolling */
+.email-prev__frame-wrap--inline { flex: none; min-height: 200px; border-radius: var(--cc-r-tile); margin-top: 0.6rem; overflow: visible; }

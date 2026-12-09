@@ -1,30 +1,47 @@
-import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import Panel from '../../components/pms/Panel/Panel';
 import Icon from '../../components/pms/Icon/Icon';
-import { DOCUMENTS, LAUNCH_COMPLETENESS } from '../../data/admin';
+import { sopDocs } from '../../services/sop';
 import './Library.css';
 
 const TAG_TONE = { ALL: '', A22: 'yellow', SAM: 'pink' };
-const TYPE_TONE = { Policy: 'ink', SOP: 'blue', Reference: '' };
-const STATUS_TONE = { Draft: 'white', 'In review': 'pink', Approved: 'green' };
+const KIND_TONE = { POLICY: 'ink', SOP: 'blue', REFERENCE: '' };
+const kindLabel = (k) => (k ? k.charAt(0) + k.slice(1).toLowerCase() : '—');
 
+/**
+ * The SOP library as it really is: every document in the index the "Ask the
+ * SOPs" bot answers from (server/data/sop-index.json, built from the Drive
+ * folder). Titles, kinds, tags and folders come from the files themselves;
+ * there is no invented version or approval state.
+ */
 function Library() {
-  const [tag, setTag] = useState('ALL');
-  const [type, setType] = useState('all');
-  const [status, setStatus] = useState('all');
   const [params] = useSearchParams();
   const [query, setQuery] = useState(params.get('q') ?? '');
-  const [docs, setDocs] = useState(DOCUMENTS);
+  const [tag, setTag] = useState('ALL');
+  const [kind, setKind] = useState('all');
+  const [state, setState] = useState({ status: 'loading', docs: [], builtAt: null, error: '' });
 
+  useEffect(() => {
+    let on = true;
+    sopDocs()
+      .then((r) => { if (on) setState({ status: 'ready', docs: r.docs ?? [], builtAt: r.builtAt ?? null, error: '' }); })
+      .catch((e) => { if (on) setState({ status: 'error', docs: [], builtAt: null, error: e.message }); });
+    return () => { on = false; };
+  }, []);
+
+  const docs = state.docs;
+  const kinds = useMemo(() => [...new Set(docs.map((d) => d.kind).filter(Boolean))], [docs]);
   const shown = docs.filter((d) =>
     (tag === 'ALL' || d.tag === tag || d.tag === 'ALL') &&
-    (type === 'all' || d.type === type) &&
-    (status === 'all' || d.status === status) &&
+    (kind === 'all' || d.kind === kind) &&
     (!query || d.title.toLowerCase().includes(query.toLowerCase()))
   );
-  const inReview = docs.filter((d) => d.status === 'In review');
-  const approve = (id) => setDocs((xs) => xs.map((d) => (d.id === id ? { ...d, status: 'Approved', approvedBy: 'Sean', approvedAt: new Date().toISOString().slice(0, 10) } : d)));
+  const byCategory = useMemo(() => {
+    const m = new Map();
+    docs.forEach((d) => m.set(d.category ?? 'Other', (m.get(d.category ?? 'Other') ?? 0) + 1));
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  }, [docs]);
 
   return (
     <div className="page page--rail lib">
@@ -32,10 +49,11 @@ function Library() {
         <div className="page-head">
           <div>
             <h1 className="page-head__title">SOP library</h1>
-            <p className="page-head__lede">Every policy, SOP and reference doc with its tag, version and approval state. The PMS links to Drive and never stores a copy.</p>
+            <p className="page-head__lede">Every policy, SOP and reference document the PMS has indexed from the Drive folder. Open one here to read it section by section, or ask the SOPs a question and get an answer with the exact passage cited.</p>
           </div>
           <div className="page-head__tools">
-            <button type="button" className="btn"><Icon name="plus" size={14} strokeWidth={2.4} /> Register document</button>
+            {state.status === 'ready' && <span className="chip chip--green">{docs.length} documents{state.builtAt ? ` · indexed ${new Date(state.builtAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}` : ''}</span>}
+            <Link to="/pms/ask" className="btn"><Icon name="sparkle" size={14} /> Ask the SOPs</Link>
           </div>
         </div>
 
@@ -44,31 +62,33 @@ function Library() {
           <div className="seg">
             {['ALL', 'A22', 'SAM'].map((t) => <button type="button" key={t} className={`seg__btn ${tag === t ? 'is-active' : ''}`} onClick={() => setTag(t)}>{t}</button>)}
           </div>
-          <div className="seg">
-            {[['all', 'Any type'], ['Policy', 'Policy'], ['SOP', 'SOP'], ['Reference', 'Reference']].map(([k, l]) => <button type="button" key={k} className={`seg__btn ${type === k ? 'is-active' : ''}`} onClick={() => setType(k)}>{l}</button>)}
-          </div>
-          <div className="seg">
-            {[['all', 'Any status'], ['Draft', 'Draft'], ['In review', 'In review'], ['Approved', 'Approved']].map(([k, l]) => <button type="button" key={k} className={`seg__btn ${status === k ? 'is-active' : ''}`} onClick={() => setStatus(k)}>{l}</button>)}
-          </div>
+          {kinds.length > 1 && (
+            <div className="seg">
+              <button type="button" className={`seg__btn ${kind === 'all' ? 'is-active' : ''}`} onClick={() => setKind('all')}>Any type</button>
+              {kinds.map((k) => <button type="button" key={k} className={`seg__btn ${kind === k ? 'is-active' : ''}`} onClick={() => setKind(k)}>{kindLabel(k)}</button>)}
+            </div>
+          )}
         </div>
 
         <Panel tone="white" flush>
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Title</th><th>Type</th><th>Tag</th><th className="num">Version</th><th>Approved</th><th>Status</th><th /></tr></thead>
+              <thead><tr><th>Title</th><th>Type</th><th>Tag</th><th>Folder</th><th className="num">Sections</th><th className="num">Words</th><th /></tr></thead>
               <tbody>
                 {shown.map((d) => (
                   <tr key={d.id}>
-                    <td>{d.title}</td>
-                    <td><span className={`chip ${TYPE_TONE[d.type] ? `chip--${TYPE_TONE[d.type]}` : ''}`}>{d.type}</span></td>
-                    <td><span className={`chip ${TAG_TONE[d.tag] ? `chip--${TAG_TONE[d.tag]}` : ''}`}>{d.tag}</span></td>
-                    <td className="num">v{d.version}</td>
-                    <td className="muted">{d.approvedBy ? `${d.approvedBy} · ${d.approvedAt}` : '—'}</td>
-                    <td><span className={`chip chip--${STATUS_TONE[d.status]}`}>{d.status}</span></td>
-                    <td className="num"><a className="btn btn--light btn--sm" href="https://drive.google.com" target="_blank" rel="noreferrer"><Icon name="link" size={12} /> Open in Drive</a></td>
+                    <td style={{ whiteSpace: 'normal', minWidth: 220 }}>{d.title}</td>
+                    <td><span className={`chip ${KIND_TONE[d.kind] ? `chip--${KIND_TONE[d.kind]}` : ''}`}>{kindLabel(d.kind)}</span></td>
+                    <td><span className={`chip ${TAG_TONE[d.tag] ? `chip--${TAG_TONE[d.tag]}` : ''}`}>{d.tag ?? 'ALL'}</span></td>
+                    <td className="muted">{d.category ?? '—'}</td>
+                    <td className="num">{d.sections ?? '—'}</td>
+                    <td className="num">{d.words != null ? d.words.toLocaleString() : '—'}</td>
+                    <td className="num"><Link className="btn btn--light btn--sm" to={`/pms/ask?q=${encodeURIComponent(`What does “${d.title}” say?`)}`}><Icon name="sparkle" size={12} /> Read</Link></td>
                   </tr>
                 ))}
-                {shown.length === 0 && <tr><td colSpan={7} className="empty">No documents match.</td></tr>}
+                {state.status === 'loading' && <tr><td colSpan={7} className="empty">Loading the index…</td></tr>}
+                {state.status === 'error' && <tr><td colSpan={7} className="empty">The SOP index is not available: {state.error}</td></tr>}
+                {state.status === 'ready' && shown.length === 0 && <tr><td colSpan={7} className="empty">No documents match.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -76,30 +96,19 @@ function Library() {
       </div>
 
       <aside className="page__rail">
-        <Panel tone="beige" title="Per-property completeness" sub="Launch documents approved">
-          <div className="lib-completeness">
-            {LAUNCH_COMPLETENESS.map((p) => (
-              <div key={p.tag}>
-                <div className="spread" style={{ fontSize: '0.78rem', marginBottom: '0.25rem' }}>
-                  <span><span className={`chip chip--${p.tone}`}>{p.tag}</span> {p.name}</span>
-                  <strong>{p.done}/{p.total}</strong>
-                </div>
-                <div className="bar"><span className={`bar__fill bar__fill--${p.tone}`} style={{ width: `${(p.done / p.total) * 100}%` }} /></div>
-              </div>
-            ))}
-          </div>
-        </Panel>
-
-        <Panel tone="pink" shape="star" title="Awaiting your approval" sub="Only the CEO moves a document to Approved">
+        <Panel tone="beige" title="By folder" sub="How the library is organised">
           <ul className="rows">
-            {inReview.map((d) => (
-              <li key={d.id} className="row row--static" style={{ background: 'color-mix(in srgb, var(--cc-raise) 60%, transparent)' }}>
-                <span className="row__main"><span className="row__title">{d.title}</span><span className="row__meta">v{d.version} · {d.tag}</span></span>
-                <button type="button" className="btn btn--sm" onClick={() => approve(d.id)}>Approve</button>
+            {byCategory.map(([cat, n]) => (
+              <li key={cat} className="row row--static">
+                <span className="row__main"><span className="row__title">{cat}</span></span>
+                <span className="chip chip--white">{n}</span>
               </li>
             ))}
-            {inReview.length === 0 && <li className="empty">Nothing in review.</li>}
+            {byCategory.length === 0 && <li className="empty">{state.status === 'loading' ? 'Loading…' : 'Nothing indexed.'}</li>}
           </ul>
+        </Panel>
+        <Panel tone="pink" shape="star" title="Where the files live" sub="The PMS never stores a copy">
+          <p className="muted" style={{ margin: 0, fontSize: '0.78rem', lineHeight: 1.5 }}>The documents are the .docx files in the SOP Drive folder. Re-run the indexer after editing one there and the library and the bot pick up the change.</p>
         </Panel>
       </aside>
     </div>

@@ -4,6 +4,9 @@
   gap: 1rem;
   align-items: start;
 }
+/* an email needs its 600px: the detail takes most of the row while one is selected */
+.apr-split--email { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+@media (max-width: 1180px) { .apr-split--email { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } }
 
 .apr-detail__title { font-weight: 600; font-size: 0.95rem; }
 

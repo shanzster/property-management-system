@@ -5,15 +5,14 @@ import DevSwitch from '../../components/pms/DevSwitch/DevSwitch';
 import StatusStrip from '../../components/pms/StatusStrip/StatusStrip';
 import { useAuth } from '../../context/AuthContext';
 import { navFor, canOpen, isCeo, SCOPES_BY_ROLE, ROLES, QUICK_BY_ROLE, TABS_BY_ROLE } from '../../data/roles';
-import { personFor, scorecard } from '../../data/scorecards';
 import { memberFor } from '../../data/team';
 import { startPresence, useUnread } from '../../data/chatStore';
 import { useSocialPosts, awaitingApproval } from '../../data/socialStore';
+import { useEmailApprovals, awaitingEmailApproval } from '../../data/emailApprovalStore';
 import { useShifts } from '../../data/timeStore';
 import { useAlerts, useAlertWatcher } from '../../services/alerts';
 import { usePublishStatus } from '../../services/publish';
 import { useInstall, promptInstall } from '../../services/install';
-import { APPROVAL_QUEUE } from '../../data/ops';
 import { useIncidents, openIncidents } from '../../data/incidentStore';
 import { useGuestInbox, useNewGuestMessages } from '../../services/guestInbox';
 import { show as showAlert } from '../../services/alerts';
@@ -55,7 +54,7 @@ function PmsLayout() {
   const install = useInstall();
   const me = memberFor(user);
   const unread = useUnread(me);
-  const waitingPosts = awaitingApproval(useSocialPosts()).length;
+  const waitingPosts = awaitingApproval(useSocialPosts()).length + awaitingEmailApproval(useEmailApprovals()).length;
   const onShift = useShifts().filter((s) => !s.outAt).length;
   const openInc = openIncidents(useIncidents()).length;
   // Kim's guest inbox polls Hospitable every minute while she is signed in; a new guest message rings the desktop.
@@ -106,14 +105,11 @@ function PmsLayout() {
     return <Navigate to="/pms" replace />;
   }
 
-  const accountTo = isCeo(user) ? '/pms/settings' : '/pms/scorecard';
+  const accountTo = isCeo(user) ? '/pms/settings' : '/pms/time';
   const quick = QUICK_BY_ROLE[role] ?? QUICK_BY_ROLE.ceo;
   const tabs = TABS_BY_ROLE[role] ?? TABS_BY_ROLE.ceo;
-  const countFor = (it) => (it.live === 'chat' ? unread.total : it.live === 'approvals' ? APPROVAL_QUEUE.length + waitingPosts : it.live === 'time' ? onShift : it.live === 'incidents' ? (openInc || undefined) : it.live === 'guests' ? (guestInbox.unanswered || undefined) : it.count);
+  const countFor = (it) => (it.live === 'chat' ? unread.total : it.live === 'approvals' ? (waitingPosts || undefined) : it.live === 'time' ? onShift : it.live === 'incidents' ? (openInc || undefined) : it.live === 'guests' ? (guestInbox.unanswered || undefined) : it.count);
   const toneFor = (it) => (it.live === 'chat' ? (unread.mentions ? 'coral' : 'yellow') : it.tone);
-  const personId = personFor(user);
-  const weekCard = personId ? scorecard(personId, 0) : null;
-  const week = weekCard && !weekCard.empty ? weekCard : null;
 
   return (
     <div className={`pms-theme shell ${collapsed ? 'shell--collapsed' : ''} ${drawer ? 'shell--drawer' : ''}`} data-skin={skin}>
@@ -193,15 +189,12 @@ function PmsLayout() {
           )}
 
           <div className="side__foot">
-            <Link to={accountTo} className="side__user" title={week ? 'Open my scorecard' : 'Settings'}>
+            <Link to={accountTo} className="side__user" title={isCeo(user) ? 'Settings' : 'My timesheet'}>
               <span className={`avatar avatar--${ROLES[role]?.tone ?? 'beige'}`}>{initials(user?.name)}</span>
               <span className="side__user-main">
                 <span className="side__user-name">{user?.name}</span>
                 <span className="side__user-role">{user?.roleLabel}</span>
               </span>
-              {week && (
-                <span className={`side__grade side__grade--${week.grade.tone}`} title={`${week.grade.label} this week`}>{week.score}</span>
-              )}
             </Link>
             <button type="button" className="side__logout" onClick={() => setPwOpen(true)} aria-label="Change password" title="Change password">
               <Icon name="key" size={15} />

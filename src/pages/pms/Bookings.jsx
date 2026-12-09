@@ -64,7 +64,7 @@ function Bookings() {
                 <div><span className="stat__value">{hl.revenueMtd == null ? '—' : money(hl.revenueMtd)}</span><span className="stat__label">Rev. MTD</span></div>
                 <div><span className="stat__value">{hl.next ? fmtShort(hl.next.checkIn) : '—'}</span><span className="stat__label">Next arrival{hl.next ? ` · ${hl.next.guests} guests` : ''}</span></div>
               </div>
-              <div className="muted" style={{ fontSize: '0.72rem' }}>{hl.source === 'hospitable' ? hl.live.detail : hl.source === 'missing' ? 'Not in Hospitable yet. Add the listing there and it shows up here.' : hl.source === 'loading' ? 'Asking Hospitable…' : 'Sample until the API is running.'}</div>
+              <div className="muted" style={{ fontSize: '0.72rem' }}>{hl.source === 'hospitable' ? hl.live.detail : hl.source === 'missing' ? 'Not in Hospitable yet. Add the listing there and it shows up here.' : hl.source === 'loading' ? 'Asking Hospitable…' : 'Hospitable is not connected: no numbers until it is.'}</div>
             </Panel>
           );
         })}
