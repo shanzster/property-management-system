@@ -6,7 +6,7 @@
  * email he is deciding on). The HTML comes through the Node API
  * (/api/klaviyo/preview), which needs the templates:read scope on the key.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../Icon/Icon';
 import { campaignPreview } from '../../../services/klaviyo';
 import { copyEmailHtml } from '../../../data/directEmailStore';
@@ -68,6 +68,52 @@ function AutoFrame({ html, title, width }) {
   return <iframe ref={ref} className="email-prev__frame" title={title} sandbox="allow-same-origin" srcDoc={html} onLoad={measure} style={{ height }} scrolling="no" />;
 }
 
+/**
+ * The email's HTML with its text editable in place: click into the email and type. The frame is
+ * seeded once from `html` (re-seeded when `seed` changes) and never reloaded while you type, so the
+ * caret stays put; every edit is serialised back through `onChange`. Same-origin sandbox, no scripts.
+ */
+export function EditableFrame({ html, seed, title, onChange }) {
+  const ref = useRef(null);
+  const [height, setHeight] = useState(600);
+  // The HTML the frame was last loaded with: only a new seed reloads it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const seeded = useMemo(() => html, [seed]);
+  const measure = useCallback(() => {
+    const d = ref.current?.contentDocument;
+    const h = d && Math.max(d.documentElement?.scrollHeight ?? 0, d.body?.scrollHeight ?? 0);
+    if (h && h > 40) setHeight(h + 24);
+  }, []);
+  const serialise = useCallback(() => {
+    const d = ref.current?.contentDocument;
+    if (!d?.documentElement) return;
+    const clone = d.documentElement.cloneNode(true);
+    clone.querySelector('body')?.removeAttribute('contenteditable');
+    clone.querySelector('#nirvana-edit-style')?.remove();
+    const doctype = d.doctype ? `<!DOCTYPE ${d.doctype.name}>\n` : '';
+    onChange(`${doctype}${clone.outerHTML}`);
+    measure();
+  }, [onChange, measure]);
+  const arm = useCallback(() => {
+    const d = ref.current?.contentDocument;
+    if (!d?.body) return;
+    d.body.setAttribute('contenteditable', 'true');
+    if (!d.getElementById('nirvana-edit-style')) {
+      const st = d.createElement('style');
+      st.id = 'nirvana-edit-style';
+      st.textContent = 'body{outline:none;cursor:text}a{cursor:text}';
+      d.head?.appendChild(st);
+    }
+    d.body.addEventListener('input', serialise);
+    d.body.addEventListener('blur', serialise);
+    // Clicking a link edits its text instead of following it.
+    d.body.addEventListener('click', (e) => { if (e.target.closest('a')) e.preventDefault(); });
+    measure();
+    [300, 1000, 2500].forEach((ms) => setTimeout(measure, ms));
+  }, [serialise, measure]);
+  return <iframe key={seed} ref={ref} className="email-prev__frame email-prev__frame--editable" title={title} sandbox="allow-same-origin" srcDoc={seeded} onLoad={arm} style={{ height }} scrolling="no" />;
+}
+
 /** The rendered email, or the reason there is none yet. */
 export function EmailFrame({ campaign, live, state, width = 'desktop', className = '' }) {
   const d = state.data;
@@ -75,7 +121,7 @@ export function EmailFrame({ campaign, live, state, width = 'desktop', className
     <div className={`email-prev__frame-wrap is-${width} ${className}`}>
       {state.status === 'loading' && <div className="empty">Fetching the email from Klaviyo…</div>}
       {state.status === 'none' && <div className="empty">{live ? 'This campaign has no email message yet.' : 'Previews come from Klaviyo. Connect it (KLAVIYO_API_KEY) to see the real email here.'}</div>}
-      {state.status === 'empty' && <div className="empty">{campaign.source === 'direct' ? 'No HTML pasted yet. Edit the email and paste the HTML.' : 'Klaviyo has no rendered content for this campaign yet. Open it in Klaviyo to finish the design.'}</div>}
+      {state.status === 'empty' && <div className="empty">{campaign.source === 'direct' ? 'No HTML pasted yet. Edit the email and paste the HTML, or write it in the editor.' : 'Klaviyo has no rendered content for this campaign yet. Open it in Klaviyo to finish the design.'}</div>}
       {state.status === 'error' && (
         <div className="empty email-prev__scope">
           {/templates:read/.test(state.error) ? (
@@ -97,7 +143,7 @@ export function EmailFrame({ campaign, live, state, width = 'desktop', className
  * The preview drawer. `panel` is an optional block shown under the head, for
  * the approval state and the request form on the Email marketing page.
  */
-function EmailPreview({ campaign, live, onClose, panel = null, fullscreen = false }) {
+function EmailPreview({ campaign, live, onClose, panel = null, fullscreen = false, onEdit = null }) {
   const state = useCampaignPreview(campaign, live);
   const [width, setWidth] = useState('desktop');
   const [full, setFull] = useState(fullscreen);
@@ -135,6 +181,7 @@ function EmailPreview({ campaign, live, onClose, panel = null, fullscreen = fals
           </div>
           <span className="muted" style={{ fontSize: '0.72rem' }}>{d?.templateName ? `Template: ${d.templateName}` : ''}</span>
           <button type="button" className="btn btn--light btn--sm" onClick={() => setFull((v) => !v)}><Icon name={full ? 'minimize' : 'maximize'} size={12} /> {full ? 'Exit full screen' : 'Full screen'}</button>
+          {direct && onEdit && <button type="button" className="btn btn--sm" onClick={onEdit}><Icon name="edit" size={12} /> Edit email</button>}
           {direct
             ? <CopyHtmlButton html={campaign.html} />
             : <a className="btn btn--light btn--sm" href="https://www.klaviyo.com/campaigns" target="_blank" rel="noreferrer"><Icon name="arrowUpRight" size={12} /> Open in Klaviyo</a>}

@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Panel from '../../components/pms/Panel/Panel';
 import Icon from '../../components/pms/Icon/Icon';
-import EmailPreview, { EmailFrame, useCampaignPreview, CopyHtmlButton } from '../../components/pms/EmailPreview/EmailPreview';
+import EmailPreview, { EmailFrame, EditableFrame, useCampaignPreview, CopyHtmlButton } from '../../components/pms/EmailPreview/EmailPreview';
 import { useAuth } from '../../context/AuthContext';
 import { useKlaviyo } from '../../services/klaviyo';
 import { EMAIL_STATS, DELIVERABILITY_LIMITS, CAMPAIGN_STATUS } from '../../data/klaviyo';
@@ -193,11 +193,39 @@ function ApprovalBlock({ campaign, record, me, ceo }) {
 
 const DIRECT_STATUS = { draft: { label: 'Draft', tone: 'white' }, sent: { label: 'Sent', tone: 'green' } };
 
-/** Write or edit a direct email: the facts, the pasted HTML and a live preview. */
+/** A blank email to write into when there is nothing pasted yet. */
+const BLANK_EMAIL = `<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Email</title></head>
+<body style="margin:0;padding:32px 16px;background:#f4f1ea;font-family:Georgia,'Times New Roman',serif;color:#141414;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">
+    <table role="presentation" width="560" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border-radius:12px;">
+      <tr><td style="padding:36px 40px 8px;font-size:24px;line-height:1.25;">Hi there,</td></tr>
+      <tr><td style="padding:8px 40px;font-size:16px;line-height:1.55;">Write the email here. Click into any line and type; the design stays as it is.</td></tr>
+      <tr><td style="padding:16px 40px 36px;font-size:16px;line-height:1.55;">Sean<br>Nirvana Stays</td></tr>
+    </table>
+  </td></tr></table>
+</body></html>`;
+
+/** Form state that re-renders at most every 350 ms: the preview iframe is heavy to reload on each keystroke. */
+function useDebounced(value, ms = 350) {
+  const [v, setV] = useState(value);
+  useEffect(() => { const t = setTimeout(() => setV(value), ms); return () => clearTimeout(t); }, [value, ms]);
+  return v;
+}
+
+/**
+ * Write or edit a direct email. Two ways in: click into the rendered email and type (Visual), or
+ * work on the pasted HTML (HTML). Saves as a whole on Save; existing emails keep their approval.
+ */
 function DirectEmailEditor({ email, me, onClose }) {
   const [form, setForm] = useState(() => ({ subject: email?.subject ?? '', to: email?.to ?? '', from: email?.from ?? '', preview: email?.preview ?? '', property: email?.property ?? '', html: email?.html ?? '' }));
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  const previewCampaign = useMemo(() => ({ source: 'direct', subject: form.subject || 'Untitled email', html: form.html }), [form.subject, form.html]);
+  const [mode, setMode] = useState(() => (email?.html?.trim() ? 'visual' : 'html'));
+  const [seed, setSeed] = useState(0); // bump to reload the visual frame from the current HTML
+  const toVisual = () => { setForm((f) => (f.html.trim() ? f : { ...f, html: BLANK_EMAIL })); setSeed((n) => n + 1); setMode('visual'); };
+  const onVisualChange = useCallback((html) => setForm((f) => ({ ...f, html })), []);
+  const html = useDebounced(form.html);
+  const previewCampaign = useMemo(() => ({ source: 'direct', subject: form.subject || 'Untitled email', html }), [form.subject, html]);
   const state = useCampaignPreview(previewCampaign, false);
   const save = (e) => {
     e.preventDefault();
@@ -229,14 +257,30 @@ function DirectEmailEditor({ email, me, onClose }) {
                   {PROPERTIES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               </div>
-              <div className="field field--wide"><label htmlFor="de-html">HTML</label>
-                <textarea id="de-html" className="input email-mk__html" value={form.html} onChange={set('html')} placeholder="Paste the email's HTML here. It renders below exactly as it will in the inbox." spellCheck={false} />
-                <p className="email-mk__editor-hint">Full documents and fragments both work. The preview is sandboxed: no scripts run.</p>
-              </div>
             </div>
             <div className="email-mk__editor-preview">
-              <span className="eyebrow">Preview</span>
-              <EmailFrame campaign={previewCampaign} live={false} state={state} />
+              <div className="spread">
+                <span className="eyebrow">{mode === 'visual' ? 'The email · click into it and type' : 'HTML'}</span>
+                <div className="seg">
+                  <button type="button" className={`seg__btn ${mode === 'visual' ? 'is-active' : ''}`} onClick={toVisual}>Visual</button>
+                  <button type="button" className={`seg__btn ${mode === 'html' ? 'is-active' : ''}`} onClick={() => setMode('html')}>HTML</button>
+                </div>
+              </div>
+              {mode === 'visual' ? (
+                <>
+                  <div className="email-prev__frame-wrap is-desktop">
+                    <EditableFrame html={form.html} seed={seed} title={`Edit ${form.subject || 'the email'}`} onChange={onVisualChange} />
+                  </div>
+                  <p className="email-mk__editor-hint">Words, prices and dates change here; the layout, images and links stay as they are. Switch to HTML to change those, or to paste a new email.</p>
+                </>
+              ) : (
+                <>
+                  <textarea id="de-html" className="input email-mk__html" value={form.html} onChange={set('html')} placeholder="Paste the email's HTML here. It renders below exactly as it will in the inbox." spellCheck={false} aria-label="HTML" />
+                  <p className="email-mk__editor-hint">Full documents and fragments both work. The preview is sandboxed: no scripts run.</p>
+                  <span className="eyebrow">Preview</span>
+                  <EmailFrame campaign={previewCampaign} live={false} state={state} />
+                </>
+              )}
             </div>
           </div>
           <div className="drawer__foot">
@@ -284,7 +328,7 @@ function DirectEmailsPanel({ emails, recordFor, me, ceo, onPreview, onEdit }) {
                     {canEdit && (
                       <span className="hstack" style={{ justifyContent: 'flex-end' }}>
                         <CopyHtmlButton html={e.html} className="btn btn--sm btn--ghost" />
-                        <button type="button" className="btn btn--sm btn--ghost" onClick={() => onEdit(e)}>Edit</button>
+                        <button type="button" className="btn btn--sm btn--light" onClick={() => onEdit(e)}><Icon name="edit" size={12} /> Edit</button>
                         {e.status === 'sent'
                           ? <button type="button" className="btn btn--sm btn--ghost" onClick={() => unmarkDirectEmailSent(e.id)}>Not sent</button>
                           : <button type="button" className="btn btn--sm btn--light" disabled={rec?.status !== 'approved'} title={rec?.status === 'approved' ? 'It went out from Gmail' : 'Needs a CEO go-ahead first'} onClick={() => markDirectEmailSent(e.id)}>Mark sent</button>}
@@ -590,6 +634,7 @@ function EmailMarketing() {
           campaign={previewNow}
           live={Boolean(live)}
           onClose={() => setPreview(null)}
+          onEdit={!ceo && me && isDirectCampaignId(previewNow.id) ? () => { const d = directs.find((x) => x.id === previewNow.directEmailId); if (d) { setPreview(null); setEditing(d); } } : null}
           panel={<ApprovalBlock campaign={previewNow} record={recordFor(previewNow)} me={me} ceo={ceo} />}
         />
       )}
