@@ -6,21 +6,29 @@
  *
  * Content pillars are chosen on each post (post editor on the calendar), so
  * this page only reports the mix per campaign.
+ *
+ * A campaign can carry Claude artifact links (and any other page). They show
+ * on the card, in the drawer and on the CEO dashboard, so Yash follows the
+ * live artifact rather than a copy. The CEOs open this page read only;
+ * `?open=<campaign id>` opens a campaign's drawer straight away.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Icon from '../../components/pms/Icon/Icon';
 import Panel from '../../components/pms/Panel/Panel';
 import { useAuth } from '../../context/AuthContext';
 import { memberFor } from '../../data/team';
+import { isCeo } from '../../data/roles';
 import { PROPS, STATUSES, STATUS, FORMATS } from '../../data/social';
 import { useSocialPosts } from '../../data/socialStore';
 import {
   useCampaigns, useCampaignSync, addCampaign, updateCampaign, removeCampaign, addKpi, updateKpi, removeKpi, addKeyDate, removeKeyDate, addUpdate, updateUpdate, removeUpdate, todayStr,
+  addCampaignLink, updateCampaignLink, removeCampaignLink, makeLink, linkTitle, LINK_KIND_LABEL,
   campaignPhase, campaignProgress, daysUntil, CAMPAIGN_STATUSES, CAMPAIGN_STATUS, CAMPAIGN_TONES, KPI_PRESETS,
 } from '../../data/campaignStore';
 import { useIdeas, addIdea, toggleIdea, removeIdea, ideaToTask, ideaToPost } from '../../data/ideaStore';
 import { pillarsFor, pillarOf, PILLAR, HOOK_TYPES } from '../../data/pillars';
+import { kindOf } from '../../data/brandLinkStore';
 import { SLOT_TIME } from '../../data/calendarImport.js';
 import { zonedDate, zoneOf, zoneLabel, fmtPostWhen, dateStrIn } from '../../utils/zones';
 import './Campaigns.css';
@@ -107,12 +115,90 @@ function CampaignCard({ c, posts, onOpen }) {
           {c.updates.length > 1 && <span className="muted">+{c.updates.length - 1}</span>}
         </div>
       )}
+      {c.links?.length > 0 && (
+        <div className="cmp__links">
+          {c.links.map((l) => <LinkChip key={l.id} l={l} />)}
+        </div>
+      )}
       <StatusBar posts={posts} />
       <div className="cmp__foot">
         <span className="muted">{posts.length} post{posts.length === 1 ? '' : 's'}{c.keyDates.length ? ` · ${c.keyDates.length} key date${c.keyDates.length === 1 ? '' : 's'}` : ''}</span>
         <Link to={calendarTo(c)} className="btn btn--ghost btn--sm"><Icon name="calendar" size={12} /> Calendar</Link>
       </div>
     </article>
+  );
+}
+
+/* ---------- Links: Claude artifacts and other pages shared with the CEOs ---------- */
+
+const LINK_ICON = { artifact: 'sparkle', pdf: 'file', link: 'link' };
+const fmtStamp = (iso) => (iso ? new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '');
+
+/** A small pill on the card: opens the artifact in a new tab without opening the drawer. */
+export function LinkChip({ l }) {
+  return (
+    <a className={`cmp__link cmp__link--${l.kind}`} href={l.url} target="_blank" rel="noreferrer" title={l.note ? `${l.title} · ${l.note}` : `${LINK_KIND_LABEL[l.kind] ?? 'Link'}: ${l.title}`}>
+      <Icon name={LINK_ICON[l.kind] ?? 'link'} size={11} />
+      <span>{l.title}</span>
+      <Icon name="arrowUpRight" size={10} />
+    </a>
+  );
+}
+
+/** One shared link in the drawer. The note is a line for Yash: what to look at. */
+function LinkRow({ l, readOnly, onNote, onRemove }) {
+  const [note, setNote] = useState(l.note ?? '');
+  useEffect(() => setNote(l.note ?? ''), [l.id, l.note]);
+  return (
+    <li className="clink">
+      <span className={`clink__icon clink__icon--${l.kind}`}><Icon name={LINK_ICON[l.kind] ?? 'link'} size={14} /></span>
+      <div className="clink__main">
+        <a className="clink__title" href={l.url} target="_blank" rel="noreferrer">{l.title}</a>
+        <span className="clink__meta muted">{LINK_KIND_LABEL[l.kind] ?? 'Link'}{l.at ? ` · ${fmtStamp(l.at)}` : ''}{l.by ? ` · ${l.by}` : ''}</span>
+        {readOnly
+          ? (l.note && <span className="clink__note-ro">{l.note}</span>)
+          : <input className="input clink__note" value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => { if (note !== (l.note ?? '')) onNote(note); }} placeholder="One line for Yash: what this shows, what changed" aria-label={`Note on ${l.title}`} />}
+      </div>
+      <div className="hstack clink__tools">
+        <a className="btn btn--sm" href={l.url} target="_blank" rel="noreferrer"><Icon name="arrowUpRight" size={12} /> Open</a>
+        {!readOnly && <button type="button" className="btn btn--ghost btn--sm" onClick={onRemove} aria-label={`Remove ${l.title}`}><Icon name="x" size={12} /></button>}
+      </div>
+    </li>
+  );
+}
+
+/** The drawer section: paste a Claude artifact link (or any page), it shows for Yash. */
+function LinksSection({ links, readOnly, onAdd, onNote, onRemove }) {
+  const [form, setForm] = useState({ url: '', title: '', note: '' });
+  const url = form.url.trim();
+  const valid = /^https?:\/\//i.test(url);
+  const kind = valid ? kindOf(url) : null;
+  const dup = valid && links.some((l) => l.url === url);
+  const submit = (e) => {
+    e.preventDefault();
+    if (!valid) return;
+    if (onAdd(form)) setForm({ url: '', title: '', note: '' });
+  };
+  return (
+    <section>
+      <div className="spread" style={{ marginBottom: '0.4rem' }}>
+        <span className="eyebrow">Claude artifacts &amp; links <span className="muted" style={{ fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>· shared with Yash and Khush</span></span>
+        <span className="muted" style={{ fontSize: '0.68rem' }}>{links.length ? `${links.length} link${links.length === 1 ? '' : 's'}` : readOnly ? '' : 'The artifact updates in place; link it once'}</span>
+      </div>
+      {links.length > 0 && <ul className="clinks">{links.map((l) => <LinkRow key={l.id} l={l} readOnly={readOnly} onNote={(n) => onNote(l.id, n)} onRemove={() => onRemove(l.id)} />)}</ul>}
+      {links.length === 0 && readOnly && <div className="empty" style={{ padding: '0.5rem 0' }}>Sean has not linked an artifact to this campaign yet.</div>}
+      {!readOnly && (
+        <form className="clink-form" onSubmit={submit}>
+          <input className="input clink-form__url" value={form.url} onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))} placeholder="https://claude.ai/public/artifacts/… or any link" aria-label="Link" autoComplete="off" />
+          <input className="input" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder={valid ? linkTitle(url) : 'Title, e.g. Ski season tracker'} aria-label="Title" />
+          <input className="input clink-form__note" value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} placeholder="One line for Yash (optional)" aria-label="Note" />
+          <span className="hstack" style={{ gap: '0.4rem' }}>
+            {kind && <span className={`chip chip--${kind === 'artifact' ? 'lilac' : kind === 'pdf' ? 'coral' : 'blue'}`}>{dup ? 'Already linked' : LINK_KIND_LABEL[kind]}</span>}
+            <button type="submit" className="btn btn--sm" disabled={!valid || dup}><Icon name="plus" size={12} strokeWidth={2.6} /> Link</button>
+          </span>
+        </form>
+      )}
+    </section>
   );
 }
 
@@ -185,9 +271,9 @@ function KpiRow({ k, onChange, onRemove }) {
 
 const tmpId = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-function CampaignDrawer({ campaign, home, posts, pillars, me, onClose }) {
+function CampaignDrawer({ campaign, home, posts, pillars, me, readOnly = false, onClose }) {
   const isNew = !campaign;
-  const [draft, setDraft] = useState(() => ({ name: '', objective: '', start: '', end: '', status: 'planning', tone: CAMPAIGN_TONES[0], budget: null, notes: '', kpis: [], keyDates: [], updates: [] }));
+  const [draft, setDraft] = useState(() => ({ name: '', objective: '', start: '', end: '', status: 'planning', tone: CAMPAIGN_TONES[0], budget: null, notes: '', kpis: [], keyDates: [], updates: [], links: [] }));
   const c = campaign ?? draft;
   const [kd, setKd] = useState({ label: '', date: '' });
   const [up, setUp] = useState({ text: '', date: todayStr() });
@@ -231,6 +317,15 @@ function CampaignDrawer({ campaign, home, posts, pillars, me, onClose }) {
   };
   const upEdit = (id, patch) => (isNew ? setDraft((d) => ({ ...d, updates: (d.updates ?? []).map((u) => (u.id === id ? { ...u, ...patch } : u)) })) : updateUpdate(campaign.id, id, patch));
   const upRemove = (id) => (isNew ? setDraft((d) => ({ ...d, updates: (d.updates ?? []).filter((u) => u.id !== id) })) : removeUpdate(campaign.id, id));
+  const linkAdd = (form) => {
+    const entry = makeLink({ ...form, by: me?.name ?? null });
+    if (!entry) return false;
+    if (isNew) setDraft((d) => ({ ...d, links: [...d.links.filter((l) => l.url !== entry.url), entry] }));
+    else addCampaignLink(campaign.id, { ...form, member: me });
+    return true;
+  };
+  const linkNote = (id, note) => (isNew ? setDraft((d) => ({ ...d, links: d.links.map((l) => (l.id === id ? { ...l, note } : l)) })) : updateCampaignLink(campaign.id, id, { note }));
+  const linkRemove = (id) => (isNew ? setDraft((d) => ({ ...d, links: d.links.filter((l) => l.id !== id) })) : removeCampaignLink(campaign.id, id));
   const create = () => {
     const made = addCampaign({ ...draft, property: home, start: draft.start || null, end: draft.end || null, createdBy: me?.id ?? null });
     if (made) onClose(made.id);
@@ -253,7 +348,8 @@ function CampaignDrawer({ campaign, home, posts, pillars, me, onClose }) {
           <button type="button" className="btn btn--icon btn--light" aria-label="Close" onClick={() => onClose()}><Icon name="x" size={16} /></button>
         </div>
 
-        <div className="drawer__body">
+        <fieldset className={`drawer__body cdrawer__body ${readOnly ? 'is-readonly' : ''}`} disabled={readOnly}>
+          {readOnly && <p className="cdrawer__ro-note muted"><Icon name="shield" size={12} /> Sean&apos;s campaign record, read only. Open the linked artifacts for the live picture.</p>}
           <label className="field">
             <span className="field__label">Goal <span className="muted">· one sentence, what this push is for</span></span>
             <textarea className="input" rows={2} value={c.objective} onChange={set('objective')} placeholder="Fill Christmas week and the January ski weekends with direct bookings from Boston groups." />
@@ -267,14 +363,18 @@ function CampaignDrawer({ campaign, home, posts, pillars, me, onClose }) {
             </label>
             <label className="field"><span className="field__label">Budget <span className="muted">· optional</span></span><input className="input" type="number" min="0" step="any" value={c.budget ?? ''} onChange={(e) => patch({ budget: num(e.target.value) })} placeholder="$" /></label>
           </div>
-          <div className="field">
+          {!readOnly && <div className="field">
             <span className="field__label">Colour</span>
             <div className="cmp__tones">{CAMPAIGN_TONES.map((t) => <button type="button" key={t} className={`cmp__tone cmp__tone--${t} ${c.tone === t ? 'is-on' : ''}`} onClick={() => patch({ tone: t })} aria-label={t} />)}</div>
-          </div>
+          </div>}
+
+          <LinksSection links={c.links ?? []} readOnly={readOnly} onAdd={linkAdd} onNote={linkNote} onRemove={linkRemove} />
 
           <section>
             <div className="eyebrow" style={{ marginBottom: '0.4rem' }}>KPIs</div>
-            <KpiRows kpis={c.kpis} onAdd={kpiAdd} onChange={kpiChange} onRemove={kpiRemove} />
+            {readOnly
+              ? (c.kpis.length ? <div className="cdrawer__auto">{c.kpis.map((k) => <KpiTile key={k.id} k={k} />)}</div> : <div className="muted" style={{ fontSize: '0.78rem' }}>No KPIs set yet.</div>)
+              : <KpiRows kpis={c.kpis} onAdd={kpiAdd} onChange={kpiChange} onRemove={kpiRemove} />}
             {!isNew && (
               <div className="cdrawer__auto">
                 {autoKpis(posts).map((k) => <KpiTile key={k.id} k={k} />)}
@@ -295,11 +395,11 @@ function CampaignDrawer({ campaign, home, posts, pillars, me, onClose }) {
               <span className="eyebrow">Progress &amp; updates</span>
               <span className="muted" style={{ fontSize: '0.68rem' }}>{(c.updates ?? []).length ? `${c.updates.length} entr${c.updates.length === 1 ? 'y' : 'ies'} · newest first` : 'What got done, and when'}</span>
             </div>
-            <form className="cmp__upform" onSubmit={upAdd}>
+            {!readOnly && <form className="cmp__upform" onSubmit={upAdd}>
               <input className="input" type="date" value={up.date} onChange={(e) => setUp((x) => ({ ...x, date: e.target.value }))} aria-label="Update date" />
               <input className="input" value={up.text} onChange={(e) => setUp((x) => ({ ...x, text: e.target.value }))} placeholder="Today: sent the retargeting follow-up to past guests…" aria-label="Update" />
               <button type="submit" className="btn btn--sm" disabled={!up.text.trim()}><Icon name="plus" size={12} strokeWidth={2.6} /> Log</button>
-            </form>
+            </form>}
             {(c.updates ?? []).length > 0 && (
               <ol className="cmp__log">
                 {c.updates.map((u) => <UpdateRow key={u.id} u={u} onEdit={(p) => upEdit(u.id, p)} onRemove={() => upRemove(u.id)} />)}
@@ -318,11 +418,11 @@ function CampaignDrawer({ campaign, home, posts, pillars, me, onClose }) {
                 </li>
               ))}
             </ul>
-            <form className="cmp__kd" onSubmit={keyAdd}>
+            {!readOnly && <form className="cmp__kd" onSubmit={keyAdd}>
               <input className="input" type="date" value={kd.date} onChange={(e) => setKd((x) => ({ ...x, date: e.target.value }))} aria-label="Key date" />
               <input className="input" value={kd.label} onChange={(e) => setKd((x) => ({ ...x, label: e.target.value }))} placeholder="Christmas week opens, MLK weekend, last call…" aria-label="Key date label" />
               <button type="submit" className="btn btn--light btn--sm" disabled={!kd.label.trim() || !kd.date}>Add</button>
-            </form>
+            </form>}
           </section>
 
           {!isNew && (
@@ -336,13 +436,18 @@ function CampaignDrawer({ campaign, home, posts, pillars, me, onClose }) {
             <span className="field__label">Notes</span>
             <textarea className="input" rows={4} value={c.notes} onChange={set('notes')} placeholder="Offer, hashtags, the hook bank to pull from, what to avoid…" />
           </label>
-        </div>
+        </fieldset>
 
         <div className="drawer__foot">
           {isNew ? (
             <>
               <button type="button" className="btn btn--light" onClick={() => onClose()}>Cancel</button>
               <button type="button" className="btn" onClick={create} disabled={!draft.name.trim()}><Icon name="plus" size={13} strokeWidth={2.6} /> Create campaign</button>
+            </>
+          ) : readOnly ? (
+            <>
+              <span className="muted" style={{ fontSize: '0.7rem', alignSelf: 'center', marginRight: 'auto' }}>Read only · Sean keeps this up to date</span>
+              <button type="button" className="btn" onClick={() => onClose()}>Close</button>
             </>
           ) : (
             <>
@@ -492,7 +597,17 @@ export default function Campaigns() {
   const sync = useCampaignSync();
   const [home, setHome] = useState(() => { try { return HOMES.includes(localStorage.getItem('nirvana:cmp-home')) ? localStorage.getItem('nirvana:cmp-home') : 'a22'; } catch { return 'a22'; } });
   const pickHome = (id) => { setHome(id); try { localStorage.setItem('nirvana:cmp-home', id); } catch { /* private mode */ } };
-  const [open, setOpen] = useState(null); // campaign id, or 'new'
+  const readOnly = isCeo(user);
+  const [params, setParams] = useSearchParams();
+  const [open, setOpen] = useState(() => params.get('open') || null); // campaign id, or 'new'
+
+  // `?open=<id>` (from the CEO dashboard or chat) opens that campaign and switches to its home.
+  const wanted = params.get('open');
+  useEffect(() => {
+    if (!wanted) return;
+    const c = campaigns.find((x) => x.id === wanted);
+    if (c) { if ((c.property ?? 'a22') !== home) pickHome(c.property ?? 'a22'); setOpen(c.id); }
+  }, [wanted, campaigns]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pillars = pillarsFor(home);
   const scoped = useMemo(() => posts.filter((p) => p.property.id === home), [posts, home]);
@@ -505,21 +620,24 @@ export default function Campaigns() {
   const monthPosts = scoped.filter((p) => monthKey(p.start) === monthNow).length;
   const ideasOpen = useIdeas().filter((i) => i.channel === 'social' && (i.property ?? 'a22') === home && i.status === 'open').length;
   const openCampaign = open && open !== 'new' ? here.find((c) => c.id === open) ?? null : null;
-  const close = (nextId) => setOpen(typeof nextId === 'string' ? nextId : null);
+  const close = (nextId) => { setOpen(typeof nextId === 'string' ? nextId : null); if (params.has('open')) setParams((p) => { p.delete('open'); return p; }, { replace: true }); };
+  const linked = here.reduce((n, c) => n + (c.links?.length ?? 0), 0);
 
   return (
     <div className="page campaigns">
       <div className="page-head">
         <div>
           <h1 className="page-head__title">Campaigns {sync.status === 'error' && <span className="chip chip--coral" title={sync.note}>Local copy</span>}</h1>
-          <p className="page-head__lede">Every push {PROPS[home].name} is working towards: the goal, the dates, the KPIs and how many posts are already on the calendar. Content pillars are picked on each post in the calendar.</p>
+          <p className="page-head__lede">{readOnly
+            ? <>Every push {PROPS[home].name} is working towards, as Sean keeps it: goal, dates, KPIs, progress log and the posts on the calendar. Claude artifacts he links open live, so the newest version is always what you see.</>
+            : <>Every push {PROPS[home].name} is working towards: the goal, the dates, the KPIs and how many posts are already on the calendar. Content pillars are picked on each post in the calendar. Link a Claude artifact to a campaign and Yash sees it here and on his dashboard.</>}</p>
         </div>
         <div className="page-head__tools">
           <div className="seg seg--white">
             {HOMES.map((h) => <button type="button" key={h} className={`seg__btn ${home === h ? 'is-active' : ''}`} onClick={() => { pickHome(h); setOpen(null); }}>{PROPS[h].short}</button>)}
           </div>
           <Link to={`/pms/social?home=${home}`} className="btn btn--light btn--sm"><Icon name="calendar" size={13} /> Content calendar</Link>
-          <button type="button" className="btn btn--sm" onClick={() => setOpen('new')}><Icon name="plus" size={13} strokeWidth={2.6} /> New campaign</button>
+          {!readOnly && <button type="button" className="btn btn--sm" onClick={() => setOpen('new')}><Icon name="plus" size={13} strokeWidth={2.6} /> New campaign</button>}
         </div>
       </div>
 
@@ -527,10 +645,12 @@ export default function Campaigns() {
         <div className="stat"><span className="stat__label">Live</span><span className="stat__value tabular">{phases.live ?? 0}</span></div>
         <div className="stat"><span className="stat__label">Planning</span><span className="stat__value tabular">{phases.planning ?? 0}</span></div>
         <div className="stat"><span className="stat__label">Posts this month</span><span className="stat__value tabular">{monthPosts}</span></div>
-        <div className="stat"><span className="stat__label">Ideas waiting</span><span className="stat__value tabular">{ideasOpen}</span></div>
+        {readOnly
+          ? <div className="stat"><span className="stat__label">Artifacts linked</span><span className="stat__value tabular">{linked}</span></div>
+          : <div className="stat"><span className="stat__label">Ideas waiting</span><span className="stat__value tabular">{ideasOpen}</span></div>}
       </div>
 
-      {suggestions.length > 0 && (
+      {!readOnly && suggestions.length > 0 && (
         <div className="cmp-suggest">
           <span className="muted">On the calendar but not set up as a campaign yet:</span>
           {suggestions.map((n) => <button type="button" key={n} className="chip chip--yellow" onClick={() => { const c = addCampaign({ name: n, property: home, createdBy: me?.id ?? null }); if (c) setOpen(c.id); }}>+ {n} <span className="tabular">({scoped.filter((p) => p.campaign === n).length})</span></button>)}
@@ -539,17 +659,20 @@ export default function Campaigns() {
 
       <div className="cmp-grid">
         {here.map((c) => <CampaignCard key={c.id} c={c} posts={postsOf(c)} onOpen={setOpen} />)}
-        <button type="button" className="cmp cmp--new" onClick={() => setOpen('new')}>
-          <Icon name="plus" size={22} strokeWidth={2.2} />
-          <span>New campaign</span>
-          <span className="muted">Goal, dates, KPIs, key dates</span>
-        </button>
+        {!readOnly && (
+          <button type="button" className="cmp cmp--new" onClick={() => setOpen('new')}>
+            <Icon name="plus" size={22} strokeWidth={2.2} />
+            <span>New campaign</span>
+            <span className="muted">Goal, dates, KPIs, key dates</span>
+          </button>
+        )}
+        {readOnly && here.length === 0 && <div className="empty" style={{ gridColumn: '1 / -1' }}>Sean has not set up a campaign for {PROPS[home].name} yet.</div>}
       </div>
 
-      <IdeaDump home={home} campaigns={here} pillars={pillars} me={me} posts={posts} />
+      {!readOnly && <IdeaDump home={home} campaigns={here} pillars={pillars} me={me} posts={posts} />}
 
-      {open && (open === 'new' || openCampaign) && (
-        <CampaignDrawer key={open} campaign={openCampaign} home={home} posts={openCampaign ? postsOf(openCampaign) : []} pillars={pillars} me={me} onClose={close} />
+      {open && ((open === 'new' && !readOnly) || openCampaign) && (
+        <CampaignDrawer key={open} campaign={openCampaign} home={home} posts={openCampaign ? postsOf(openCampaign) : []} pillars={pillars} me={me} readOnly={readOnly} onClose={close} />
       )}
     </div>
   );

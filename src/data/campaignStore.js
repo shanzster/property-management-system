@@ -7,11 +7,14 @@
  *
  * A campaign carries its goal (one sentence), dates, a colour, KPIs
  * ({ id, label, target, actual, unit }) that Sean updates by hand, key dates,
- * a dated progress log (`updates`: "Dec 5 · sent the retargeting follow-up")
- * and notes. Phase (planning / live / done) follows the dates unless marked
- * done.
+ * a dated progress log (`updates`: "Dec 5 · sent the retargeting follow-up"),
+ * `links` (Claude artifacts and other pages Sean shares so Yash can follow
+ * the campaign: { id, title, url, kind, note, by, at }) and notes. Phase
+ * (planning / live / done) follows the dates unless marked done.
  */
 import { createStore, newId } from './store';
+import { postSystem } from './chatStore';
+import { kindOf } from './brandLinkStore';
 
 export const CAMPAIGN_STATUSES = [
   { id: 'planning', label: 'Planning', tone: 'yellow' },
@@ -32,7 +35,7 @@ export const KPI_PRESETS = [
 ];
 
 const toISO = (d) => (d instanceof Date ? d.toISOString() : d ?? null);
-const serialize = (c) => ({ ...c, createdAt: toISO(c.createdAt), keyDates: c.keyDates ?? [], kpis: c.kpis ?? [], updates: c.updates ?? [] });
+const serialize = (c) => ({ ...c, createdAt: toISO(c.createdAt), keyDates: c.keyDates ?? [], kpis: c.kpis ?? [], updates: c.updates ?? [], links: c.links ?? [] });
 const newestFirst = (a, b) => b.date.localeCompare(a.date) || (b.at ?? '').localeCompare(a.at ?? '');
 const hydrate = (c) => ({
   ...c,
@@ -47,6 +50,7 @@ const hydrate = (c) => ({
   keyDates: c.keyDates ?? [],
   updates: (c.updates ?? []).map((u) => ({ ...u, by: u.by ?? null, at: u.at ?? null })).sort(newestFirst),
   kpis: (c.kpis ?? []).map((k) => ({ ...k, target: k.target ?? null, actual: k.actual ?? 0, unit: k.unit ?? '' })),
+  links: (c.links ?? []).map((l) => ({ ...l, kind: l.kind ?? kindOf(l.url), note: l.note ?? '', by: l.by ?? null, at: l.at ?? null })),
   createdAt: c.createdAt ? new Date(c.createdAt) : null,
 });
 /** Live first, then by start date, then name. */
@@ -58,7 +62,7 @@ export const campaigns = createStore({ col: 'campaigns', key: 'nirvana:campaigns
 export const useCampaigns = campaigns.use;
 export const useCampaignSync = campaigns.useSync;
 
-export function addCampaign({ name, property = 'a22', tone, objective = '', start = null, end = null, status = 'planning', notes = '', budget = null, kpis = [], keyDates = [], updates = [], createdBy = null }) {
+export function addCampaign({ name, property = 'a22', tone, objective = '', start = null, end = null, status = 'planning', notes = '', budget = null, kpis = [], keyDates = [], updates = [], links = [], createdBy = null }) {
   const n = (name ?? '').trim();
   if (!n) return null;
   const used = campaigns.get().map((c) => c.tone);
@@ -66,7 +70,7 @@ export function addCampaign({ name, property = 'a22', tone, objective = '', star
   return campaigns.set({
     id: newId('cmp'), name: n, property, tone: pick, objective, start, end, status, notes, budget,
     kpis: kpis.map((k) => ({ id: newId('kpi'), label: k.label, target: k.target ?? null, actual: k.actual ?? 0, unit: k.unit ?? '' })),
-    keyDates, updates: [...updates].sort(newestFirst), createdBy, createdAt: new Date(),
+    keyDates, updates: [...updates].sort(newestFirst), links: links.map((l) => makeLink(l)).filter(Boolean), createdBy, createdAt: new Date(),
   });
 }
 
@@ -106,6 +110,39 @@ export function updateUpdate(id, updateId, patch) {
 }
 export function removeUpdate(id, updateId) {
   return campaigns.update(id, (c) => ({ updates: (c.updates ?? []).filter((u) => u.id !== updateId) }));
+}
+
+/* ---------- Links: Claude artifacts and other pages shared with the CEOs ---------- */
+
+const isUrl = (u) => /^https?:\/\//i.test(u);
+/** A sensible title when Sean pastes only the URL. */
+export const linkTitle = (url) => (kindOf(url) === 'artifact' ? 'Claude artifact' : url.replace(/^https?:\/\//, '').split(/[/?#]/)[0] || 'Link');
+export const LINK_KIND_LABEL = { artifact: 'Claude artifact', pdf: 'PDF', link: 'Link' };
+
+/** Validated link entry, or null when the URL is not one. */
+export function makeLink({ title, url, note = '', by = null, at = null, id = null }) {
+  const u = (url ?? '').trim();
+  if (!isUrl(u)) return null;
+  return { id: id ?? newId('lk'), title: (title ?? '').trim() || linkTitle(u), url: u, kind: kindOf(u), note: (note ?? '').trim(), by, at: at ?? new Date().toISOString() };
+}
+
+/**
+ * Attach a Claude artifact (or any link) to a campaign. Yash sees it on the campaign card, in the
+ * drawer and on his dashboard; the artifact's own page is where the updates live, so one link is
+ * enough however often Sean republishes it. A line goes to #marketing so the CEOs notice.
+ */
+export function addCampaignLink(id, { title, url, note = '', member = null }) {
+  const entry = makeLink({ title, url, note, by: member?.name ?? null });
+  if (!entry) return null;
+  const c = campaigns.update(id, (cur) => ({ links: [...(cur.links ?? []).filter((l) => l.url !== entry.url), entry] }));
+  if (c && member) postSystem('marketing', `${member.name} linked ${entry.kind === 'artifact' ? 'a Claude artifact' : 'a page'} to ${c.name}: “${entry.title}” ${entry.url}`, member, { kind: 'system', meta: { campaignId: c.id, linkId: entry.id } });
+  return entry;
+}
+export function updateCampaignLink(id, linkId, patch) {
+  return campaigns.update(id, (c) => ({ links: (c.links ?? []).map((l) => (l.id === linkId ? { ...l, ...patch, ...(patch.url ? { kind: kindOf(patch.url) } : {}) } : l)) }));
+}
+export function removeCampaignLink(id, linkId) {
+  return campaigns.update(id, (c) => ({ links: (c.links ?? []).filter((l) => l.id !== linkId) }));
 }
 
 export const todayStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

@@ -202,7 +202,7 @@ function Messages({ list, me, onDelete }) {
             ) : m.kind === 'summary' ? (
               <SummaryCard m={m} />
             ) : m.kind === 'system' ? (
-              <div className="chat-sys"><Icon name="sparkle" size={11} /> <span>{m.text}</span> <span className="chat-sys__time">{fmtTime12(m.at)}</span></div>
+              <div className="chat-sys"><Icon name="sparkle" size={11} /> <span><Rich text={m.text} me={me} /></span> <span className="chat-sys__time">{fmtTime12(m.at)}</span></div>
             ) : (
               <div className={`chat-msg ${grouped ? 'is-grouped' : ''} ${toMe ? 'is-mention' : ''}`}>
                 <div className="chat-msg__gutter">

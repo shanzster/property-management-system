@@ -79,8 +79,9 @@ export const NAV_BY_ROLE = {
   ceo: [
     { group: 'Today', items: [ITEMS.dashboard, ITEMS.approvals, { ...ITEMS.social, label: 'Content calendar' }, ITEMS.chat] },
     { group: 'Business', items: [ITEMS.finance, ITEMS.bookings, ITEMS.timesheets] },
-    // Everything measurable that Sean reports on, read only for the CEOs.
-    { group: 'Monitor', items: [ITEMS.reports, ITEMS.analytics, { ...ITEMS.email, count: null, tone: null }, ITEMS.ads] },
+    // Everything measurable that Sean reports on, read only for the CEOs. Campaigns carry the Claude
+    // artifacts Sean links, so Yash follows a push from here (2026-12-11).
+    { group: 'Monitor', items: [ITEMS.reports, ITEMS.campaigns, ITEMS.analytics, { ...ITEMS.email, count: null, tone: null }, ITEMS.ads] },
     { group: 'Tools', items: [ITEMS.notebook, ITEMS.brain, ITEMS.library, ITEMS.settings] },
   ],
 };

@@ -117,3 +117,8 @@
 @media (max-width: 860px) {
   .dash-stats, .dash-split, .dash-props { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* CEO home: campaigns with the Claude artifacts Sean linked (chips reuse .cmp__link from Campaigns.css). */
+.dash-cmp { display: flex; flex-direction: column; gap: 0.35rem; }
+.dash-cmp__links { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0 0.8rem 0.2rem 3.6rem; }
+@media (max-width: 720px) { .dash-cmp__links { padding-left: 0.8rem; } }

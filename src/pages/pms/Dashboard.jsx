@@ -12,6 +12,8 @@ import { PROPERTIES } from '../../data/pms';
 import { PROPS } from '../../data/ops';
 import { KINDS } from '../../data/schedule';
 import { useSocialPosts, awaitingApproval } from '../../data/socialStore';
+import { useCampaigns, campaignPhase, daysUntil, CAMPAIGN_STATUS } from '../../data/campaignStore';
+import { LinkChip } from './Campaigns';
 import { useEmailApprovals, awaitingEmailApproval } from '../../data/emailApprovalStore';
 import { useIncidents, openIncidents } from '../../data/incidentStore';
 import { useScheduleEvents } from '../../data/scheduleEvents';
@@ -179,6 +181,50 @@ function ApprovalsList({ waiting }) {
   );
 }
 
+/* ---------- Campaigns: Sean's pushes, with the Claude artifacts he linked ---------- */
+
+const fmtDay = (iso) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '');
+const campaignWhen = (c) => {
+  const phase = campaignPhase(c);
+  if (phase === 'live' && c.end) { const n = daysUntil(c.end); return n === 0 ? 'last day' : `${n} day${n === 1 ? '' : 's'} left`; }
+  if (phase === 'planning' && c.start) { const n = daysUntil(c.start); return `starts ${fmtDay(c.start)}${n > 0 ? ` · in ${n} day${n === 1 ? '' : 's'}` : ''}`; }
+  return c.end ? `ended ${fmtDay(c.end)}` : 'no dates';
+};
+
+/** Live and upcoming campaigns, newest update first in each, with the artifacts Sean linked. Read only: everything opens on the Campaigns page. */
+function CampaignsList({ campaigns }) {
+  const shown = campaigns.filter((c) => campaignPhase(c) !== 'done');
+  return (
+    <div>
+      <div className="section-head">
+        <h2>Campaigns</h2>
+        <Link to="/pms/campaigns" className="link" style={{ fontSize: '0.76rem' }}>All campaigns</Link>
+      </div>
+      <ul className="rows dash-cmps">
+        {shown.slice(0, 5).map((c) => {
+          const st = CAMPAIGN_STATUS[campaignPhase(c)];
+          const latest = c.updates?.[0];
+          return (
+            <li key={c.id} className="dash-cmp">
+              <Link to={`/pms/campaigns?open=${encodeURIComponent(c.id)}`} className="row">
+                <span className={`row__icon row__icon--${c.tone === 'lilac' ? 'blue' : c.tone}`}><Icon name="flag" size={16} /></span>
+                <span className="row__main">
+                  <span className="row__title">{c.name} <span className="muted" style={{ fontWeight: 400 }}>· {PROPERTIES.find((h) => h.id === c.property)?.name ?? 'Nirvana Stays'}</span></span>
+                  <span className="row__meta">{latest ? `${fmtDay(latest.date)} · ${latest.text}` : c.objective || 'No update logged yet'}</span>
+                </span>
+                <span className="row__side"><span className={`chip ${st?.tone ? `chip--${st.tone}` : 'chip--white'}`}>{st?.label} · {campaignWhen(c)}</span></span>
+              </Link>
+              {c.links?.length > 0 && <div className="dash-cmp__links">{c.links.map((l) => <LinkChip key={l.id} l={l} />)}</div>}
+            </li>
+          );
+        })}
+        {shown.length > 5 && <li className="empty">{shown.length - 5} more on the Campaigns page.</li>}
+        {shown.length === 0 && <li className="empty">No live or upcoming campaign. Sean sets them up on the Campaigns page.</li>}
+      </ul>
+    </div>
+  );
+}
+
 /* ---------- Properties strip + incidents ---------- */
 
 function PropertyStrip({ homes }) {
@@ -303,6 +349,7 @@ function Dashboard() {
 
 function CeoHome({ user }) {
   const waiting = useWaiting();
+  const campaigns = useCampaigns();
   const h = useHospitable();
   const homesLive = useHomesLive();
   const events = useScheduleEvents();
@@ -350,6 +397,8 @@ function CeoHome({ user }) {
         <ReportHighlights tone="white" />
 
         <ApprovalsList waiting={waiting} />
+
+        <CampaignsList campaigns={campaigns} />
 
         <PropertyStrip homes={homesLive.homes} />
 
