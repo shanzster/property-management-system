@@ -163,7 +163,7 @@ export async function handle(req, res) {
     if (req.url.startsWith('/api/publish/status')) { await publishDue().catch(() => {}); await notifyDue().catch(() => {}); }
     if (req.url.startsWith('/api/chat/digest/status')) await digestIfDue().catch(() => {});
   }
-  if (req.method === 'GET' && req.url === '/api/health') return json(res, 200, { ok: true, model: MODEL, media: mediaEnabled, publishers: publisherStatus(), hospitable: hospitableEnabled, klaviyo: klaviyoEnabled, meta: metaEnabled, google: { enabled: googleEnabled, searchConsole: searchConsoleEnabled, ga4: ga4Enabled }, sop: sopEnabled });
+  if (req.method === 'GET' && req.url === '/api/health') return json(res, 200, { ok: true, commit: (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7) || null, model: MODEL, media: mediaEnabled, publishers: publisherStatus(), hospitable: hospitableEnabled, klaviyo: klaviyoEnabled, meta: metaEnabled, google: { enabled: googleEnabled, searchConsole: searchConsoleEnabled, ga4: ga4Enabled }, sop: sopEnabled });
   if (req.method === 'GET' && req.url === '/api/agents') {
     // Every background worker's state in one call, for the office view.
     const safe = (fn) => { try { return fn(); } catch (err) { return { error: err.message }; } };
