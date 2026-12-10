@@ -49,6 +49,7 @@ const serialize = (p) => clean({
   comments: (p.comments ?? []).map((c) => ({ ...c, at: iso(c.at) })),
   approval: p.approval ? { ...p.approval, at: iso(p.approval.at) } : null,
   publishedAt: iso(p.publishedAt),
+  failedAt: iso(p.failedAt),
   reviewAt: iso(p.reviewAt),
   permalink: p.permalink ?? null,
 });
@@ -62,6 +63,7 @@ const hydrate = (p) => ({
   comments: (p.comments ?? []).map((c) => ({ ...c, at: new Date(c.at) })),
   approval: p.approval ? { ...p.approval, at: new Date(p.approval.at) } : null,
   publishedAt: date(p.publishedAt),
+  failedAt: date(p.failedAt),
   reviewAt: date(p.reviewAt),
   permalink: p.permalink ?? null,
   checks: p.checks ?? {},

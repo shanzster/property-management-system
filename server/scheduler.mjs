@@ -48,6 +48,7 @@ export async function publishOne(post) {
       ...(result.ids ? { storyIds: result.ids } : {}),
       permalink: result.permalink ?? null,
       error: null,
+      failedAt: null,
       attempts,
       log: logLine(post, `Published to ${post.platform}${result.count > 1 ? ` as ${result.count} stories in sequence` : ''}${result.permalink ? ` ${result.permalink}` : ''}`),
     };
@@ -57,6 +58,7 @@ export async function publishOne(post) {
     return {
       status: retry ? 'scheduled' : 'failed',
       error: err.message,
+      failedAt: new Date().toISOString(),
       ...(Array.isArray(err.partial) && err.partial.length ? { storyIds: err.partial, permalink: post.permalink ?? null } : {}),
       attempts,
       log: logLine(post, `${retry ? 'Retrying after' : 'Failed:'} ${err.message}`),

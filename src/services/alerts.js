@@ -353,7 +353,8 @@ export function useAlertWatcher(me, navigate, publishers = {}) {
       } else if (p.status === 'published' && p.publishedAt && p.publishedAt.getTime() > since.current && stage !== 'published') {
         told.current.set(p.id, 'published');
         show(`Posted on ${platformLabel(p)}`, `“${p.title}” is live.`, p.permalink || to, navigate, `post-${p.id}`);
-      } else if (p.status === 'failed' && stage !== 'failed' && (start > since.current - HEADS_UP_MS)) {
+      // A failure is alerted once, when it happens; reopening the tab later does not ring it again (failedAt since 2026-12-11; older failures fall back to the post's time).
+      } else if (p.status === 'failed' && stage !== 'failed' && (p.failedAt ? p.failedAt.getTime() > since.current : start > since.current - HEADS_UP_MS)) {
         told.current.set(p.id, 'failed');
         show(`${platformLabel(p)} post failed`, p.error ? p.error.slice(0, 160) : `“${p.title}” did not go out. Open it to see why.`, to, navigate, `post-${p.id}`);
       }
