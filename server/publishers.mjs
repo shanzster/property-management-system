@@ -91,14 +91,22 @@ async function pageToken(page, userToken) {
   return pageTokens.get(key);
 }
 
-/** Poll a media container until the platform has finished processing it. */
-async function waitForContainer(url, token, statusField) {
+/**
+ * Poll a media container until the platform has finished processing it.
+ * The two APIs name things differently: an Instagram container has
+ * `status_code` (FINISHED / IN_PROGRESS / ERROR / EXPIRED / PUBLISHED) and a
+ * readable `status`; a Threads container has `status` and `error_message`.
+ * Asking Instagram for `error_message` is a (#100) nonexisting field error on
+ * every poll, which is what every Instagram publish failed with before 2026-12-11.
+ */
+async function waitForContainer(url, token, statusField, messageField) {
   const started = Date.now();
+  const fields = messageField && messageField !== statusField ? `${statusField},${messageField}` : statusField;
   for (;;) {
-    const data = await graph(url, { fields: `${statusField},error_message`, access_token: token }, 'GET');
+    const data = await graph(url, { fields, access_token: token }, 'GET');
     const status = data[statusField];
     if (status === 'FINISHED' || status === 'PUBLISHED') return;
-    if (status === 'ERROR' || status === 'EXPIRED') throw new Error(data.error_message || `Media container ${status.toLowerCase()}.`);
+    if (status === 'ERROR' || status === 'EXPIRED') throw new Error((messageField && data[messageField]) || `Media container ${status.toLowerCase()}.`);
     if (Date.now() - started > CONTAINER_WAIT_MS) throw new Error('Timed out waiting for the platform to process the media.');
     await sleep(5000);
   }
@@ -145,7 +153,7 @@ export async function publishThreads(post) {
     container = await graph(`${THREADS}/${user}/threads`, { media_type: 'CAROUSEL', children: children.join(','), text: body, access_token: token });
   }
 
-  await waitForContainer(`${THREADS}/${container.id}`, token, 'status');
+  await waitForContainer(`${THREADS}/${container.id}`, token, 'status', 'error_message');
   const published = await graph(`${THREADS}/${user}/threads_publish`, { creation_id: container.id, access_token: token });
   const info = await graph(`${THREADS}/${published.id}`, { fields: 'permalink', access_token: token }, 'GET').catch(() => ({}));
   return { id: published.id, permalink: info.permalink ?? null };
@@ -173,7 +181,7 @@ export async function publishInstagram(post) {
       const kind = mediaKind(frames[i].url);
       try {
         const c = await graph(`${GRAPH}/${user}/media`, { media_type: 'STORIES', [kind === 'video' ? 'video_url' : 'image_url']: instagramUrl(frames[i]), access_token: token });
-        await waitForContainer(`${GRAPH}/${c.id}`, token, 'status_code');
+        await waitForContainer(`${GRAPH}/${c.id}`, token, 'status_code', 'status');
         const pub = await graph(`${GRAPH}/${user}/media_publish`, { creation_id: c.id, access_token: token });
         ids.push(pub.id);
         if (!permalink) {
@@ -198,7 +206,7 @@ export async function publishInstagram(post) {
         is_carousel_item: 'true',
         access_token: token,
       });
-      await waitForContainer(`${GRAPH}/${item.id}`, token, 'status_code');
+      await waitForContainer(`${GRAPH}/${item.id}`, token, 'status_code', 'status');
       children.push(item.id);
     }
     container = await graph(`${GRAPH}/${user}/media`, { media_type: 'CAROUSEL', children: children.join(','), caption, access_token: token });
@@ -215,7 +223,7 @@ export async function publishInstagram(post) {
     container = await graph(`${GRAPH}/${user}/media`, params);
   }
 
-  await waitForContainer(`${GRAPH}/${container.id}`, token, 'status_code');
+  await waitForContainer(`${GRAPH}/${container.id}`, token, 'status_code', 'status');
   const published = await graph(`${GRAPH}/${user}/media_publish`, { creation_id: container.id, access_token: token });
   const info = await graph(`${GRAPH}/${published.id}`, { fields: 'permalink', access_token: token }, 'GET').catch(() => ({}));
   return { id: published.id, permalink: info.permalink ?? null };
