@@ -23,6 +23,7 @@ import { useOpenDates } from '../../services/hospitable';
 import { findBanned, voiceFor } from '../../utils/voice';
 import { rewriteCaption } from '../../services/rewrite';
 import { useMedia, thumbUrl } from '../../services/media';
+import { canShareFiles, downloadPost, fetchFrameFile, frameDownloadUrl, frameName, frameSource, shareFiles } from '../../services/postDownload';
 import PostEditor, { UploadBox } from './PostEditor';
 import PostBrief from './PostBrief';
 import { postsFromWorkbook } from '../../data/calendarImport.js';
@@ -327,6 +328,96 @@ function MediaPicker({ post, onPatch }) {
   );
 }
 
+/* ---------- Downloads: the frames + caption, for posting by hand ---------- */
+
+function PostDownloads({ post }) {
+  const frames = (post.media ?? []).filter((m) => frameSource(m));
+  const shareable = useMemo(canShareFiles, []);
+  const [state, setState] = useState({ busy: false, step: 0, note: '' });
+  // On a phone the share sheet must open right after the tap, so the files are
+  // fetched ahead of time while the drawer is open (keyed by the frame's source).
+  const [files, setFiles] = useState({});
+  const sources = frames.map(frameSource).join('|');
+  useEffect(() => {
+    if (!shareable || !frames.length) return undefined;
+    let alive = true;
+    (async () => {
+      for (let i = 0; i < frames.length; i += 1) {
+        const key = frameSource(frames[i]);
+        try {
+          const f = await fetchFrameFile(post, frames[i], i);
+          if (alive) setFiles((cur) => ({ ...cur, [key]: f }));
+        } catch {
+          if (alive) setFiles((cur) => ({ ...cur, [key]: null }));
+        }
+      }
+    })();
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shareable, sources, post.id]);
+  if (!frames.length) return null;
+  const ready = frames.map((m) => files[frameSource(m)]).filter(Boolean);
+  const fetching = shareable && frames.some((m) => files[frameSource(m)] === undefined);
+
+  const share = async (list, label) => {
+    setState((s) => ({ ...s, note: '' }));
+    try {
+      await shareFiles(list, post.title);
+    } catch (err) {
+      setState((s) => ({ ...s, note: `Could not open the share sheet for ${label}: ${err.message}. Use the download instead.` }));
+    }
+  };
+  const all = async () => {
+    setState({ busy: true, step: 0, note: '' });
+    try {
+      const failed = await downloadPost(post, { onProgress: (i) => setState((s) => ({ ...s, step: i })) });
+      setState({ busy: false, step: 0, note: failed.length ? `${failed.length} frame${failed.length === 1 ? '' : 's'} could not be fetched; use the single downloads below.` : '' });
+    } catch (err) {
+      setState({ busy: false, step: 0, note: `Could not build the zip: ${err.message}` });
+    }
+  };
+  return (
+    <div className="soc-dl">
+      <div className="spread">
+        <span className="muted" style={{ fontSize: '0.74rem' }}>{shareable ? 'Posting from the phone? Share the frames to Instagram or Photos, then copy the caption above.' : 'Posting by hand? Grab the files here, no Drive needed.'}</span>
+        {shareable
+          ? <button type="button" className="btn btn--light btn--sm" onClick={() => share(ready, 'the frames')} disabled={fetching || !ready.length}>
+            <Icon name="send" size={12} /> {fetching ? `Preparing ${ready.length}/${frames.length}…` : `Share ${ready.length === 1 ? 'frame' : `all ${ready.length} frames`}`}
+          </button>
+          : <button type="button" className="btn btn--light btn--sm" onClick={all} disabled={state.busy}>
+            <Icon name="download" size={12} /> {state.busy ? `Zipping ${state.step}/${frames.length}…` : `Download all (${frames.length}) + caption`}
+          </button>}
+      </div>
+      <div className="soc-dl__frames">
+        {frames.map((m, i) => {
+          const name = frameName(post, m, i);
+          const file = files[frameSource(m)];
+          if (shareable && file) {
+            return (
+              <button type="button" key={m.id ?? i} className="soc-dl__frame" onClick={() => share([file], `frame ${i + 1}`)} title={`Share ${name}`}>
+                <img src={m.preview || thumbUrl(m, 160, 160)} alt="" loading="lazy" />
+                <span className="soc-dl__badge"><Icon name="send" size={10} strokeWidth={2.5} /> {i + 1}</span>
+              </button>
+            );
+          }
+          return (
+            <a key={m.id ?? i} className="soc-dl__frame" href={frameDownloadUrl(m, name)} download={name} title={`Download ${name}`}>
+              <img src={m.preview || thumbUrl(m, 160, 160)} alt="" loading="lazy" />
+              <span className="soc-dl__badge"><Icon name="download" size={10} strokeWidth={2.5} /> {i + 1}</span>
+            </a>
+          );
+        })}
+      </div>
+      {shareable && (
+        <button type="button" className="btn btn--ghost btn--sm" style={{ justifySelf: 'start' }} onClick={all} disabled={state.busy}>
+          <Icon name="download" size={12} /> {state.busy ? `Zipping ${state.step}/${frames.length}…` : 'Or download a zip with the caption'}
+        </button>
+      )}
+      {state.note && <div className="muted soc-note">{state.note}</div>}
+    </div>
+  );
+}
+
 /* ---------- Detail drawer ---------- */
 
 function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, onEdit, onDelete, onDuplicate, onPatch, onReview, onDecide, onComment, onUncomment, onLink, onUnlink, onPublished, onPublishNow }) {
@@ -571,6 +662,7 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
                 ? <div className="soc-readmedia">{post.media.map((m) => (m.preview || m.url) ? <img key={m.id} src={m.preview || m.url} alt="" /> : null)}</div>
                 : <div className="muted soc-note">No frames attached yet.</div>}
               <Link to={`/pms/review/${encodeURIComponent(post.id)}`} className="link" style={{ fontSize: '0.76rem' }}>See the mockups as they will look on {p.label}</Link>
+              <PostDownloads post={post} />
             </div>
           ) : (
           <div>
@@ -582,6 +674,7 @@ function PostDrawer({ post, me, ceo, publishers, apiOnline, onClose, onStatus, o
             {pickOpen && <MediaPicker post={post} onPatch={onPatch} />}
             {!pickOpen && !post.media?.length && <div className="muted soc-note">No frames attached yet. Drop them above, pick from the library, or paste a Drive link.</div>}
             {post.format === 'story' && post.media?.length > 0 && <div className="muted soc-note">A story sequence: each frame is published as its own story, in this order, so viewers tap through them like a slideshow. Drag the tiles to reorder. Up to 10 frames.</div>}
+            <PostDownloads post={post} />
           </div>
 
           )}

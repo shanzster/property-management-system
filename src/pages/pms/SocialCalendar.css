@@ -606,3 +606,11 @@
 .soc-textarea--plan { background: color-mix(in srgb, var(--cc-yellow) 8%, transparent); }
 .soc-readcap--plan { margin-bottom: 0.8rem; box-shadow: inset 3px 0 0 var(--cc-yellow); }
 .soc-day__plan { font-style: normal; white-space: pre-wrap; }
+
+/* ---------- Downloads: frames + caption for posting by hand ---------- */
+.soc-dl { margin-top: 0.55rem; padding-top: 0.55rem; border-top: 1px dashed color-mix(in srgb, var(--cc-text) 14%, transparent); display: grid; gap: 0.4rem; }
+.soc-dl__frames { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.soc-dl__frame { position: relative; width: 56px; height: 56px; border-radius: 8px; overflow: hidden; background: color-mix(in srgb, var(--cc-text) 8%, transparent); display: block; padding: 0; border: 0; cursor: pointer; }
+.soc-dl__frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.soc-dl__frame:hover img { filter: brightness(0.75); }
+.soc-dl__badge { position: absolute; left: 3px; bottom: 3px; display: inline-flex; align-items: center; gap: 2px; padding: 1px 5px; border-radius: 999px; font-size: 0.6rem; font-weight: 700; background: color-mix(in srgb, var(--cc-ink) 80%, transparent); color: var(--cc-on-ink); }
