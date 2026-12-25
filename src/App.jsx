@@ -37,6 +37,7 @@ import FeedGrid from './pages/pms/FeedGrid';
 import Reports from './pages/pms/Reports';
 import SocialAnalytics from './pages/pms/SocialAnalytics';
 import BusinessBrain from './pages/pms/BusinessBrain';
+import Agenda from './pages/pms/Agenda';
 
 /**
  * Nirvana Stays PMS. This is an internal management system, not a customer
@@ -61,6 +62,7 @@ function App() {
       >
         <Route index element={<Dashboard />} />
         <Route path="schedule" element={<Schedule />} />
+        <Route path="agenda" element={<Agenda />} />
         <Route path="reservations" element={<Reservations />} />
         <Route path="turnovers" element={<Turnovers />} />
         <Route path="guests" element={<GuestInbox />} />

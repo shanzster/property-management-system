@@ -25,6 +25,8 @@ export const CEOS = [
 const ITEMS = {
   dashboard: { to: '/pms', label: 'Dashboard', icon: 'grid', end: true },
   schedule: { to: '/pms/schedule', label: 'Schedule', icon: 'calendar' },
+  // Sean's month, read by the CEOs, with the Hospitable stays on it (2026-12-25).
+  agenda: { to: '/pms/agenda', label: 'Agenda', icon: 'calendar' },
   reservations: { to: '/pms/reservations', label: 'Reservations', icon: 'bed' },
   turnovers: { to: '/pms/turnovers', label: 'Turnovers', icon: 'broom' },
   guests: { to: '/pms/guests', label: 'Guest inbox', icon: 'inbox', live: 'guests', tone: 'coral' },
@@ -62,7 +64,7 @@ export const NAV_BY_ROLE = {
   // Sean's sidebar is grouped by root area (2026-12-04): the day, the socials pipeline, the other
   // channels, the business behind the posts, his own pages, and the knowledge tools.
   marketing: [
-    { group: 'Home', items: [ITEMS.dashboard, ITEMS.chat] },
+    { group: 'Home', items: [ITEMS.dashboard, ITEMS.agenda, ITEMS.chat] },
     { group: 'Socials', items: [ITEMS.social, ITEMS.campaigns, ITEMS.feed, ITEMS.inbox, ITEMS.analytics] },
     { group: 'Channels', items: [ITEMS.website, ITEMS.email, ITEMS.ads, ITEMS.crm, ITEMS.newsletter] },
     { group: 'Business', items: [ITEMS.homes, ITEMS.bookings, ITEMS.reports, ITEMS.globe] },
@@ -77,7 +79,7 @@ export const NAV_BY_ROLE = {
   // Yash and Khush see only what needs them: decisions, the money, the people. Every other page still
   // opens from a link (see EXTRA_PATHS); it just does not sit in their sidebar.
   ceo: [
-    { group: 'Today', items: [ITEMS.dashboard, ITEMS.approvals, { ...ITEMS.social, label: 'Content calendar' }, ITEMS.chat] },
+    { group: 'Today', items: [ITEMS.dashboard, ITEMS.approvals, ITEMS.agenda, { ...ITEMS.social, label: 'Content calendar' }, ITEMS.chat] },
     { group: 'Business', items: [ITEMS.finance, ITEMS.bookings, ITEMS.timesheets] },
     // Everything measurable that Sean reports on, read only for the CEOs. Campaigns carry the Claude
     // artifacts Sean links, so Yash follows a push from here (2026-12-11).
