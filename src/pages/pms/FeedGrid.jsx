@@ -24,12 +24,7 @@ function Tile({ tile, ratio, onOpen }) {
   const icon = TYPE_ICON[tile.type];
   return (
     <button type="button" className={`fg-tile fg-tile--${tile.kind} ${tile.missing ? 'is-missing' : ''}`} style={{ aspectRatio: ratio }} onClick={() => onOpen(tile)} title={tile.title}>
-      {tile.thumb ? <img src={tile.thumb} alt="" loading="lazy" /> : (
-        <span className="fg-tile__blank">
-          <span className="fg-tile__blanktext">{tile.title}</span>
-          {tile.kind === 'planned' && <span className="fg-tile__nomedia"><Icon name="image" size={14} /> No media yet</span>}
-        </span>
-      )}
+      {tile.thumb ? <img src={tile.thumb} alt="" loading="lazy" /> : <span className="fg-tile__blank"><span className="fg-tile__blanktext">{tile.title}</span></span>}
       {icon && <span className="fg-tile__type"><Icon name={icon} size={13} /></span>}
       {tile.kind === 'planned' && (
         <span className="fg-tile__foot">
@@ -57,6 +52,7 @@ function FeedGrid() {
   const [platform, setPlatform] = useState('instagram');
   const [ratio, setRatio] = useState('3 / 4');
   const [drafts, setDrafts] = useState(true);
+  const [page, setPage] = useState(0);
   const tz = zoneOf(home);
 
   const account = live && home === CONNECTED_HOME ? (platform === 'instagram' ? meta.data.instagram : meta.data.facebook) : null;
@@ -106,10 +102,14 @@ function FeedGrid() {
       });
   }, [account, posts, platform, home]);
 
-  const tiles = [...planned, ...published];
+  // The phone shows posts only: a planned post without frames is not a post yet, so it waits in the rail.
+  const missing = planned.filter((t) => t.missing);
+  const tiles = [...planned.filter((t) => !t.missing), ...published];
+  const pages = Math.max(1, Math.ceil(tiles.length / 9));
+  const at = Math.min(page, pages - 1);
+  const shown = tiles.slice(at * 9, at * 9 + 9);
   const nextNine = tiles.slice(0, 9);
   const mix = nextNine.reduce((acc, t) => ({ ...acc, [t.type]: (acc[t.type] ?? 0) + 1 }), {});
-  const missing = planned.filter((t) => t.missing);
   const streak = (() => {
     let best = 1; let run = 1;
     for (let i = 1; i < nextNine.length; i += 1) { run = nextNine[i].type === nextNine[i - 1].type ? run + 1 : 1; best = Math.max(best, run); }
@@ -129,7 +129,7 @@ function FeedGrid() {
       <div className="page-head" style={{ gridColumn: '1 / -1' }}>
         <div>
           <h1 className="page-head__title">Feed grid</h1>
-          <p className="page-head__lede">How the profile will look once the planned posts go out. Upcoming posts sit at the top as mockup tiles, newest first, above what is already on the account{account ? ' (live from Meta)' : ''}. Click a planned tile to open it in the calendar.</p>
+          <p className="page-head__lede">The profile as a visitor sees it on a phone: nine tiles, newest first. Planned posts with frames sit at the top (yellow edge) above what is already on the account{account ? ' (live from Meta)' : ''}. Click a planned tile to open it in the calendar.</p>
         </div>
         <div className="page-head__tools">
           <div className="seg">{HOMES.map((h) => <button type="button" key={h.id} className={`seg__btn ${home === h.id ? 'is-active' : ''}`} onClick={() => setHome(h.id)}>{h.name}</button>)}</div>
@@ -139,25 +139,36 @@ function FeedGrid() {
       </div>
 
       <div className="page__main">
-        <Panel tone="white" flush className="fg-phone">
-          <div className="fg-profile">
-            <span className="fg-profile__avatar">{account?.avatar ? <img src={account.avatar} alt="" /> : <span className={`avatar avatar--lg avatar--${home === 'a22' ? 'yellow' : 'pink'}`}>{homeRec.short.slice(0, 2)}</span>}</span>
-            <div className="fg-profile__stats">
-              <span><strong>{num((account?.mediaCount ?? account?.posts?.length ?? published.length) + planned.length)}</strong><small>posts{planned.length ? ` · ${planned.length} planned` : ''}</small></span>
-              <span><strong>{account?.followers != null ? num(account.followers) : '—'}</strong><small>followers</small></span>
-              <span><strong>{account?.following != null ? num(account.following) : account?.fans != null ? num(account.fans) : '—'}</strong><small>{platform === 'facebook' ? 'likes' : 'following'}</small></span>
+        <div className="fg-stage">
+          <div className="fg-device">
+            <span className="fg-device__island" />
+            <div className="fg-device__status"><span>{new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/ [AP]M$/, '')}</span><span className="fg-device__signal">●●● ▲ ▮</span></div>
+            <div className="fg-device__bar"><Icon name="chevronLeft" size={16} /><strong>{platform === 'instagram' ? handle : homeRec.name}</strong><Icon name="more" size={16} /></div>
+            <div className="fg-profile">
+              <span className="fg-profile__avatar">{account?.avatar ? <img src={account.avatar} alt="" /> : <span className={`avatar avatar--lg avatar--${home === 'a22' ? 'yellow' : 'pink'}`}>{homeRec.short.slice(0, 2)}</span>}</span>
+              <div className="fg-profile__stats">
+                <span><strong>{num((account?.mediaCount ?? account?.posts?.length ?? published.length) + planned.length - missing.length)}</strong><small>posts</small></span>
+                <span><strong>{account?.followers != null ? num(account.followers) : '—'}</strong><small>followers</small></span>
+                <span><strong>{account?.following != null ? num(account.following) : account?.fans != null ? num(account.fans) : '—'}</strong><small>{platform === 'facebook' ? 'likes' : 'following'}</small></span>
+              </div>
             </div>
+            <div className="fg-profile__name">
+              <strong>{homeRec.name}</strong>
+              <span className="muted">{account?.bio?.split('\n')[0] || (platform === 'instagram' ? `@${handle}` : handle)}</span>
+            </div>
+            <div className="fg-tabs"><span className="is-active"><Icon name="grid" size={16} /></span><span><Icon name="video" size={16} /></span><span><Icon name="user" size={16} /></span></div>
+            <div className="fg-grid" style={{ '--tile': ratio }}>
+              {shown.map((t) => <Tile key={t.id} tile={t} ratio={ratio} onOpen={open} />)}
+              {Array.from({ length: Math.max(0, 9 - shown.length) }, (_, i) => <span key={`pad-${i}`} className="fg-tile fg-tile--pad" style={{ aspectRatio: ratio }} />)}
+            </div>
+            <div className="fg-device__home" />
           </div>
-          <div className="fg-profile__name">
-            <strong>{platform === 'instagram' ? `@${handle}` : handle}</strong>
-            <span className="muted">{account ? (account.bio?.split('\n')[0] || homeRec.name) : `${homeRec.name} · ${live ? 'account not connected, planned posts only' : 'planned posts and what the calendar marked published'}`}</span>
+          <div className="fg-pager">
+            <button type="button" className="btn btn--light btn--sm" disabled={at === 0} onClick={() => setPage(at - 1)}><Icon name="chevronLeft" size={13} /> Newer</button>
+            <span className="muted">{tiles.length === 0 ? `Nothing to show yet. Plan a post for ${homeRec.name} on ${PLATFORM[platform].label} with frames attached.` : at === 0 ? `Top of the profile · ${Math.min(9, tiles.length)} of ${tiles.length} tiles` : `Scrolled ${at * 3} row${at * 3 === 1 ? '' : 's'} down · tiles ${at * 9 + 1}–${Math.min(at * 9 + 9, tiles.length)} of ${tiles.length}`}</span>
+            <button type="button" className="btn btn--light btn--sm" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>Older <Icon name="chevronRight" size={13} /></button>
           </div>
-          <div className="fg-tabs"><span className="is-active"><Icon name="grid" size={16} /></span><span><Icon name="video" size={16} /></span><span><Icon name="user" size={16} /></span></div>
-          <div className="fg-grid">
-            {tiles.map((t) => <Tile key={t.id} tile={t} ratio={ratio} onOpen={open} />)}
-            {tiles.length === 0 && <div className="empty" style={{ gridColumn: '1 / -1' }}>Nothing to show. Plan a post for {homeRec.name} on {PLATFORM[platform].label} in the calendar.</div>}
-          </div>
-        </Panel>
+        </div>
       </div>
 
       <aside className="page__rail">
@@ -167,11 +178,30 @@ function FeedGrid() {
           </div>
           <ul className="fg-notes">
             {streak >= 3 && <li>{streak} of the same type in a row. Mix a photo or carousel in between reels so the grid does not look like one thing.</li>}
-            {missing.length > 0 && <li>{missing.length} planned post{missing.length === 1 ? ' has' : 's have'} no media yet, shown as grey tiles. Attach frames so the grid reads true.</li>}
+            {missing.length > 0 && <li>{missing.length} planned post{missing.length === 1 ? ' has' : 's have'} no frames yet, so {missing.length === 1 ? 'it is' : 'they are'} not on the phone. Attach media and {missing.length === 1 ? 'it takes' : 'they take'} their tile.</li>}
             {planned.filter((t) => t.when === 'overdue').length > 0 && <li>{planned.filter((t) => t.when === 'overdue').length} planned post{planned.filter((t) => t.when === 'overdue').length === 1 ? ' is' : 's are'} past their time and not published. Move or publish them.</li>}
             {streak < 3 && missing.length === 0 && <li>Good mix. The next nine alternate types and every tile has media.</li>}
           </ul>
         </Panel>
+
+        {missing.length > 0 && (
+          <Panel tone="coral" title="Waiting for frames" sub="Planned, but not on the grid until media is attached">
+            <ul className="rows">
+              {missing.slice().sort((a, b) => a.start - b.start).map((t) => (
+                <li key={t.id}>
+                  <Link to={`/pms/social?post=${encodeURIComponent(t.post.id)}`} className="row" style={{ padding: '0.45rem 0.55rem' }}>
+                    <span className="fg-mini"><Icon name="image" size={13} /></span>
+                    <span className="row__main">
+                      <span className="row__title" style={{ fontSize: '0.8rem' }}>{t.title}</span>
+                      <span className="row__meta">{t.pair}</span>
+                    </span>
+                    <span className="row__side"><span className={`chip ${STATUS[t.status]?.tone ? `chip--${STATUS[t.status].tone}` : ''}`}>{STATUS[t.status]?.label}</span></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
 
         <Panel tone="white" title="Upcoming" sub={planned.length ? `${planned.length} planned on ${PLATFORM[platform].label}` : 'Nothing planned yet'} action={
           <label className="check" style={{ fontSize: '0.72rem' }}><input type="checkbox" checked={drafts} onChange={(e) => setDrafts(e.target.checked)} /> <span className="check__label">Drafts too</span></label>
