@@ -26,12 +26,16 @@ export const ZONE_LABEL = {
   'America/New_York': 'ET',
   'America/Phoenix': 'MST',
   'Asia/Manila': 'PH',
+  'America/Los_Angeles': 'PT',
+  'Asia/Kolkata': 'IST',
 };
 
 export const ZONE_NAME = {
   'America/New_York': 'Eastern time',
   'America/Phoenix': 'Arizona time (MST, no daylight saving)',
   'Asia/Manila': 'Philippine time',
+  'America/Los_Angeles': 'Pacific time',
+  'Asia/Kolkata': 'India time',
 };
 
 /** The zone a property posts in. Accepts the id or the PROPS record. */

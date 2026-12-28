@@ -25,11 +25,13 @@ export const TIERS = {
 
 /** Everyone who can take a shift. Divya has no PMS account, so the roster lives here, not in team.js. */
 export const ROSTER = [
-  { id: 'kim', name: 'Kim', initials: 'KI', tone: 'yellow', tier: 'ops' },
-  { id: 'sean', name: 'Sean', initials: 'SE', tone: 'pink', tier: 'ops' },
-  { id: 'divya', name: 'Divya', initials: 'DI', tone: 'lilac', tier: 'escalation' },
-  { id: 'yash', name: 'Yash', initials: 'YA', tone: 'blue', tier: 'escalation' },
+  { id: 'kim', name: 'Kim', initials: 'KI', tone: 'yellow', tier: 'ops', zone: PH_ZONE, place: 'Philippines' },
+  { id: 'sean', name: 'Sean', initials: 'SE', tone: 'pink', tier: 'ops', zone: PH_ZONE, place: 'Philippines' },
+  { id: 'divya', name: 'Divya', initials: 'DI', tone: 'lilac', tier: 'escalation', zone: 'America/Los_Angeles', place: 'Los Angeles' },
+  // Yash is in India for the handover window (see HANDOVER below); whereFor() swaps his clock for those dates.
+  { id: 'yash', name: 'Yash', initials: 'YA', tone: 'blue', tier: 'escalation', zone: 'America/Los_Angeles', place: 'Los Angeles' },
 ];
+export const INDIA = { zone: 'Asia/Kolkata', place: 'India' };
 export const PERSON = Object.fromEntries(ROSTER.map((p) => [p.id, p]));
 export const byTier = (tier) => ROSTER.filter((p) => p.tier === tier);
 
@@ -115,6 +117,12 @@ export const HANDOVER = {
 
 const DAY_MS = 864e5;
 const inHandover = (ymd) => ymd >= HANDOVER.from && ymd <= HANDOVER.to;
+
+/** Where a person is right now: { zone, place }. Yash is in India for the trip. */
+export function whereFor(person, now = new Date()) {
+  if (person.id === 'yash' && inHandover(dateStrIn(now, ET_ZONE))) return { ...INDIA, place: 'India (trip)' };
+  return { zone: person.zone, place: person.place };
+}
 const atET = (ymd, hhmm) => {
   const [y, m, d] = ymd.split('-').map(Number);
   const [h, min] = hhmm.split(':').map(Number);

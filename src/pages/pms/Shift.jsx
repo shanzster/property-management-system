@@ -14,18 +14,25 @@ import Icon from '../../components/pms/Icon/Icon';
 import { useAuth } from '../../context/AuthContext';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { useNow } from '../../hooks/useNow';
-import { TIERS, ROSTER, PERSON, byTier, ET_ZONE, PH_ZONE, HANDOVER, useCoverage, useCoverageSync, recordFor, stateOf, shiftFor, clockIn, clockOut, setWindow, clearWindow, defaultWindow } from '../../data/coverageStore';
-import { fmtTimeIn, fmtDateIn, dateStrIn, zoneLabel } from '../../utils/zones';
+import { TIERS, ROSTER, PERSON, byTier, ET_ZONE, PH_ZONE, HANDOVER, whereFor, useCoverage, useCoverageSync, recordFor, stateOf, shiftFor, clockIn, clockOut, setWindow, clearWindow, defaultWindow } from '../../data/coverageStore';
+import { fmtTimeIn, fmtDateIn, dateStrIn, zoneLabel, zoneName } from '../../utils/zones';
 import './pms-theme.css';
 import './cc.css';
 import './Shift.css';
 
 const ME_KEY = 'nirvana:shift-me';
 
-/** "4:00 PM ET · 5:00 AM PH (Tue)": the time on `tz`, then the Philippine clock, with its weekday when that is another day. */
-function pair(date, tz = ET_ZONE) {
-  const other = dateStrIn(date, tz) === dateStrIn(date, PH_ZONE) ? '' : ` (${fmtDateIn(date, PH_ZONE, { weekday: 'short' })})`;
-  return `${fmtTimeIn(date, tz)} ${zoneLabel(tz)} · ${fmtTimeIn(date, PH_ZONE)} PH${other}`;
+/**
+ * "4:00 PM ET · 5:00 AM PH (Tue) · 2:30 AM IST": the Eastern time, the Philippine
+ * clock, then the person's own clock when it is neither. A clock on another day
+ * than ET carries its weekday.
+ */
+function pair(date, local = null) {
+  const et = dateStrIn(date, ET_ZONE);
+  const on = (tz) => `${fmtTimeIn(date, tz)} ${zoneLabel(tz)}${dateStrIn(date, tz) === et ? '' : ` (${fmtDateIn(date, tz, { weekday: 'short' })})`}`;
+  const parts = [on(ET_ZONE), on(PH_ZONE)];
+  if (local && local !== ET_ZONE && local !== PH_ZONE) parts.push(on(local));
+  return parts.join(' · ');
 }
 
 function Clock({ now }) {
@@ -122,16 +129,18 @@ function PersonCard({ person, rec, now, me }) {
   const by = rec.by && rec.by !== person.id ? PERSON[rec.by]?.name : null;
 
   const sop = s.source === 'sop';
+  const where = whereFor(person, now);
+  const tz = where.zone;
   const shift = person.tier === 'ops' ? shiftFor(person, now) : null;
   const missing = shift?.state === 'on' && s.state !== 'on'; // the SOP shift has started and nobody clocked in
 
   let status;
   if (person.tier === 'ops') {
-    status = s.state === 'on' ? <>Covering{s.since && <> · since {pair(s.since)}</>}</> : missing ? 'Shift started, not clocked in' : 'Off';
+    status = s.state === 'on' ? <>Covering{s.since && <> · since {pair(s.since, tz)}</>}</> : missing ? 'Shift started, not clocked in' : 'Off';
   } else if (s.state === 'on') {
-    status = <>On call until {pair(s.end)}{sop && s.reason && <span className="muted"> · {s.reason}</span>}</>;
+    status = <>On call until {pair(s.end, tz)}{sop && s.reason && <span className="muted"> · {s.reason}</span>}</>;
   } else if (s.state === 'soon') {
-    status = <>On call from {pair(s.start)} to {fmtTimeIn(s.end, ET_ZONE)} ET</>;
+    status = <>On call from {pair(s.start, tz)} to {fmtTimeIn(s.end, ET_ZONE)} ET</>;
   } else if (s.start) {
     status = <>Off · next {fmtDateIn(s.start, ET_ZONE, { weekday: 'short' })} {fmtTimeIn(s.start, ET_ZONE)} ET{HANDOVER.blackouts.has(dateStrIn(now, ET_ZONE)) && person.id === 'yash' ? ' · flying' : ''}</>;
   } else {
@@ -148,7 +157,12 @@ function PersonCard({ person, rec, now, me }) {
       <div className="shift-person__row">
         <span className={`avatar avatar--${person.tone}`}>{person.initials}</span>
         <div className="shift-person__text">
-          <div className="shift-person__name">{person.name}{mine && <span className="shift-person__you">you</span>}</div>
+          <div className="shift-person__name">
+            {person.name}{mine && <span className="shift-person__you">you</span>}
+            <span className="shift-person__where" title={`${person.name} is in ${where.place}: ${zoneName(tz)}`}>
+              <Icon name="globe" size={11} /> {where.place} · <span className="tabular">{fmtTimeIn(now, tz)}</span> {zoneLabel(tz)}
+            </span>
+          </div>
           <div className={`shift-person__status ${s.state === 'off' ? 'muted' : ''}`}>
             <span className={`shift-led shift-led--${s.state === 'on' ? 'green' : s.state === 'soon' || missing ? 'yellow' : 'off'}`} aria-hidden="true" />
             {status}
