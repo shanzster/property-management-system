@@ -38,6 +38,7 @@ import Reports from './pages/pms/Reports';
 import SocialAnalytics from './pages/pms/SocialAnalytics';
 import BusinessBrain from './pages/pms/BusinessBrain';
 import Agenda from './pages/pms/Agenda';
+import Shift from './pages/pms/Shift';
 
 /**
  * Nirvana Stays PMS. This is an internal management system, not a customer
@@ -52,6 +53,8 @@ function App() {
       <Route path="/pms/login" element={<Login />} />
       {/* A post's review page for someone without a PMS account; the link carries the post's key. */}
       <Route path="/review/:id" element={<PublicReview />} />
+      {/* The live shift widget: who is covering operations and who is on call for escalations. One link, no sign-in. */}
+      <Route path="/shift" element={<Shift />} />
       <Route
         path="/pms"
         element={

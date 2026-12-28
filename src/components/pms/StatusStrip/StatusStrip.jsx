@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { PROPS } from '../../../data/ops';
 import { useTeamPresence, onlineCount } from '../../../data/chatStore';
 import { useHomesLive } from '../../../services/hospitable';
+import { ROSTER, useCoverage, recordFor, stateOf } from '../../../data/coverageStore';
 import { PH_ZONE, ZONE_OF, PLACE_OF, zoneLabel, zoneName, fmtTimeIn, dateStrIn, fmtDateIn } from '../../../utils/zones';
 import './StatusStrip.css';
 
@@ -23,6 +24,10 @@ function StatusStrip() {
   const now = useNow();
   const team = useTeamPresence();
   const homes = useHomesLive();
+  const coverage = useCoverage();
+  const onShift = ROSTER.filter((p) => stateOf(p, recordFor(coverage, p.id), now).state === 'on');
+  const opsOn = onShift.filter((p) => p.tier === 'ops');
+  const escOn = onShift.filter((p) => p.tier === 'escalation');
   const online = onlineCount(team);
   const active = team.filter((m) => m.state !== 'offline');
   const phTime = now.toLocaleTimeString('en-GB', { timeZone: PH_ZONE, hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -59,6 +64,12 @@ function StatusStrip() {
           </span>
         );
       })}
+      <Link to="/shift" className="status__home status__team" title={`Shift coverage: ${opsOn.length ? opsOn.map((p) => p.name).join(' + ') : 'nobody'} on operations, ${escOn.length ? escOn.map((p) => p.name).join(' + ') : 'nobody'} on escalations. Opens the live widget.`}>
+        <span className="status__code">SHIFT</span>
+        <span className={`status__led ${opsOn.length ? 'status__led--green' : 'status__led--coral'}`} aria-hidden="true" />
+        <span className="status__label">{opsOn.length ? opsOn.map((p) => p.name).join(' + ') : 'Nobody covering'}</span>
+        <span className="status__detail">{escOn.length ? `Esc: ${escOn.map((p) => p.name).join(' + ')}` : 'No escalation'}</span>
+      </Link>
       <Link to="/pms/chat" className="status__home status__team" title={active.length ? `${active.map((m) => `${m.name} (${m.state})`).join(', ')}` : 'Nobody else is signed in'}>
         <span className="status__code">TEAM</span>
         <span className={`status__led ${online ? 'status__led--green' : ''}`} aria-hidden="true" />
