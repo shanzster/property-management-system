@@ -16,7 +16,7 @@
  *   tasks.replaceAll(list) -> for undo / bulk changes
  */
 import { useSyncExternalStore } from 'react';
-import { collection, deleteDoc, doc, limit as qLimit, onSnapshot, orderBy, query, setDoc, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocsFromServer, limit as qLimit, onSnapshot, orderBy, query, setDoc, writeBatch } from 'firebase/firestore';
 import { db, describeFirestoreError, projectId } from '../services/firebase';
 
 /**
@@ -89,20 +89,26 @@ export function createStore({ col, key, version = 1, hydrate = (x) => x, seriali
     const constraints = [];
     if (order) constraints.push(orderBy(order.field, order.dir ?? 'asc'));
     if (max) constraints.push(qLimit(max));
-    onSnapshot(
-      constraints.length ? query(collection(db, col), ...constraints) : collection(db, col),
-      { includeMetadataChanges: true },
-      (snap) => {
-        if (snap.empty && snap.metadata.fromCache && state.length) return; // nothing cached yet: keep the local copy until the server answers
-        state = snap.docs.map((d) => hydrate({ id: d.id, ...d.data() })).sort(sorter);
-        saveLocal(state);
-        setSync({
-          status: 'live',
-          note: snap.metadata.fromCache ? 'Showing the local copy, syncing when Firestore answers.' : snap.metadata.hasPendingWrites ? 'Saving…' : '',
-        });
-      },
-      remoteError
-    );
+    const q = constraints.length ? query(collection(db, col), ...constraints) : collection(db, col);
+    const applySnap = (snap) => {
+      if (snap.empty && snap.metadata.fromCache && state.length) return; // nothing cached yet: keep the local copy until the server answers
+      state = snap.docs.map((d) => hydrate({ id: d.id, ...d.data() })).sort(sorter);
+      saveLocal(state);
+      setSync({
+        status: 'live',
+        note: snap.metadata.fromCache ? 'Showing the local copy, syncing when Firestore answers.' : snap.metadata.hasPendingWrites ? 'Saving…' : '',
+      });
+    };
+    onSnapshot(q, { includeMetadataChanges: true }, applySnap, remoteError);
+    // A phone tab that was in the background can sit on a dropped stream for minutes before the SDK
+    // reconnects; a shift widget read on the sofa must not say someone is on when they left. On
+    // return to the foreground ask the server directly; the live stream carries on afterwards.
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+        getDocsFromServer(q).then(applySnap).catch(() => { /* offline: the stream will catch up */ });
+      });
+    }
     setTimeout(() => {
       if (sync.status === 'connecting') {
         setSync({ status: 'error', note: 'Firestore is not answering. Create the database in the Firebase console (Build > Firestore Database); the local copy syncs once it connects.' });
