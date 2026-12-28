@@ -14,7 +14,7 @@ import Icon from '../../components/pms/Icon/Icon';
 import { useAuth } from '../../context/AuthContext';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { useNow } from '../../hooks/useNow';
-import { TIERS, ROSTER, PERSON, byTier, ET_ZONE, PH_ZONE, useCoverage, useCoverageSync, recordFor, stateOf, clockIn, clockOut, setWindow, clearWindow, defaultWindow } from '../../data/coverageStore';
+import { TIERS, ROSTER, PERSON, byTier, ET_ZONE, PH_ZONE, HANDOVER, useCoverage, useCoverageSync, recordFor, stateOf, shiftFor, clockIn, clockOut, setWindow, clearWindow, defaultWindow } from '../../data/coverageStore';
 import { fmtTimeIn, fmtDateIn, dateStrIn, zoneLabel } from '../../utils/zones';
 import './pms-theme.css';
 import './cc.css';
@@ -121,16 +121,27 @@ function PersonCard({ person, rec, now, me }) {
   const [editing, setEditing] = useState(false);
   const by = rec.by && rec.by !== person.id ? PERSON[rec.by]?.name : null;
 
+  const sop = s.source === 'sop';
+  const shift = person.tier === 'ops' ? shiftFor(person, now) : null;
+  const missing = shift?.state === 'on' && s.state !== 'on'; // the SOP shift has started and nobody clocked in
+
   let status;
   if (person.tier === 'ops') {
-    status = s.state === 'on' ? <>Covering{s.since && <> · since {pair(s.since)}</>}</> : 'Off';
+    status = s.state === 'on' ? <>Covering{s.since && <> · since {pair(s.since)}</>}</> : missing ? 'Shift started, not clocked in' : 'Off';
   } else if (s.state === 'on') {
-    status = <>Available until {pair(s.end)}</>;
+    status = <>On call until {pair(s.end)}{sop && s.reason && <span className="muted"> · {s.reason}</span>}</>;
   } else if (s.state === 'soon') {
-    status = <>Available from {pair(s.start)} to {fmtTimeIn(s.end, ET_ZONE)} ET</>;
+    status = <>On call from {pair(s.start)} to {fmtTimeIn(s.end, ET_ZONE)} ET</>;
+  } else if (s.start) {
+    status = <>Off · next {fmtDateIn(s.start, ET_ZONE, { weekday: 'short' })} {fmtTimeIn(s.start, ET_ZONE)} ET{HANDOVER.blackouts.has(dateStrIn(now, ET_ZONE)) && person.id === 'yash' ? ' · flying' : ''}</>;
   } else {
     status = 'Not on call';
   }
+  const plan = shift && (shift.state === 'off' && !shift.start
+    ? null
+    : shift.state === 'on' || dateStrIn(shift.start, ET_ZONE) === dateStrIn(now, ET_ZONE)
+      ? <>Shift today {fmtTimeIn(shift.start, ET_ZONE)} to {fmtTimeIn(shift.end, ET_ZONE)} ET · {fmtTimeIn(shift.start, PH_ZONE)} to {fmtTimeIn(shift.end, PH_ZONE)} PH</>
+      : <>Off today · next shift {fmtDateIn(shift.start, ET_ZONE, { weekday: 'short' })} {fmtTimeIn(shift.start, ET_ZONE)} ET</>);
 
   return (
     <li className={`shift-person shift-person--${s.state} ${mine ? 'is-me' : ''}`}>
@@ -139,9 +150,11 @@ function PersonCard({ person, rec, now, me }) {
         <div className="shift-person__text">
           <div className="shift-person__name">{person.name}{mine && <span className="shift-person__you">you</span>}</div>
           <div className={`shift-person__status ${s.state === 'off' ? 'muted' : ''}`}>
-            <span className={`shift-led shift-led--${s.state === 'on' ? 'green' : s.state === 'soon' ? 'yellow' : 'off'}`} aria-hidden="true" />
+            <span className={`shift-led shift-led--${s.state === 'on' ? 'green' : s.state === 'soon' || missing ? 'yellow' : 'off'}`} aria-hidden="true" />
             {status}
           </div>
+          {plan && <div className="shift-person__plan muted">{plan} · {HANDOVER.title}</div>}
+          {person.tier === 'escalation' && sop && s.state !== 'off' && <div className="shift-person__plan muted">Per the {HANDOVER.title}. Set hours to override.</div>}
           {rec.note && s.state !== 'off' && <div className="shift-person__note muted">“{rec.note}”</div>}
           {by && rec.updatedAt && <div className="shift-person__by muted">Set by {by} · {fmtTimeIn(rec.updatedAt, ET_ZONE)} ET</div>}
         </div>
@@ -150,8 +163,8 @@ function PersonCard({ person, rec, now, me }) {
             s.state === 'on'
               ? <button type="button" className={`btn ${mine ? '' : 'btn--light'} btn--sm`} onClick={() => clockOut(person.id, me ?? person.id)}><Icon name="logOutDoor" size={13} strokeWidth={2.2} /> {mine ? 'Clock out' : `Clock ${person.name} out`}</button>
               : <button type="button" className={`btn ${mine ? 'btn--yellow' : 'btn--light'} btn--sm`} onClick={() => clockIn(person.id, me ?? person.id)}><Icon name="logIn" size={13} strokeWidth={2.2} /> {mine ? 'Clock in' : `Clock ${person.name} in`}</button>
-          ) : editing ? null : s.state === 'off' ? (
-            <button type="button" className={`btn ${mine ? 'btn--yellow' : 'btn--light'} btn--sm`} onClick={() => setEditing(true)}><Icon name="clock" size={13} strokeWidth={2.2} /> {mine ? 'Set my hours' : `Set ${person.name}'s hours`}</button>
+          ) : editing ? null : s.state === 'off' || sop ? (
+            <button type="button" className={`btn ${mine && s.state === 'off' ? 'btn--yellow' : 'btn--light'} btn--sm`} onClick={() => setEditing(true)}><Icon name="clock" size={13} strokeWidth={2.2} /> {sop && s.state !== 'off' ? 'Override' : mine ? 'Set my hours' : `Set ${person.name}'s hours`}</button>
           ) : (
             <div className="shift-person__btns">
               <button type="button" className="btn btn--light btn--sm" onClick={() => setEditing(true)}><Icon name="edit" size={13} strokeWidth={2.2} /> Change</button>
@@ -232,7 +245,12 @@ function Shift() {
           ))}
         </div>
       </main>
-      {!embed && <footer className="shift-page__foot muted">Nirvana Stays · this link needs no sign-in · hours worked are on the Timesheet, not here.</footer>}
+      {!embed && (
+        <footer className="shift-page__foot muted">
+          Escalation hours follow the {HANDOVER.title} (Dec 27 to Jan 24): Yash 8:30 PM to 12:30 PM ET, Divya 12:30 PM to 8:30 PM ET, Divya all day on flight days (Dec 27 to 29, Jan 23 to 24). Kim 8 AM to 5 PM ET Sun to Fri, Sean 4 PM to midnight ET Wed to Mon.
+          <br />Nirvana Stays · this link needs no sign-in · hours worked are on the Timesheet, not here.
+        </footer>
+      )}
     </div>
   );
 }
