@@ -1,10 +1,13 @@
 /**
- * Caption rewrite through the Node API (server/summarize.mjs, POST /api/rewrite).
- * Same offline detection as summarize.js: the calendar shows a hint instead
- * of failing when `npm run api` is not running.
+ * Caption rewrite. Goes to Claude Code on Sean's laptop through the bridge when it is online
+ * (no API key needed); otherwise to the Node API (POST /api/rewrite), which needs ANTHROPIC_API_KEY.
+ * Offline detection as in summarize.js: the calendar shows a hint instead of failing.
  */
 import { apiUrl, apiOfflineHint } from './apiBase';
+import { bridgeOnline, runOnBridge, bridgeOfflineHint } from './bridge';
+
 export async function rewriteCaption(input) {
+  if (bridgeOnline()) return runOnBridge('caption', input);
   let r;
   try {
     r = await fetch(apiUrl('/api/rewrite'), {
@@ -14,7 +17,7 @@ export async function rewriteCaption(input) {
       signal: AbortSignal.timeout(60000),
     });
   } catch (err) {
-    throw Object.assign(new Error(apiOfflineHint), { offline: true, cause: err });
+    throw Object.assign(new Error(`${bridgeOfflineHint} ${apiOfflineHint}`), { offline: true, cause: err });
   }
   const body = await r.json().catch(() => ({}));
   if (!r.ok) {

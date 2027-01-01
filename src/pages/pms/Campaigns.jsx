@@ -27,6 +27,8 @@ import {
   campaignPhase, campaignProgress, daysUntil, CAMPAIGN_STATUSES, CAMPAIGN_STATUS, CAMPAIGN_TONES, KPI_PRESETS,
 } from '../../data/campaignStore';
 import { useIdeas, addIdea, toggleIdea, removeIdea, ideaToTask, ideaToPost } from '../../data/ideaStore';
+import { generateIdeas } from '../../services/ideas';
+import { useClaudeState } from '../../data/claudeStore';
 import { pillarsFor, pillarOf, PILLAR, HOOK_TYPES } from '../../data/pillars';
 import { kindOf } from '../../data/brandLinkStore';
 import { SLOT_TIME } from '../../data/calendarImport.js';
@@ -516,6 +518,9 @@ function IdeaDump({ home, campaigns, pillars, me, posts }) {
   const [hookType, setHookType] = useState('');
   const [toast, setToast] = useState(null);
   const [showPlaced, setShowPlaced] = useState(false);
+  const [thinking, setThinking] = useState(false);
+  const [claudeNote, setClaudeNote] = useState('');
+  const claude = useClaudeState();
 
   const mine = all.filter((i) => i.channel === 'social' && (i.property ?? 'a22') === home);
   const open = mine.filter((i) => i.status === 'open');
@@ -531,6 +536,35 @@ function IdeaDump({ home, campaigns, pillars, me, posts }) {
   const placedNote = (post) => {
     setToast({ post });
     setTimeout(() => setToast(null), 8000);
+  };
+  // Five ideas from Claude Code on Sean's laptop (the bridge), tagged and dropped on the board like typed ones.
+  const askClaude = async () => {
+    setThinking(true);
+    setClaudeNote('');
+    try {
+      const r = await generateIdeas({
+        home,
+        homeName: PROPS[home].name,
+        campaign: campaign || null,
+        campaigns: campaigns.map((c) => ({ name: c.name, goal: c.goal ?? '', start: c.start ?? null, end: c.end ?? null })),
+        pillar: pillar || null,
+        pillars: pillars.map((p) => ({ id: p.id, label: p.label, note: p.note ?? p.desc ?? '' })),
+        format: format || null,
+        formats: IDEA_FORMATS,
+        hookType: hookType || null,
+        hookTypes: HOOK_TYPES.map((h) => h.id),
+        count: 5,
+        alreadyOnBoard: open.slice(0, 15).map((i) => i.text),
+        recentPosts: (posts ?? []).slice(0, 12).map((p) => p.title),
+      });
+      const list = Array.isArray(r?.ideas) ? r.ideas : [];
+      list.forEach((i) => addIdea({ text: String(i.text ?? '').trim(), channel: 'social', property: home, campaign: campaign || null, pillar: i.pillar || pillar || null, format: i.format || format || null, hookType: i.hookType || hookType || null, createdBy: me?.id ?? null }));
+      setClaudeNote(list.length ? `${list.length} ideas from Claude added to the board.` : 'Claude sent nothing back.');
+    } catch (err) {
+      setClaudeNote(err.message);
+    } finally {
+      setThinking(false);
+    }
   };
 
   return (
@@ -554,7 +588,11 @@ function IdeaDump({ home, campaigns, pillars, me, posts }) {
           {HOOK_TYPES.map((h) => <option key={h.id} value={h.id}>{h.id}</option>)}
         </select>
         <button type="submit" className="btn btn--sm" disabled={!text.trim()}><Icon name="plus" size={13} strokeWidth={2.6} /> Add</button>
+        <button type="button" className="btn btn--light btn--sm" onClick={askClaude} disabled={thinking} title={claude.state === 'off' ? 'Claude is offline: the bridge on Sean\u2019s laptop is not running' : 'Five ideas from Claude, tagged with the campaign, pillar, format and hook chosen here'}>
+          <span className={`dot ${claude.state === 'off' ? 'dot--coral' : 'dot--green'}`} /> <Icon name="sparkle" size={13} /> {thinking ? 'Claude is thinking…' : 'Ask Claude for 5'}
+        </button>
       </form>
+      {claudeNote && <div className="muted" style={{ fontSize: '0.72rem', margin: '0.35rem 0 0.2rem' }}>{claudeNote}</div>}
 
       {toast && (
         <div className="cidea-toast">

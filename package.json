@@ -13,6 +13,7 @@
     "claude:wait": "node --env-file-if-exists=.env scripts/claude-wait.mjs",
     "claude:todo": "node --env-file-if-exists=.env scripts/claude-wait.mjs todo",
     "claude:reply": "node --env-file-if-exists=.env scripts/claude-reply.mjs",
+    "sop:find": "node scripts/sop-find.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint ."

@@ -25,7 +25,7 @@ const HOST = os.hostname();
 const iso = () => new Date().toISOString();
 
 const beat = (handoff = false) => setDoc(WATCHER, { id: 'watcher', at: iso(), handoff, host: HOST });
-const show = (tasks) => tasks.forEach((t) => console.log(JSON.stringify({ id: t.id, text: t.text, page: t.page, author: t.author })));
+const show = (tasks) => tasks.forEach((t) => console.log(JSON.stringify({ id: t.id, kind: t.kind ?? 'ask', text: t.text, input: t.input ?? null, page: t.page, author: t.author })));
 
 async function claim(snapDocs) {
   const got = [];
@@ -74,7 +74,7 @@ async function wait() {
     if (!got.length) { busy = false; return; }
     clearInterval(hb); clearTimeout(quit);
     await beat(true).catch(() => {});
-    console.log('FROM THE PMS. Start the watcher again in the background first (npm run claude:wait), then do these, and answer each with npm run claude:reply -- <id> "<one short line>":');
+    console.log('FROM THE PMS. Start the watcher again in the background first (npm run claude:wait), then do these. See CLAUDE.md "Jobs from the PMS" for what each kind expects; answer with npm run claude:reply -- <id> --json <file> (caption, ideas, sop, newsletter) or npm run claude:reply -- <id> "<one short line>" (ask):');
     show(got);
     process.exit(0);
   }, (err) => { clearInterval(hb); clearTimeout(quit); leave(1, `STOP: Firestore listener failed (${err.code ?? err.message}). Fix the rules, then start the watcher again.`); });

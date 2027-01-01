@@ -3,6 +3,7 @@
  * When the API is not running, `askSops` throws with `offline: true`.
  */
 import { apiUrl, apiOfflineHint } from './apiBase';
+import { bridgeOnline, runOnBridge } from './bridge';
 
 async function call(path, init, timeout = 90000) {
   let r;
@@ -25,6 +26,8 @@ async function call(path, init, timeout = 90000) {
  * @returns {Promise<{found, answer, followUp, sources: [{docId, title, kind, tag, section, sectionId, quote}], related, model}>}
  */
 export function askSops(question, history = []) {
+  // Claude Code on the laptop answers from the same index (scripts/sop-find.mjs) when the bridge is on.
+  if (bridgeOnline()) return runOnBridge('sop', { question, history: history.slice(-6) });
   return call('/api/sop/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, history }) });
 }
 

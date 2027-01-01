@@ -4,6 +4,7 @@
  * so the page can offer a sample digest instead.
  */
 import { apiUrl, apiOfflineHint } from './apiBase';
+import { bridgeOnline, runOnBridge } from './bridge';
 
 export async function apiHealth() {
   try {
@@ -20,6 +21,7 @@ export async function apiHealth() {
  * @returns {Promise<{title, source, topics, gist, points, forNirvana, readSeconds, url, model}>}
  */
 export async function summarizeArticle(input) {
+  if (bridgeOnline()) return runOnBridge('newsletter', input, { timeoutMs: 6 * 60 * 1000 });
   let r;
   try {
     r = await fetch(apiUrl('/api/summarize'), {
