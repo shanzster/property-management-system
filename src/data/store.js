@@ -9,7 +9,7 @@
  *
  *   const tasks = createStore({ col: 'tasks', key: 'nirvana:tasks', hydrate, serialize });
  *   tasks.use()            -> array, live
- *   tasks.useSync()        -> { mode, status, note, project }
+ *   tasks.useSync()        -> { mode, status, note, project, pending }  (pending = refused writes waiting on this device)
  *   tasks.set(record)      -> upsert (record.id required)
  *   tasks.update(id, patch)
  *   tasks.remove(id)
@@ -18,6 +18,35 @@
 import { useSyncExternalStore } from 'react';
 import { collection, deleteDoc, doc, getDocsFromServer, limit as qLimit, onSnapshot, orderBy, query, setDoc, writeBatch } from 'firebase/firestore';
 import { db, describeFirestoreError, projectId } from '../services/firebase';
+import { createOutbox } from './outbox';
+
+/**
+ * Every store registers its sync state here so one place (the status strip) can say whether the
+ * PMS is saving to Firestore at all. useSyncHealth() returns the worst status across stores.
+ */
+const registry = [];
+export function registerSync(entry) { registry.push(entry); }
+const RANK = { error: 3, connecting: 2, off: 1, live: 0 };
+function healthSnapshot() {
+  let worst = null;
+  let pending = 0;
+  registry.forEach(({ getSync }) => {
+    const s = getSync();
+    pending += s.pending ?? 0;
+    if (!worst || (RANK[s.status] ?? 0) > (RANK[worst.status] ?? 0)) worst = s;
+  });
+  return { status: worst?.status ?? 'off', note: worst?.note ?? '', mode: worst?.mode ?? 'local', pending };
+}
+let healthCache = healthSnapshot();
+let healthDirty = true;
+const getHealth = () => { if (healthDirty) { healthCache = healthSnapshot(); healthDirty = false; } return healthCache; };
+const subscribeHealth = (l) => {
+  const offs = registry.map(({ subscribe }) => subscribe(() => { healthDirty = true; l(); }));
+  return () => offs.forEach((off) => off());
+};
+export function useSyncHealth() {
+  return useSyncExternalStore(subscribeHealth, getHealth, getHealth);
+}
 
 /**
  * Firestore rejects `undefined` anywhere in a document, nested objects and
@@ -58,13 +87,14 @@ export function createStore({ col, key, version = 1, hydrate = (x) => x, seriali
     }
   }
 
-  let state = loadLocal();
+  const outbox = createOutbox(key);
+  let state = outbox.overlay(loadLocal(), hydrate).sort(sorter);
   let sync = db
-    ? { mode: 'firebase', status: 'connecting', note: '', project: projectId }
-    : { mode: 'local', status: 'off', note: 'Firebase is not configured (VITE_FIREBASE_* in .env).', project: null };
+    ? { mode: 'firebase', status: 'connecting', note: '', project: projectId, pending: outbox.count() }
+    : { mode: 'local', status: 'off', note: 'Firebase is not configured (VITE_FIREBASE_* in .env).', project: null, pending: 0 };
   const listeners = new Set();
   const emit = () => listeners.forEach((l) => l());
-  const setSync = (patch) => { sync = { ...sync, ...patch }; emit(); };
+  const setSync = (patch) => { sync = { ...sync, ...patch, pending: outbox.count() }; emit(); };
   const remoteError = (err) => setSync({ status: 'error', note: describeFirestoreError(err) });
 
   function commitLocal(next) {
@@ -73,17 +103,44 @@ export function createStore({ col, key, version = 1, hydrate = (x) => x, seriali
     emit();
   }
 
-  // setDoc throws synchronously on invalid data, so catch both paths and surface them as a sync error instead of a lost record.
+  // A refused write goes to the outbox (kept on this device, laid over every snapshot, replayed later)
+  // instead of being rolled back and lost. setDoc throws synchronously on invalid data, so catch both paths.
+  const refused = (entry) => (err) => {
+    outbox.add(entry);
+    state = outbox.overlay(state, hydrate).sort(sorter);
+    saveLocal(state);
+    remoteError(err);
+  };
+  const settled = (id) => () => { if (outbox.remove(id)) setSync({}); };
   const remoteSet = (item) => {
     if (!db) return Promise.resolve();
+    const data = clean(serialize(item));
     try {
-      return setDoc(doc(db, col, item.id), clean(serialize(item))).catch(remoteError);
+      return setDoc(doc(db, col, item.id), data).then(settled(item.id)).catch(refused({ id: item.id, op: 'set', data }));
     } catch (err) {
-      remoteError(err);
+      refused({ id: item.id, op: 'set', data })(err);
       return Promise.resolve();
     }
   };
-  const remoteDelete = (id) => (db ? deleteDoc(doc(db, col, id)).catch(remoteError) : Promise.resolve());
+  const remoteDelete = (id) => (db ? deleteDoc(doc(db, col, id)).then(settled(id)).catch(refused({ id, op: 'delete' })) : Promise.resolve());
+  // Once the server answers again, send the waiting writes. Failures stay in the outbox for the next try.
+  let replaying = false;
+  async function replay() {
+    if (replaying || !db || !outbox.count()) return;
+    replaying = true;
+    for (const x of outbox.list()) {
+      try {
+        if (x.op === 'delete') await deleteDoc(doc(db, col, x.id));
+        else await setDoc(doc(db, col, x.id), x.data);
+        outbox.remove(x.id);
+      } catch (err) {
+        remoteError(err);
+        break;
+      }
+    }
+    replaying = false;
+    setSync({});
+  }
 
   if (db) {
     const constraints = [];
@@ -92,14 +149,25 @@ export function createStore({ col, key, version = 1, hydrate = (x) => x, seriali
     const q = constraints.length ? query(collection(db, col), ...constraints) : collection(db, col);
     const applySnap = (snap) => {
       if (snap.empty && snap.metadata.fromCache && state.length) return; // nothing cached yet: keep the local copy until the server answers
-      state = snap.docs.map((d) => hydrate({ id: d.id, ...d.data() })).sort(sorter);
+      state = outbox.overlay(snap.docs.map((d) => hydrate({ id: d.id, ...d.data() })), hydrate).sort(sorter);
       saveLocal(state);
       setSync({
         status: 'live',
         note: snap.metadata.fromCache ? 'Showing the local copy, syncing when Firestore answers.' : snap.metadata.hasPendingWrites ? 'Saving…' : '',
       });
+      if (!snap.metadata.fromCache) replay();
     };
-    onSnapshot(q, { includeMetadataChanges: true }, applySnap, remoteError);
+    // Firestore ends the listener on permission-denied, so a rules fix would never reach an open
+    // tab: listen again every 30 s after an error until the stream holds.
+    let retry = null;
+    const listen = () => {
+      onSnapshot(q, { includeMetadataChanges: true }, applySnap, (err) => {
+        remoteError(err);
+        clearTimeout(retry);
+        retry = setTimeout(listen, 30_000);
+      });
+    };
+    listen();
     // A phone tab that was in the background can sit on a dropped stream for minutes before the SDK
     // reconnects; a shift widget read on the sofa must not say someone is on when they left. On
     // return to the foreground ask the server directly; the live stream carries on afterwards.
@@ -128,6 +196,7 @@ export function createStore({ col, key, version = 1, hydrate = (x) => x, seriali
   const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l); };
   const getState = () => state;
   const getSync = () => sync;
+  registerSync({ col, subscribe, getSync });
 
   return {
     col,

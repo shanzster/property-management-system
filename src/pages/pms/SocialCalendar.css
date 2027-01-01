@@ -7,6 +7,16 @@
 .soc-headstat__value small { font-size: 0.78rem; font-weight: 500; color: var(--cc-text-2); }
 .soc-headstat__sep { width: 1px; height: 34px; background: var(--cc-line); }
 
+/* Firestore refusing writes: nothing typed here reaches the team until the rules are fixed. */
+.soc-sync-alert {
+  display: flex; gap: 0.6rem; align-items: flex-start;
+  margin-bottom: 0.9rem; padding: 0.7rem 0.9rem;
+  border: 1px solid var(--cc-coral); border-radius: var(--cc-radius, 12px);
+  background: var(--cc-coral-soft); font-size: 0.8rem; line-height: 1.45;
+}
+.soc-sync-alert .dot { margin-top: 0.35rem; flex: none; }
+.soc-sync-alert strong { font-weight: 600; }
+
 .soc-toolbar {
   display: flex;
   align-items: center;

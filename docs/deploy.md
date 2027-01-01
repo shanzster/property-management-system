@@ -71,7 +71,7 @@ That matches "open the website and it loads". No 24-hour processes.
 | Posts, tasks, chat not shared between people | `VITE_FIREBASE_*` missing | Add them, then Redeploy. |
 | Scheduled post did not go out | Nobody had the PMS open at that time | Open the calendar; it publishes on the next status poll. |
 | Klaviyo page times out | Function duration | Reload once; the second call is served from the warm cache. |
-| Everything worked, then `permission-denied` in Firestore | Rules changed | Firebase console → Firestore → Rules. |
+| Everything worked, then `permission-denied` in Firestore; posts vanish on reload; DATA pill reads NOT SAVING | The console's **test mode** rules expired (they carry a 30-day `request.time` limit; ours ran out 2026-12-31) | Firebase console → Firestore Database → Rules → paste `firestore.rules` from the repo → Publish. Or `npx firebase-tools login` then `npx firebase-tools deploy --only firestore:rules`. Changes made while the rules were wrong wait on that device (outbox) and go up by themselves once the rules allow them. |
 
 ## Security notes for a public URL
 

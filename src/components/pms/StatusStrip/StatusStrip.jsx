@@ -4,6 +4,7 @@ import { PROPS } from '../../../data/ops';
 import { useTeamPresence, onlineCount } from '../../../data/chatStore';
 import { useHomesLive } from '../../../services/hospitable';
 import { ROSTER, useCoverage, recordFor, stateOf } from '../../../data/coverageStore';
+import { useSyncHealth } from '../../../data/store';
 import { PH_ZONE, ZONE_OF, PLACE_OF, zoneLabel, zoneName, fmtTimeIn, dateStrIn, fmtDateIn } from '../../../utils/zones';
 import './StatusStrip.css';
 
@@ -25,6 +26,9 @@ function StatusStrip() {
   const team = useTeamPresence();
   const homes = useHomesLive();
   const coverage = useCoverage();
+  const health = useSyncHealth();
+  const dataLed = health.mode !== 'firebase' ? '' : health.status === 'live' ? 'status__led--green' : health.status === 'error' ? 'status__led--coral' : 'status__led--yellow';
+  const dataLabel = health.mode !== 'firebase' ? 'This device only' : health.status === 'live' ? 'Saving live' : health.status === 'error' ? 'NOT SAVING' : 'Connecting';
   const onShift = ROSTER.filter((p) => stateOf(p, recordFor(coverage, p.id), now).state === 'on');
   const opsOn = onShift.filter((p) => p.tier === 'ops');
   const escOn = onShift.filter((p) => p.tier === 'escalation');
@@ -69,6 +73,12 @@ function StatusStrip() {
         <span className={`status__led ${opsOn.length ? 'status__led--green' : 'status__led--coral'}`} aria-hidden="true" />
         <span className="status__label">{opsOn.length ? opsOn.map((p) => p.name).join(' + ') : 'Nobody covering'}</span>
         <span className="status__detail">{escOn.length ? `Esc: ${escOn.map((p) => p.name).join(' + ')}` : 'No escalation'}</span>
+      </Link>
+      <Link to="/pms/settings" className="status__home status__team" title={health.mode !== 'firebase' ? 'Firebase is not configured: records live in this browser only.' : health.status === 'live' ? `Saving to Firestore (${health.note || 'live'})` : health.note}>
+        <span className="status__code">DATA</span>
+        <span className={`status__led ${dataLed}`} aria-hidden="true" />
+        <span className="status__label">{dataLabel}</span>
+        <span className="status__detail">{health.pending ? `${health.pending} waiting` : health.status === 'error' ? 'Fix the rules' : ''}</span>
       </Link>
       <Link to="/pms/chat" className="status__home status__team" title={active.length ? `${active.map((m) => `${m.name} (${m.state})`).join(', ')}` : 'Nobody else is signed in'}>
         <span className="status__code">TEAM</span>

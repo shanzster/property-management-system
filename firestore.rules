@@ -1,0 +1,14 @@
+rules_version = '2';
+
+// The PMS signs people in with its own four accounts (src/services/auth.js), not Firebase Auth,
+// and the Vercel function writes with the web SDK, so the rules cannot check request.auth yet.
+// Everything the app stores is shared team data; access is open until Firebase Auth replaces
+// the login stub (see docs/api-status.md). Do NOT use the console's "test mode" rules: they
+// carry a request.time expiry and stopped every save on 2026-12-31 without warning.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}

@@ -20,6 +20,8 @@ import { useSyncExternalStore } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, setDoc, writeBatch } from 'firebase/firestore';
 import { PROPS, PLATFORM, PLATFORM_FORMATS } from './social';
 import { db, describeFirestoreError, projectId } from '../services/firebase';
+import { registerSync } from './store';
+import { createOutbox } from './outbox';
 import { postSystem } from './chatStore';
 import { mergeImported } from './calendarImport.js';
 
@@ -90,15 +92,17 @@ function saveLocal(posts) {
   }
 }
 
-let state = loadLocal();
+// Writes Firestore refused (rules denied, bad data) wait here and stay visible until they go through.
+const outbox = createOutbox(KEY);
+let state = outbox.overlay(loadLocal(), hydrate);
 let sync = db
-  ? { mode: 'firebase', status: 'connecting', note: '', project: projectId }
-  : { mode: 'local', status: 'off', note: 'Firebase is not configured (VITE_FIREBASE_* in .env).', project: null };
+  ? { mode: 'firebase', status: 'connecting', note: '', project: projectId, pending: outbox.count() }
+  : { mode: 'local', status: 'off', note: 'Firebase is not configured (VITE_FIREBASE_* in .env).', project: null, pending: 0 };
 const listeners = new Set();
 const emit = () => listeners.forEach((l) => l());
 
 function setSync(patch) {
-  sync = { ...sync, ...patch };
+  sync = { ...sync, ...patch, pending: outbox.count() };
   emit();
 }
 
@@ -112,32 +116,71 @@ function remoteError(err) {
   setSync({ status: 'error', note: describeFirestoreError(err) });
 }
 
-const remoteSet = (post) => (db ? setDoc(doc(db, COL, post.id), serialize(post)).catch(remoteError) : Promise.resolve());
-const remoteDelete = (id) => (db ? deleteDoc(doc(db, COL, id)).catch(remoteError) : Promise.resolve());
+// A refused write is kept in the outbox and laid back over the state, so the post stays on screen
+// and on this device instead of being rolled back by the SDK and lost on the next reload.
+const refused = (entry) => (err) => {
+  outbox.add(entry);
+  state = outbox.overlay(state, hydrate);
+  saveLocal(state);
+  remoteError(err);
+};
+const settled = (id) => () => { if (outbox.remove(id)) setSync({}); };
+const remoteSet = (post) => {
+  if (!db) return Promise.resolve();
+  const data = serialize(post);
+  return setDoc(doc(db, COL, post.id), data).then(settled(post.id)).catch(refused({ id: post.id, op: 'set', data }));
+};
+const remoteDelete = (id) => (db ? deleteDoc(doc(db, COL, id)).then(settled(id)).catch(refused({ id, op: 'delete' })) : Promise.resolve());
+
+// Once the server answers again, send the waiting writes; whatever still fails waits for the next try.
+let replaying = false;
+async function replay() {
+  if (replaying || !db || !outbox.count()) return;
+  replaying = true;
+  for (const x of outbox.list()) {
+    try {
+      if (x.op === 'delete') await deleteDoc(doc(db, COL, x.id));
+      else await setDoc(doc(db, COL, x.id), x.data);
+      outbox.remove(x.id);
+    } catch (err) {
+      remoteError(err);
+      break;
+    }
+  }
+  replaying = false;
+  setSync({});
+}
 
 if (db) {
-  onSnapshot(
-    collection(db, COL),
-    { includeMetadataChanges: true },
-    (snap) => {
-      if (snap.empty && snap.metadata.fromCache && state.length) return; // nothing cached yet, keep the local copy until the server answers
-      const docs = snap.docs.map((d) => hydrate(d.data()));
-      const samples = docs.filter(isSample);
-      if (samples.length && !snap.metadata.fromCache) {
-        // Sample posts left over from the old build: remove them for everyone, once.
-        const batch = writeBatch(db);
-        samples.forEach((p) => batch.delete(doc(db, COL, p.id)));
-        batch.commit().catch(remoteError);
-      }
-      state = docs.filter((p) => !isSample(p));
-      saveLocal(state);
-      setSync({
-        status: 'live',
-        note: snap.metadata.fromCache ? 'Showing the local copy, syncing when Firestore answers.' : snap.metadata.hasPendingWrites ? 'Saving…' : '',
-      });
-    },
-    remoteError
-  );
+  const applySnap = (snap) => {
+    if (snap.empty && snap.metadata.fromCache && state.length) return; // nothing cached yet, keep the local copy until the server answers
+    const docs = snap.docs.map((d) => hydrate(d.data()));
+    const samples = docs.filter(isSample);
+    if (samples.length && !snap.metadata.fromCache) {
+      // Sample posts left over from the old build: remove them for everyone, once.
+      const batch = writeBatch(db);
+      samples.forEach((p) => batch.delete(doc(db, COL, p.id)));
+      batch.commit().catch(remoteError);
+    }
+    state = outbox.overlay(docs.filter((p) => !isSample(p)), hydrate);
+    saveLocal(state);
+    setSync({
+      status: 'live',
+      note: snap.metadata.fromCache ? 'Showing the local copy, syncing when Firestore answers.' : snap.metadata.hasPendingWrites ? 'Saving…' : '',
+    });
+    if (!snap.metadata.fromCache) replay();
+  };
+  // Firestore ends the listener on permission-denied, so a rules fix would never reach an open tab:
+  // listen again every 30 s after an error until the stream holds.
+  let retry = null;
+  const listen = () => {
+    onSnapshot(collection(db, COL), { includeMetadataChanges: true }, applySnap, (err) => {
+      remoteError(err);
+      clearTimeout(retry);
+      retry = setTimeout(listen, 30_000);
+    });
+  };
+  listen();
   // The SDK retries quietly when the Firestore API is off or the database does not exist yet,
   // so say so instead of showing "connecting" forever. The listener stays on and recovers by itself.
   setTimeout(() => {
@@ -162,13 +205,14 @@ function subscribe(l) {
 }
 const getPostsSnapshot = () => state;
 const getSyncSnapshot = () => sync;
+registerSync({ col: COL, subscribe, getSync: getSyncSnapshot });
 
 /** All posts, live. Re-renders when any post changes, here or in Firestore. */
 export function useSocialPosts() {
   return useSyncExternalStore(subscribe, getPostsSnapshot, getPostsSnapshot);
 }
 
-/** { mode: 'firebase' | 'local', status: 'connecting' | 'live' | 'error' | 'off', note, project } */
+/** { mode: 'firebase' | 'local', status: 'connecting' | 'live' | 'error' | 'off', note, project, pending } — pending = refused writes waiting on this device */
 export function useSocialSync() {
   return useSyncExternalStore(subscribe, getSyncSnapshot, getSyncSnapshot);
 }

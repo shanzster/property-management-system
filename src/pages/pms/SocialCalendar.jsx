@@ -1014,7 +1014,7 @@ function SocialCalendar() {
 
         {sync.mode === 'firebase' && sync.status !== 'live' && (
           <div className="muted" style={{ fontSize: '0.7rem', padding: '0 0.25rem' }}>
-            <span className={`dot ${sync.status === 'error' ? 'dot--coral' : 'dot--yellow'}`} /> {sync.status === 'connecting' ? 'Connecting to Firebase…' : `Saved on this device. ${sync.note}`}
+            <span className={`dot ${sync.status === 'error' ? 'dot--coral' : 'dot--yellow'}`} /> {sync.status === 'connecting' ? 'Connecting to Firebase…' : `Saved on this device only${sync.pending ? `, ${sync.pending} waiting to sync` : ''}.`}
           </div>
         )}
 
@@ -1042,6 +1042,18 @@ function SocialCalendar() {
 
       {/* ---------- Main ---------- */}
       <div className="page__main">
+        {sync.mode === 'firebase' && sync.status === 'error' && (
+          <div className="soc-sync-alert" role="alert">
+            <span className="dot dot--coral" />
+            <div>
+              <strong>Not saving to the shared calendar.</strong>{' '}
+              {sync.pending
+                ? `${sync.pending} change${sync.pending === 1 ? '' : 's'} made here ${sync.pending === 1 ? 'is' : 'are'} waiting on this device and will go up once Firestore accepts them.`
+                : 'Anything you add now stays on this device until Firestore accepts it.'}{' '}
+              <span className="muted">{sync.note}</span>
+            </div>
+          </div>
+        )}
         <div className="page-head">
           <div>
             <h1 className="page-head__title">Content calendar</h1>

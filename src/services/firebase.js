@@ -53,7 +53,7 @@ export async function startAnalytics() {
 /** A short, human reason for a Firestore error code. */
 export function describeFirestoreError(err) {
   const code = err?.code ?? '';
-  if (code.includes('permission-denied')) return 'Firestore rules deny access. Open the rules in the Firebase console and allow reads and writes for now.';
+  if (code.includes('permission-denied')) return 'Firestore rules refuse every read and write (the console\'s "test mode" rules expire after 30 days). Fix: Firebase console → Firestore Database → Rules, paste firestore.rules from the repo, Publish. Changes made meanwhile wait on this device and go up once the rules allow them.';
   if (code.includes('unavailable')) return 'Firestore unreachable. Working from the local copy until it comes back.';
   if (code.includes('failed-precondition')) return 'Firestore database not created yet. In the Firebase console open Build > Firestore Database and create one.';
   if (code.includes('not-found')) return 'Firestore database not found. Create it in the Firebase console (Build > Firestore Database).';
