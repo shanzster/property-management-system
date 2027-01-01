@@ -64,7 +64,7 @@ export const NAV_BY_ROLE = {
   // Sean's sidebar is grouped by root area (2026-12-04): the day, the socials pipeline, the other
   // channels, the business behind the posts, his own pages, and the knowledge tools.
   marketing: [
-    { group: 'Home', items: [ITEMS.dashboard, ITEMS.agenda, ITEMS.chat] },
+    { group: 'Home', items: [ITEMS.dashboard, ITEMS.agenda, ITEMS.guests, ITEMS.chat] },
     { group: 'Socials', items: [ITEMS.social, ITEMS.campaigns, ITEMS.feed, ITEMS.inbox, ITEMS.analytics] },
     { group: 'Channels', items: [ITEMS.website, ITEMS.email, ITEMS.ads, ITEMS.crm, ITEMS.newsletter] },
     { group: 'Business', items: [ITEMS.homes, ITEMS.bookings, ITEMS.reports, ITEMS.globe] },
@@ -100,7 +100,7 @@ export const QUICK_BY_ROLE = {
  * which opens the full navigation as a sheet. `short` is the label under the icon.
  */
 export const TABS_BY_ROLE = {
-  marketing: [{ ...ITEMS.dashboard, short: 'Home' }, { ...ITEMS.social, short: 'Calendar' }, ITEMS.campaigns, { ...ITEMS.chat, short: 'Chat' }],
+  marketing: [{ ...ITEMS.dashboard, short: 'Home' }, { ...ITEMS.social, short: 'Calendar' }, { ...ITEMS.guests, short: 'Guests' }, { ...ITEMS.chat, short: 'Chat' }],
   ops: [{ ...ITEMS.dashboard, short: 'Home' }, { ...ITEMS.guests, short: 'Guests' }, { ...ITEMS.reservations, short: 'Stays' }, { ...ITEMS.chat, short: 'Chat' }],
   ceo: [{ ...ITEMS.dashboard, short: 'Home' }, ITEMS.approvals, { ...ITEMS.social, short: 'Calendar' }, { ...ITEMS.chat, short: 'Chat' }],
 };
