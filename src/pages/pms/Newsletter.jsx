@@ -1,30 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import Icon from '../../components/pms/Icon/Icon';
 import Panel from '../../components/pms/Panel/Panel';
-import { fmtDate, isSameDay, isoWeek, startOfWeek } from '../../utils/dates';
+import { fmtDate } from '../../utils/dates';
 import { TOPICS } from '../../data/newsletter';
-import { useDigests, useDigestSync, addDigest, toggleDigest, markRead, removeDigest } from '../../data/newsletterStore';
+import { useDigests, addDigest, toggleDigest, markRead, removeDigest } from '../../data/newsletterStore';
 import { summarizeArticle, findArticles } from '../../services/summarize';
 import { useClaudeState } from '../../data/claudeStore';
 import { useAuth } from '../../context/AuthContext';
 import { memberFor } from '../../data/team';
 import './Newsletter.css';
 
-function weekLabel(d) {
-  const monday = startOfWeek(d);
-  const thisMonday = startOfWeek(new Date());
-  if (isSameDay(monday, thisMonday)) return 'This week';
-  if (isSameDay(monday, new Date(thisMonday.getTime() - 7 * 86400000))) return 'Last week';
-  return `Week ${isoWeek(monday)} · ${fmtDate(monday)}`;
-}
-
-function TopicChip({ id }) {
-  const t = TOPICS[id] ?? TOPICS.other;
-  return <span className={`chip ${t.tone ? `chip--${t.tone}` : ''}`}>{t.label}</span>;
-}
-
-/* ---------- One digest ---------- */
+/* ---------- One digest: source, title, gist; open for the three points and the one action ---------- */
 
 function Digest({ d, onToggle, onOpen, onRemove, open }) {
   return (
@@ -34,42 +20,32 @@ function Digest({ d, onToggle, onOpen, onRemove, open }) {
           <span className="nl-card__favicon">{d.source[0]}</span>
           <span>{d.source}</span>
           <span className="muted">· {fmtDate(d.receivedAt)}</span>
-          {d.via === 'search' && <span className="chip chip--white" title="Claude found this one"><Icon name="search" size={10} /> Found by Claude</span>}
-          {d.model && d.via !== 'search' && <span className="chip chip--white" title={`Summarized by ${d.model}`}><Icon name="sparkle" size={10} /> Claude</span>}
+          {d.saved && <Icon name="bookmark" size={11} />}
+          <span className="nl-card__chev"><Icon name="chevronDown" size={14} strokeWidth={2.4} /></span>
         </span>
         <span className="nl-card__title">{d.title}</span>
         <span className="nl-card__gist">{d.gist}</span>
-        <span className="nl-card__meta">
-          <span className="chip chip--ink"><Icon name="clock" size={10} strokeWidth={2.4} /> {d.readSeconds}s read</span>
-          {d.topics.map((t) => <TopicChip key={t} id={t} />)}
-          <span className="nl-card__chev"><Icon name="chevronDown" size={14} strokeWidth={2.4} /></span>
-        </span>
       </button>
 
       {open && (
         <div className="nl-card__body">
           <div className="nl-card__cols">
-            <div>
-              <div className="eyebrow">What they said</div>
-              <ol className="nl-points">
-                {d.points.map((p, i) => <li key={i}>{p}</li>)}
-              </ol>
-            </div>
+            <ol className="nl-points">
+              {d.points.map((p, i) => <li key={i}>{p}</li>)}
+            </ol>
             <div className="nl-action">
-              <div className="eyebrow" style={{ color: 'var(--cc-text-2)' }}>For Nirvana</div>
+              <div className="eyebrow" style={{ color: 'var(--cc-text-2)' }}>Do this</div>
               <p>{d.forNirvana}</p>
             </div>
           </div>
           <div className="nl-card__foot">
             <div className="hstack">
               {d.url && <a className="btn btn--light btn--sm" href={d.url} target="_blank" rel="noreferrer"><Icon name="link" size={12} /> Read the original</a>}
-              <Link to="/pms/social" className="btn btn--light btn--sm"><Icon name="calendar" size={12} /> Turn into a post idea</Link>
-              <Link to="/pms/tasks" className="btn btn--light btn--sm"><Icon name="check" size={12} /> Make a task</Link>
             </div>
             <div className="hstack">
               <button type="button" className={`btn btn--sm ${d.saved ? '' : 'btn--light'}`} onClick={() => onToggle(d.id, 'saved')}><Icon name="bookmark" size={12} /> {d.saved ? 'Saved' : 'Save'}</button>
               <button type="button" className="btn btn--light btn--sm" onClick={() => onToggle(d.id, 'read')}>{d.read ? 'Mark unread' : 'Mark read'}</button>
-              <button type="button" className="btn btn--icon btn--light btn--sm" aria-label="Remove" title="Remove this digest" onClick={() => onRemove(d.id)}><Icon name="x" size={12} /></button>
+              <button type="button" className="btn btn--icon btn--light btn--sm" aria-label="Remove" title="Remove" onClick={() => onRemove(d.id)}><Icon name="x" size={12} /></button>
             </div>
           </div>
         </div>
@@ -160,16 +136,14 @@ function AddDrawer({ onClose, onAdd, claude }) {
   );
 }
 
-/* ---------- Page ---------- */
+/* ---------- Page: one list, newest first ---------- */
 
 function Newsletter() {
   const items = useDigests();
-  const sync = useDigestSync();
   const claude = useClaudeState();
   const { user } = useAuth();
   const me = memberFor(user);
   const [filter, setFilter] = useState('unread');
-  const [topic, setTopic] = useState(null);
   const [openId, setOpenId] = useState(null);
   const [adding, setAdding] = useState(false);
   const [finding, setFinding] = useState(false);
@@ -177,7 +151,7 @@ function Newsletter() {
 
   useEffect(() => {
     if (!toast) return undefined;
-    const t = setTimeout(() => setToast(''), 4000);
+    const t = setTimeout(() => setToast(''), 5000);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -185,25 +159,12 @@ function Newsletter() {
     let list = items;
     if (filter === 'unread') list = list.filter((d) => !d.read);
     if (filter === 'saved') list = list.filter((d) => d.saved);
-    if (topic) list = list.filter((d) => d.topics.includes(topic));
-    return [...list].sort((a, b) => b.receivedAt - a.receivedAt);
-  }, [items, filter, topic]);
+    return list;
+  }, [items, filter]);
 
-  const groups = useMemo(() => {
-    const map = new Map();
-    shown.forEach((d) => {
-      const k = weekLabel(d.receivedAt);
-      if (!map.has(k)) map.set(k, []);
-      map.get(k).push(d);
-    });
-    return [...map.entries()];
-  }, [shown]);
+  const unread = items.filter((d) => !d.read).length;
+  const offline = claude.state === 'off';
 
-  const unread = items.filter((d) => !d.read);
-  const minutes = Math.round(unread.reduce((s, d) => s + d.readSeconds, 0) / 60 * 10) / 10;
-  const topicCounts = Object.keys(TOPICS).map((t) => ({ id: t, n: items.filter((d) => d.topics.includes(t)).length })).filter((t) => t.n > 0);
-
-  const toggle = (id, key) => toggleDigest(id, key);
   const open = (id) => {
     setOpenId((cur) => (cur === id ? null : id));
     markRead(id);
@@ -212,15 +173,15 @@ function Newsletter() {
   const add = (digest) => {
     const d = addDigest(digest, { via: 'link', by: me?.id ?? null });
     setAdding(false);
-    if (!d) { setToast('That article is already in the list.'); return; }
+    if (!d) { setToast('That article is already here.'); return; }
     setOpenId(d.id);
     setFilter('all');
-    setToast(`Digested by Claude in a ${d.readSeconds}-second read.`);
+    setToast('Added.');
   };
   // Claude searches the web for new STR marketing articles, reads them and writes the digests.
   const find = async () => {
     setFinding(true);
-    setToast('Claude is searching. This takes a few minutes; you can leave the page.');
+    setToast('Claude is looking. A few minutes; you can leave the page.');
     try {
       const r = await findArticles({
         count: 5,
@@ -230,7 +191,7 @@ function Newsletter() {
       const added = (r?.digests ?? []).map((d) => addDigest(d, { via: 'search', by: me?.id ?? null })).filter(Boolean);
       setFilter('unread');
       if (added.length) setOpenId(added[0].id);
-      setToast(added.length ? `Claude found ${added.length} new article${added.length === 1 ? '' : 's'}.` : 'Claude found nothing new this time.');
+      setToast(added.length ? `${added.length} new.` : 'Nothing new this time.');
     } catch (err) {
       setToast(err.message);
     } finally {
@@ -239,43 +200,12 @@ function Newsletter() {
   };
 
   return (
-    <div className="page page--left-rail nl">
-      <aside className="page__rail">
-        <Panel tone="yellow" shape="star">
-          <div className="eyebrow" style={{ color: 'var(--cc-text-2)' }}>Unread</div>
-          <div className="stat__value" style={{ fontSize: '2rem', margin: '0.1rem 0' }}>{unread.length}</div>
-          <div className="panel__sub">About {minutes} min to clear. Each digest is a 30-second read.</div>
-        </Panel>
-
-        <Panel tone="white" title="Topics" action={topic ? <button type="button" className="btn btn--ghost btn--sm" onClick={() => setTopic(null)}>Clear</button> : null}>
-          {topicCounts.map((t) => (
-            <button type="button" key={t.id} className={`check ${topic === t.id ? 'is-on' : ''}`} onClick={() => setTopic((x) => (x === t.id ? null : t.id))}>
-              <span className="check__box">{topic === t.id && <Icon name="check" size={11} strokeWidth={3} />}</span>
-              <span className={`dot ${TOPICS[t.id].tone ? `dot--${TOPICS[t.id].tone}` : ''}`} />
-              <span className="check__label">{TOPICS[t.id].label}</span>
-              <span className="check__count">{t.n}</span>
-            </button>
-          ))}
-        </Panel>
-
-        <Panel tone="beige" title="Where articles come from">
-          <ul className="nl-sources">
-            <li><Icon name="search" size={13} /><span>Find articles: Claude searches the web for new STR marketing reads and skips what is already here</span></li>
-            <li><Icon name="link" size={13} /><span>A link or text you paste here</span></li>
-            <li><Icon name="sparkle" size={13} /><span>Every digest is the gist, three points and one action for Nirvana</span></li>
-          </ul>
-          <div className="hstack" style={{ marginTop: '0.6rem', gap: '0.4rem' }}>
-            <span className={`chip ${claude.state === 'off' ? 'chip--coral' : 'chip--green'}`}><span className="dot" style={{ background: 'currentColor' }} /> Claude {claude.state === 'off' ? 'offline' : claude.state === 'working' ? 'busy' : 'online'}</span>
-            {sync.status === 'error' && <span className="chip chip--coral">Not saving</span>}
-          </div>
-        </Panel>
-      </aside>
-
-      <div className="page__main">
+    <div className="page nl">
+      <div className="nl-main">
         <div className="page-head">
           <div>
             <h1 className="page-head__title">Newsletter</h1>
-            <p className="page-head__lede">STR marketing articles, each cut down to the main idea and three points. Thirty seconds a piece, then back to work.</p>
+            <p className="page-head__lede">{unread === 0 ? 'You are caught up.' : `${unread} to read, thirty seconds each.`}</p>
           </div>
           <div className="page-head__tools">
             <div className="seg">
@@ -283,8 +213,8 @@ function Newsletter() {
                 <button type="button" key={k} className={`seg__btn ${filter === k ? 'is-active' : ''}`} onClick={() => setFilter(k)}>{l}</button>
               ))}
             </div>
-            <button type="button" className="btn btn--light" onClick={find} disabled={finding || claude.state === 'off'} title={claude.state === 'off' ? 'Claude is offline: the bridge on Sean’s laptop is not running' : 'Claude searches the web and writes five new digests'}>
-              <Icon name="search" size={14} strokeWidth={2.4} /> {finding ? 'Claude is searching…' : 'Find articles'}
+            <button type="button" className="btn btn--light" onClick={find} disabled={finding || offline} title={offline ? 'Claude is offline' : 'Claude finds five new articles and writes the digests'}>
+              <Icon name="search" size={14} strokeWidth={2.4} /> {finding ? 'Looking…' : 'Find articles'}
             </button>
             <button type="button" className="btn" onClick={() => setAdding(true)}><Icon name="plus" size={14} strokeWidth={2.4} /> Add article</button>
           </div>
@@ -292,18 +222,13 @@ function Newsletter() {
 
         {toast && <div className="chip chip--ink chip--lg" role="status">{toast}</div>}
 
-        {groups.length === 0 && (
-          <Panel tone="white"><div className="empty">{items.length === 0 ? 'Nothing read yet. Press Find articles and Claude brings five.' : filter === 'unread' ? 'You are caught up.' : 'Nothing under this filter.'}</div></Panel>
+        {shown.length === 0 && (
+          <Panel tone="white"><div className="empty">{items.length === 0 ? 'Nothing yet. Press Find articles.' : filter === 'unread' ? 'You are caught up.' : 'Nothing saved.'}</div></Panel>
         )}
 
-        {groups.map(([label, list]) => (
-          <section key={label} className="nl-group">
-            <div className="section-head"><h2>{label}</h2><span className="muted" style={{ fontSize: '0.76rem' }}>{list.length} article{list.length === 1 ? '' : 's'}</span></div>
-            <div className="nl-list">
-              {list.map((d) => <Digest key={d.id} d={d} open={openId === d.id} onOpen={open} onToggle={toggle} onRemove={remove} />)}
-            </div>
-          </section>
-        ))}
+        <div className="nl-list">
+          {shown.map((d) => <Digest key={d.id} d={d} open={openId === d.id} onOpen={open} onToggle={(id, key) => toggleDigest(id, key)} onRemove={remove} />)}
+        </div>
       </div>
 
       {adding && <AddDrawer onClose={() => setAdding(false)} onAdd={add} claude={claude} />}
