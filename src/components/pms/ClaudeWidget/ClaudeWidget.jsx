@@ -1,58 +1,42 @@
-import { useState } from 'react';
-import { useLocation } from 'react-router-dom';
-import Panel from '../Panel/Panel';
-import Icon from '../Icon/Icon';
-import { useAuth } from '../../../context/AuthContext';
-import { memberFor } from '../../../data/team';
-import { useClaudeTasks, useClaudeSync, useClaudeState, askClaude } from '../../../data/claudeStore';
+import { useClaudeState } from '../../../data/claudeStore';
 import { ago } from '../../../utils/format';
 import './ClaudeWidget.css';
 
-const LABEL = {
-  live: { led: 'green', title: 'Claude is listening', hint: 'Type an ask. It lands in the Claude Code session on Sean\u2019s laptop.' },
-  working: { led: 'yellow', title: 'Claude is working', hint: 'It took the last ask and will answer here when done.' },
-  off: { led: 'coral', title: 'Claude is off', hint: 'The bridge on Sean\u2019s laptop is not running. Asks still queue and are picked up when it starts.' },
-};
+/** Claude's starburst mark, drawn here so the widget needs no image. */
+function ClaudeMark({ size = 30 }) {
+  const rays = Array.from({ length: 8 }, (_, i) => {
+    const a = (i * Math.PI) / 4 + Math.PI / 8;
+    const r = i % 2 ? 11 : 13;
+    return <line key={i} x1={16 + Math.cos(a) * 4} y1={16 + Math.sin(a) * 4} x2={16 + Math.cos(a) * r} y2={16 + Math.sin(a) * r} />;
+  });
+  return (
+    <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round">
+      {rays}
+    </svg>
+  );
+}
 
 /**
- * Dashboard panel: is Claude listening right now, the last few asks with their replies,
- * and a one-line composer. Works anywhere the PMS is open, because it only talks to Firestore.
+ * Dashboard tile: is Claude on? Green circle while the watcher on Sean's laptop is sending
+ * heartbeats (npm run claude:wait), red when it has gone quiet. Reads Firestore, so it is
+ * right on the hosted site and on a phone too.
  */
-export default function ClaudeWidget({ limit = 4 }) {
-  const { user } = useAuth();
-  const me = memberFor(user);
-  const { pathname } = useLocation();
-  const tasks = useClaudeTasks();
-  const sync = useClaudeSync();
+export default function ClaudeWidget() {
   const s = useClaudeState();
-  const [text, setText] = useState('');
-  const l = LABEL[s.state];
-  const recent = tasks.slice(0, limit);
-  const send = () => {
-    if (!text.trim()) return;
-    askClaude({ text, page: pathname, member: me });
-    setText('');
-  };
-  const beat = s.at ? (s.ageS < 60 ? `heartbeat ${Math.round(s.ageS)}s ago` : `last seen ${ago(s.at)} ago`) : 'never seen';
+  const on = s.state !== 'off';
+  const since = s.at && s.at.getTime() > 0 ? (s.ageS < 90 ? `${Math.round(s.ageS)}s ago` : `${ago(s.at)} ago`) : 'never';
+  const detail = on ? (s.state === 'working' ? 'Busy with a task' : 'Listening on the laptop') : `Last seen ${since}`;
   return (
-    <Panel tone="white" className="cw" title={<span className="cw__title"><span className={`dot dot--${l.led}`} aria-hidden="true" /> {l.title}</span>} sub={`${beat}${s.host ? ` · ${s.host}` : ''}${sync.mode === 'firebase' && sync.status !== 'live' ? ' · not synced' : ''}`}>
-      <p className="cw__hint muted">{l.hint}</p>
-      {recent.length > 0 && (
-        <ul className="cw__list">
-          {recent.map((t) => (
-            <li key={t.id} className={`cw__item cw__item--${t.status}`}>
-              <div className="cw__ask"><strong>{t.author}</strong> <span className="muted">· {t.at ? `${ago(t.at)} ago` : ''}</span><br />{t.text}</div>
-              {t.reply
-                ? <div className="cw__reply"><Icon name="sparkle" size={11} /> {t.reply}</div>
-                : <div className="cw__wait muted">{t.status === 'has' ? 'Claude is on it' : s.state === 'off' ? 'Queued until the bridge starts' : 'Sent, waiting for Claude'}</div>}
-            </li>
-          ))}
-        </ul>
-      )}
-      <form className="cw__form" onSubmit={(e) => { e.preventDefault(); send(); }}>
-        <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask Claude to change something" aria-label="Ask Claude" maxLength={4000} />
-        <button type="submit" className="btn btn--sm" disabled={!text.trim()}><Icon name="send" size={12} strokeWidth={2.4} /> Send</button>
-      </form>
-    </Panel>
+    <div className={`cw cw--${on ? 'on' : 'off'}`} title={on ? `Claude is on (heartbeat ${since}${s.host ? ` from ${s.host}` : ''})` : 'Claude Code is not running the bridge on Sean\u2019s laptop'}>
+      <span className="cw__mark">
+        <ClaudeMark />
+        <span className="cw__dot" aria-hidden="true" />
+      </span>
+      <span className="cw__text">
+        <span className="cw__name">Claude</span>
+        <span className="cw__state">{on ? 'Online' : 'Offline'}</span>
+        <span className="cw__detail">{detail}</span>
+      </span>
+    </div>
   );
 }
