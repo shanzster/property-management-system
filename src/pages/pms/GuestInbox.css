@@ -107,3 +107,24 @@
   .gi-thread__tools { width: 100%; }
 }
 
+
+/* ---------- The stay card, topics, draft note, summary ---------- */
+.gi-stay { margin: 0; padding: 0.55rem 1rem; border-bottom: 1px solid var(--cc-line); display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.25rem 1.2rem; font-size: 0.76rem; background: color-mix(in srgb, var(--cc-raise) 45%, transparent); }
+.gi-stay__row { display: flex; gap: 0.5rem; align-items: baseline; min-width: 0; }
+.gi-stay dt { flex: none; width: 64px; font-size: 0.62rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--cc-text-2); }
+.gi-stay dd { margin: 0; min-width: 0; }
+.gi-summary { margin: 0.6rem 1rem 0; padding: 0.6rem 0.8rem; border-radius: var(--cc-r-tile); background: color-mix(in srgb, var(--cc-yellow) 16%, transparent); font-size: 0.78rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.gi-summary strong { display: inline-block; width: 70px; font-size: 0.62rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--cc-text-2); }
+.gi-row.is-late .gi-row__dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--cc-coral) 35%, transparent); }
+.gi-row.is-late .gi-row__time { color: var(--cc-coral); font-weight: 700; }
+.gi-wait--soft { background: var(--cc-green); }
+.gi-wait--late { box-shadow: 0 0 0 3px color-mix(in srgb, var(--cc-coral) 35%, transparent); }
+.gi-draftnote { display: flex; gap: 0.4rem; align-items: flex-start; font-size: 0.72rem; padding: 0.35rem 0.6rem; border-radius: var(--cc-r-tile); background: color-mix(in srgb, var(--cc-blue) 18%, transparent); }
+.gi-draftnote--warn { background: color-mix(in srgb, var(--cc-coral) 22%, transparent); }
+.gi-draftnote svg { flex: none; margin-top: 2px; }
+.gi-draftnote a { text-decoration: underline; }
+.gi-draft { flex: none; height: 42px; border-radius: 21px; }
+.gi-quick__item { display: inline-flex; align-items: center; gap: 0.2rem; flex: none; }
+.gi-quick__chip--ghost { border-style: dashed; color: var(--cc-text-2); display: inline-flex; align-items: center; gap: 0.25rem; }
+.gi-quick__x { border: 0; background: var(--cc-coral); color: var(--cc-on-pastel, #0e1013); width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.gi-quick__new { min-width: 320px; height: 28px; font-size: 0.74rem; padding: 0 0.6rem; }

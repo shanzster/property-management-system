@@ -4,7 +4,7 @@
  *   GET /api/hospitable/status     { enabled, fetchedAt, error }
  *   GET /api/hospitable/snapshot   { fetchedAt, properties: [...], reservations: [...] }
  *   GET /api/hospitable/inbox      { fetchedAt, conversations: [...] }   guest threads for stays around today
- *   GET /api/hospitable/thread/:id { reservation, messages, scheduled }  one stay, fresh
+ *   GET /api/hospitable/thread/:id { reservation, messages, scheduled }  one stay, fresh (reservation carries otherStays)
  *   POST /api/hospitable/thread/:id/send { body }                        reply to the guest through Hospitable
  *
  * Reads the Public API v2 with the personal access token in HOSPITABLE_TOKEN
@@ -375,8 +375,13 @@ export async function handleHospitable(req, res, { json, readBody }) {
   if (one) {
     if (!hospitableEnabled) { off(); return true; }
     try {
-      const [messages, scheduled] = await Promise.all([thread(one[1], url.searchParams.get('force') === '1'), scheduledFor(one[1])]);
-      json(res, 200, { id: one[1], messages, scheduled, fetchedAt: new Date().toISOString() });
+      const [messages, scheduled, snap] = await Promise.all([thread(one[1], url.searchParams.get('force') === '1'), scheduledFor(one[1]), snapshot().catch(() => null)]);
+      const r = snap?.reservations.find((x) => x.id === one[1]) ?? null;
+      const prop = r ? snap.properties.find((p) => p.id === r.propertyId) : null;
+      // Other accepted stays by the same guest inside the snapshot window (45 days back, 120 ahead).
+      const otherStays = r?.guestId ? snap.reservations.filter((x) => x.guestId === r.guestId && x.id !== r.id && x.accepted).length : 0;
+      const reservation = r ? { ...r, checkIn: r.checkIn ?? prop?.checkin ?? null, checkOut: r.checkOut ?? prop?.checkout ?? null, otherStays } : null;
+      json(res, 200, { id: one[1], messages, scheduled, reservation, fetchedAt: new Date().toISOString() });
     } catch (err) {
       json(res, err.status === 401 ? 401 : 502, { error: err.message });
     }

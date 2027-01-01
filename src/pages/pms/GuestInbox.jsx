@@ -15,6 +15,10 @@ import { useAuth } from '../../context/AuthContext';
 import { memberFor } from '../../data/team';
 import { PROPS } from '../../data/ops';
 import { useGuestInbox, fetchThread, sendGuestMessage } from '../../services/guestInbox';
+import { draftReply, summarizeThread } from '../../services/guestAssist';
+import { useClaudeState } from '../../data/claudeStore';
+import { useQuickReplies, addQuickReply, removeQuickReply, seedQuickReplies, fill, DEFAULTS as QUICK_DEFAULTS, PHASES as QUICK_PHASES } from '../../data/quickReplyStore';
+import { TOPICS, conversationTopic, needsReply, isLate, LATE_HOURS } from '../../utils/guestTopics';
 import { useNow } from '../../hooks/useNow';
 import { fmtTimeIn, fmtDateIn, dateStrIn, zoneOf, PH_ZONE } from '../../utils/zones';
 import { ago } from '../../utils/format';
@@ -23,13 +27,27 @@ import './GuestInbox.css';
 const PLATFORM = { airbnb: { label: 'Airbnb', tone: 'coral' }, vrbo: { label: 'Vrbo', tone: 'blue' }, booking: { label: 'Booking.com', tone: 'blue' }, direct: { label: 'Direct', tone: 'green' }, manual: { label: 'Direct', tone: 'green' } };
 const PHASE = { 'in-stay': { label: 'In the house', tone: 'green' }, upcoming: { label: 'Arriving', tone: 'yellow' }, past: { label: 'Checked out', tone: 'white' } };
 const EMOJI = ['👋', '😊', '🙏', '👍', '❤️', '🎉', '☕', '🏔️'];
-const QUICK = [
-  'Thanks for the message! Checking on this now, back to you shortly.',
-  'Glad to hear it! Enjoy your stay, and let us know if you need anything.',
-  'So sorry about that, we are on it. I will update you as soon as I know more.',
-  'Safe travels! Message us any time on the way.',
-];
 const fmtDay = (s) => (s ? new Date(`${s}T12:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '');
+const fmtDayLong = (s) => (s ? new Date(`${s}T12:00:00`).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : '');
+/** Hospitable gives "16:00" on a property and "2027-02-12T16:00:00-05:00" on a stay; both become "16:00". */
+const clockPart = (v) => { const m = /(?:^|T)(\d{2}):(\d{2})/.exec(v ?? ''); return m ? `${m[1]}:${m[2]}` : null; };
+const fmtClock = (v) => { const hm = clockPart(v); if (!hm) return ''; const h = Number(hm.slice(0, 2)); return `${h % 12 || 12}:${hm.slice(3)} ${h < 12 ? 'AM' : 'PM'}`; };
+/** The same moment on the PH clock. A full timestamp is exact; a bare "16:00" is read in the home's zone. */
+const phClock = (dateStr, v, tz) => {
+  if (!v) return '';
+  if (/T.*[+-]\d{2}:?\d{2}$/.test(v) || /Z$/.test(v)) return `${fmtTimeIn(new Date(v), PH_ZONE)} PH`;
+  const hm = clockPart(v);
+  if (!dateStr || !hm) return '';
+  const guess = new Date(`${dateStr}T${hm}:00Z`);
+  const local = new Date(guess.toLocaleString('en-US', { timeZone: tz }));
+  const at = new Date(guess.getTime() + (guess.getTime() - local.getTime()));
+  return `${fmtTimeIn(at, PH_ZONE)} PH`;
+};
+function TopicChip({ id, small }) {
+  const t = TOPICS[id];
+  if (!t || id === 'question') return null;
+  return <span className={`chip chip--${t.tone}`} style={small ? { fontSize: '0.58rem', height: 15, lineHeight: '15px', padding: '0 0.35rem' } : undefined}>{t.label}</span>;
+}
 const firstName = (name = '') => name.split(/\s+/)[0] || 'the guest';
 const initials = (name = '') => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || 'G';
 const waitLabel = (iso, now) => {
@@ -56,16 +74,17 @@ function ChatHeads({ list, selectedId, onSelect, now }) {
   return (
     <div className="gi-heads" role="tablist" aria-label="Guests">
       {list.map((c) => {
-        const waiting = c.unanswered ? unansweredIds(c.messages ?? []).size : 0;
+        const needs = needsReply(c);
+        const waiting = needs ? unansweredIds(c.messages ?? []).size : 0;
         return (
-          <button type="button" key={c.id} role="tab" aria-selected={c.id === selectedId} className={`gi-head ${c.id === selectedId ? 'is-selected' : ''} ${c.unanswered ? 'is-waiting' : ''}`} onClick={() => onSelect(c.id)} title={c.unanswered ? `${c.guest} · waiting ${waitLabel(c.waitingSince, now)}` : c.guest}>
+          <button type="button" key={c.id} role="tab" aria-selected={c.id === selectedId} className={`gi-head ${c.id === selectedId ? 'is-selected' : ''} ${needs ? 'is-waiting' : ''}`} onClick={() => onSelect(c.id)} title={needs ? `${c.guest} · waiting ${waitLabel(c.waitingSince, now)}` : c.guest}>
             <span className="gi-head__ring">
               <Face c={c} size={48} />
               {waiting > 0 && <span className="gi-head__badge">{waiting}</span>}
               {c.phase === 'in-stay' && <span className="gi-head__live" title="In the house" />}
             </span>
             <span className="gi-head__name">{firstName(c.guest)}</span>
-            <span className="gi-head__sub">{c.unanswered ? waitLabel(c.waitingSince, now) : PROPS[c.localId]?.short ?? ''}</span>
+            <span className="gi-head__sub">{needs ? waitLabel(c.waitingSince, now) : PROPS[c.localId]?.short ?? ''}</span>
           </button>
         );
       })}
@@ -78,8 +97,10 @@ function ChatHeads({ list, selectedId, onSelect, now }) {
 function ConversationRow({ c, selected, onSelect, now }) {
   const p = PROPS[c.localId];
   const plat = PLATFORM[c.platform] ?? { label: c.platform ?? 'Direct', tone: 'white' };
+  const topic = conversationTopic(c);
+  const needs = needsReply(c);
   return (
-    <button type="button" className={`gi-row ${selected ? 'is-selected' : ''} ${c.unanswered ? 'is-waiting' : ''}`} onClick={() => onSelect(c.id)}>
+    <button type="button" className={`gi-row ${selected ? 'is-selected' : ''} ${needs ? 'is-waiting' : ''} ${isLate(c, now) ? 'is-late' : ''}`} onClick={() => onSelect(c.id)}>
       <span className="gi-row__face"><Face c={c} size={40} />{c.phase === 'in-stay' && <span className="gi-head__live" />}</span>
       <span className="gi-row__main">
         <span className="gi-row__top">
@@ -90,10 +111,11 @@ function ConversationRow({ c, selected, onSelect, now }) {
         <span className="gi-row__meta">
           {p && <span className={`chip chip--${p.tone}`}>{p.short}</span>}
           <span className={`chip chip--${plat.tone}`}>{plat.label}</span>
+          {c.unanswered && <TopicChip id={topic} small />}
           <span>{fmtDay(c.arrival)} – {fmtDay(c.departure)}</span>
         </span>
       </span>
-      {c.unanswered && <span className="gi-row__dot" title={`Waiting ${waitLabel(c.waitingSince, now)}`} />}
+      {needs && <span className="gi-row__dot" title={`Waiting ${waitLabel(c.waitingSince, now)}`} />}
     </button>
   );
 }
@@ -126,9 +148,69 @@ function Message({ m, c, first, last, waiting, fresh }) {
   );
 }
 
+/* ---------- The stay, on one card: what you reach for while replying ---------- */
+
+function StayCard({ c, r, tz }) {
+  const plat = PLATFORM[c.platform] ?? { label: c.platform ?? 'Direct', tone: 'white' };
+  const checkin = r?.checkIn ?? c.checkIn;
+  const checkout = r?.checkOut ?? c.checkOut;
+  const people = r ? [r.adults != null ? `${r.adults} adult${r.adults === 1 ? '' : 's'}` : null, r.children ? `${r.children} child${r.children === 1 ? '' : 'ren'}` : null].filter(Boolean).join(', ') : null;
+  const facts = [
+    ['Arrives', `${fmtDayLong(c.arrival)}${checkin ? ` · ${fmtClock(checkin)} local` : ''}`, checkin ? phClock(c.arrival, checkin, tz) : ''],
+    ['Leaves', `${fmtDayLong(c.departure)}${checkout ? ` · ${fmtClock(checkout)} local` : ''}`, checkout ? phClock(c.departure, checkout, tz) : ''],
+    ['Guests', `${c.guests ?? r?.guests ?? '?'}${people ? ` (${people})` : ''}`, ''],
+    ['Pets', r ? (r.pets ? `${r.pets} dog${r.pets === 1 ? '' : 's'} on the booking` : 'None on the booking') : '', ''],
+    ['Booked on', `${plat.label} · ${c.code}${r?.status && r.status !== 'accepted' ? ` · ${r.status}` : ''}`, ''],
+    ['History', r ? (r.otherStays > 0 ? `Stayed with us before (${r.otherStays} other stay${r.otherStays === 1 ? '' : 's'} on file)` : 'First stay on file') : '', ''],
+  ].filter(([, v]) => v);
+  return (
+    <dl className="gi-stay">
+      {facts.map(([k, v, ph]) => (
+        <div key={k} className="gi-stay__row"><dt>{k}</dt><dd>{v}{ph ? <span className="muted"> · {ph}</span> : null}</dd></div>
+      ))}
+    </dl>
+  );
+}
+
+/* ---------- Quick replies: a shared library by stay phase, editable in place ---------- */
+
+function QuickReplies({ phase, ctx, onPick, me }) {
+  const stored = useQuickReplies();
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState('');
+  const list = (stored.length ? stored : QUICK_DEFAULTS.map((d, i) => ({ ...d, id: `d${i}` }))).filter((q) => q.phase === (QUICK_PHASES[phase] ? phase : 'in-stay'));
+  const startEdit = () => { if (!stored.length) seedQuickReplies(me?.id ?? null); setEditing(true); };
+  const add = () => { if (text.trim()) { addQuickReply({ phase: QUICK_PHASES[phase] ? phase : 'in-stay', text, by: me?.id ?? null }); setText(''); } };
+  return (
+    <div className="gi-quick">
+      {list.map((q) => (
+        <span key={q.id} className="gi-quick__item">
+          <button type="button" className="gi-quick__chip" onClick={() => onPick(fill(q.text, ctx))} title={fill(q.text, ctx)}>{(() => { const f = fill(q.text, ctx); return f.length > 44 ? `${f.slice(0, 44).trimEnd()}…` : f; })()}</button>
+          {editing && stored.length > 0 && <button type="button" className="gi-quick__x" aria-label="Remove" onClick={() => removeQuickReply(q.id)}><Icon name="x" size={10} strokeWidth={3} /></button>}
+        </span>
+      ))}
+      {editing ? (
+        <span className="gi-quick__item">
+          <input className="input gi-quick__new" value={text} onChange={(e) => setText(e.target.value)} placeholder={`New line for "${QUICK_PHASES[phase] ?? 'In the house'}" · {first} {arrival} {checkin}…`} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
+          <button type="button" className="btn btn--sm" onClick={add} disabled={!text.trim()}>Add</button>
+          <button type="button" className="btn btn--light btn--sm" onClick={() => setEditing(false)}>Done</button>
+        </span>
+      ) : (
+        <button type="button" className="gi-quick__chip gi-quick__chip--ghost" onClick={startEdit} title="Add or remove quick replies"><Icon name="edit" size={10} /> Edit</button>
+      )}
+    </div>
+  );
+}
+
 function Thread({ c, me, now, onSent }) {
   const [messages, setMessages] = useState(c.messages ?? []);
   const [scheduled, setScheduled] = useState([]);
+  const [reservation, setReservation] = useState(null);
+  const [showStay, setShowStay] = useState(true);
+  const [drafting, setDrafting] = useState(false);
+  const [draftNote, setDraftNote] = useState(null); // { sop, escalate } after a draft
+  const [summary, setSummary] = useState(null); // { asked, promised, open } | { busy } | { error }
+  const claude = useClaudeState();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -168,11 +250,11 @@ function Thread({ c, me, now, onSent }) {
 
   // A new conversation: start at the bottom.
   useEffect(() => {
-    setMessages(c.messages ?? []); setScheduled([]); setText(''); setError(''); setPending(0);
+    setMessages(c.messages ?? []); setScheduled([]); setReservation(null); setText(''); setError(''); setPending(0); setDraftNote(null); setSummary(null);
     atBottom.current = true;
     toBottom(false);
     let alive = true;
-    fetchThread(c.id).then((t) => { if (alive) { merge(t.messages); setScheduled(t.scheduled ?? []); } }).catch(() => {});
+    fetchThread(c.id).then((t) => { if (alive) { merge(t.messages); setScheduled(t.scheduled ?? []); setReservation(t.reservation ?? null); } }).catch(() => {});
     return () => { alive = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [c.id]);
@@ -208,6 +290,41 @@ function Thread({ c, me, now, onSent }) {
     setText((t) => (t && !t.endsWith(' ') && !t.endsWith('\n') ? `${t} ${s}` : `${t}${s}`));
     boxRef.current?.focus();
   };
+  const stayFacts = () => ({
+    guest: c.guest, first: firstName(c.guest), home: p?.name ?? c.localId, homeId: c.localId, platform: plat.label, phase: c.phase, code: c.code,
+    arrival: c.arrival, departure: c.departure, checkIn: reservation?.checkIn ?? c.checkIn ?? null, checkOut: reservation?.checkOut ?? c.checkOut ?? null,
+    nights: c.nights, guests: c.guests, adults: reservation?.adults ?? null, children: reservation?.children ?? null, pets: reservation?.pets ?? null, otherStays: reservation?.otherStays ?? null,
+    status: reservation?.status ?? c.status ?? null,
+  });
+  const recent = () => messages.slice(-10).map((m) => ({ from: m.from, name: m.name, at: m.at, text: (m.body || (m.attachments?.length ? '[photo]' : '')).slice(0, 1200) }));
+  // Claude drafts a reply from the SOP. It only fills the box: Send is still yours.
+  const draft = async () => {
+    setDrafting(true); setError(''); setDraftNote(null);
+    try {
+      const r = await draftReply({ stay: stayFacts(), messages: recent(), topic: conversationTopic(c), signedBy: me?.name ?? null });
+      if (r?.draft) setText(r.draft);
+      setDraftNote({ sop: r?.sop ?? null, escalate: r?.escalate ?? null });
+      boxRef.current?.focus();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setDrafting(false);
+    }
+  };
+  const summarize = async () => {
+    setSummary({ busy: true });
+    try {
+      setSummary(await summarizeThread({ stay: stayFacts(), messages: messages.slice(-40).map((m) => ({ from: m.from, name: m.name, at: m.at, text: (m.body || '[photo]').slice(0, 800) })) }));
+    } catch (err) {
+      setSummary({ error: err.message });
+    }
+  };
+  const copySummary = async () => {
+    if (!summary?.asked) return;
+    try { await navigator.clipboard.writeText(`${c.guest} (${c.code}, ${p?.name ?? ''})\nAsked: ${summary.asked}\nPromised: ${summary.promised}\nOpen: ${summary.open}`); setToast('Summary copied'); setTimeout(() => setToast(''), 2000); } catch { /* clipboard not allowed */ }
+  };
+  const topic = conversationTopic(c);
+  const quickCtx = { first: firstName(c.guest), home: p?.name, arrival: fmtDayLong(c.arrival), departure: fmtDayLong(c.departure), checkin: fmtClock(reservation?.checkIn ?? c.checkIn), checkout: fmtClock(reservation?.checkOut ?? c.checkOut) };
 
   const waiting = useMemo(() => (c.unanswered ? unansweredIds(messages) : new Set()), [c.unanswered, messages]);
   const rows = useMemo(() => {
@@ -236,21 +353,36 @@ function Thread({ c, me, now, onSent }) {
             {p && <span className={`chip chip--${p.tone}`}>{p.name}</span>}
             <span className={`chip chip--${plat.tone}`}>{plat.label}</span>
             <span className={`chip chip--${PHASE[c.phase]?.tone ?? 'white'}`}>{PHASE[c.phase]?.label ?? c.phase}</span>
+            {c.unanswered && <TopicChip id={topic} />}
             <span className="muted">{fmtDay(c.arrival)} – {fmtDay(c.departure)} · {c.nights ?? '?'} nights · {c.guests ?? '?'} guests</span>
           </div>
         </div>
         <div className="hstack gi-thread__tools">
-          <Link to="/pms/reservations" className="btn btn--light btn--sm"><Icon name="bed" size={13} /> Booking</Link>
+          <button type="button" className={`btn btn--sm ${showStay ? '' : 'btn--light'}`} onClick={() => setShowStay((v) => !v)}><Icon name="bed" size={13} /> Stay</button>
+          <button type="button" className="btn btn--light btn--sm" onClick={summarize} disabled={summary?.busy || claude.state === 'off' || messages.length === 0} title={claude.state === 'off' ? 'Claude is offline' : 'Three lines for a handover: asked, promised, open'}><Icon name="sparkle" size={13} /> {summary?.busy ? 'Summing up…' : 'Summary'}</button>
           <Link to="/pms/incidents?new=1" className="btn btn--light btn--sm"><Icon name="alert" size={13} /> Log incident</Link>
         </div>
       </div>
+      {showStay && <StayCard c={c} r={reservation} tz={tz} />}
+      {summary && !summary.busy && (
+        <div className="gi-summary">
+          {summary.error ? <span className="gi-error">{summary.error}</span> : (
+            <>
+              <div><strong>Asked</strong> {summary.asked}</div>
+              <div><strong>Promised</strong> {summary.promised}</div>
+              <div><strong>Open</strong> {summary.open}</div>
+              <div className="hstack" style={{ gap: '0.3rem' }}><button type="button" className="btn btn--light btn--sm" onClick={copySummary}><Icon name="copy" size={11} /> Copy</button><button type="button" className="btn btn--ghost btn--sm" onClick={() => setSummary(null)}>Close</button></div>
+            </>
+          )}
+        </div>
+      )}
 
       <div className="gi-thread__scrollwrap">
         <div className="gi-thread__scroll" ref={scrollRef} onScroll={onScroll}>
           {messages.length === 0 && <div className="empty">No messages on this booking yet. Say hi 👋</div>}
           {rows.map((r) => {
             if (r.kind === 'day') return <div key={r.key} className="gi-day"><span>{r.label}</span></div>;
-            if (r.kind === 'wait') return <div key={r.key} className="gi-wait"><Icon name="clock" size={11} /> Waiting for your reply · {waitLabel(c.waitingSince, now)}</div>;
+            if (r.kind === 'wait') return <div key={r.key} className={`gi-wait ${topic === 'thanks' ? 'gi-wait--soft' : ''} ${isLate(c, now) ? 'gi-wait--late' : ''}`}><Icon name="clock" size={11} /> {topic === 'thanks' ? `A thank-you · reply optional · ${waitLabel(c.waitingSince, now)}` : isLate(c, now) ? `Waiting ${waitLabel(c.waitingSince, now)} · past ${LATE_HOURS} hours` : `Waiting for your reply · ${waitLabel(c.waitingSince, now)}`}</div>;
             return <Message key={r.key} m={r.m} c={c} first={r.first} last={r.last} waiting={waiting.has(r.m.id)} fresh={fresh.has(r.m.id)} />;
           })}
           {scheduled.length > 0 && (
@@ -273,10 +405,20 @@ function Thread({ c, me, now, onSent }) {
       </div>
 
       <div className="gi-compose">
-        <div className="gi-quick">
-          {QUICK.map((q) => <button type="button" key={q} className="gi-quick__chip" onClick={() => insert(q)} title={q}>{q.length > 38 ? `${q.slice(0, 38).trimEnd()}…` : q}</button>)}
-        </div>
+        <QuickReplies phase={c.phase} ctx={quickCtx} onPick={insert} me={me} />
+        {draftNote && (
+          <div className={`gi-draftnote ${draftNote.escalate ? 'gi-draftnote--warn' : ''}`}>
+            {draftNote.escalate
+              ? <><Icon name="alert" size={12} /> <span><strong>Ask Yash first.</strong> {draftNote.escalate}</span></>
+              : draftNote.sop
+                ? <><Icon name="book" size={12} /> <span>From the SOP: <Link to={`/pms/ask?doc=${encodeURIComponent(draftNote.sop.docId)}&section=${encodeURIComponent(draftNote.sop.sectionId ?? '')}`}>{draftNote.sop.title} · {draftNote.sop.section}</Link>. Read it before you send.</span></>
+                : <><Icon name="sparkle" size={12} /> <span>Drafted by Claude; the SOPs do not cover this one, so check the facts before you send.</span></>}
+          </div>
+        )}
         <div className="gi-compose__row">
+          <button type="button" className="btn btn--light gi-draft" onClick={draft} disabled={drafting || busy || claude.state === 'off' || !c.unanswered} title={claude.state === 'off' ? 'Claude is offline' : !c.unanswered ? 'Nothing waiting for a reply' : 'Claude drafts a reply from the SOP. You read it, change it, and press Send.'}>
+            <Icon name="sparkle" size={13} /> {drafting ? 'Drafting…' : 'Draft'}
+          </button>
           <textarea ref={boxRef} className="input gi-compose__box" rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder={`Message ${firstName(c.guest)}…`} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} disabled={busy} />
           <button type="button" className="btn gi-send" onClick={send} disabled={!text.trim() || busy} aria-label="Send"><Icon name="send" size={15} /></button>
         </div>
@@ -284,7 +426,7 @@ function Thread({ c, me, now, onSent }) {
           <div className="gi-emoji">{EMOJI.map((e) => <button type="button" key={e} className="gi-emoji__btn" onClick={() => insert(e)} aria-label={`Add ${e}`}>{e}</button>)}</div>
           {error && <span className="gi-error">{error}</span>}
           {toast && <span className="chip chip--green gi-toast"><Icon name="check" size={11} strokeWidth={3} /> {toast}</span>}
-          {!error && !toast && <span className="muted gi-compose__hint">Enter sends · Shift+Enter new line · goes to {firstName(c.guest)} on {plat.label} as the host{me?.name ? `, signed off by ${me.name}` : ''}</span>}
+          {!error && !toast && <span className="muted gi-compose__hint">Nothing goes out until you press Send · Enter sends · Shift+Enter new line · to {firstName(c.guest)} on {plat.label}{me?.name ? `, signed off by ${me.name}` : ''}</span>}
         </div>
       </div>
     </div>
@@ -305,13 +447,13 @@ function GuestInbox() {
   useEffect(() => { if (params.get('stay')) setParams({}, { replace: true }); }, [params, setParams]);
 
   const list = useMemo(() => inbox.conversations.filter((c) => {
-    if (filter === 'waiting' && !c.unanswered) return false;
+    if (filter === 'waiting' && !needsReply(c)) return false;
     if (filter !== 'all' && filter !== 'waiting' && c.phase !== filter) return false;
     if (q && !`${c.guest} ${c.code}`.toLowerCase().includes(q.toLowerCase())) return false;
     return true;
   }), [inbox.conversations, filter, q]);
   // Heads: who is waiting, then who is in the house, then who is arriving; checked-out guests stay in the list only.
-  const heads = useMemo(() => inbox.conversations.filter((c) => c.unanswered || c.phase !== 'past').slice(0, 14), [inbox.conversations]);
+  const heads = useMemo(() => inbox.conversations.filter((c) => needsReply(c) || c.phase !== 'past').slice(0, 14), [inbox.conversations]);
   const selected = inbox.conversations.find((c) => c.id === selectedId) ?? list[0] ?? null;
   const live = inbox.status === 'live';
   const counts = { all: inbox.conversations.length, waiting: inbox.unanswered, 'in-stay': inbox.conversations.filter((c) => c.phase === 'in-stay').length, upcoming: inbox.conversations.filter((c) => c.phase === 'upcoming').length, past: inbox.conversations.filter((c) => c.phase === 'past').length };

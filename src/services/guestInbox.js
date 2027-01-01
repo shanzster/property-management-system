@@ -6,6 +6,7 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { apiUrl } from './apiBase';
+import { needsReply } from '../utils/guestTopics';
 
 const REFRESH_MS = 60000;
 
@@ -34,7 +35,7 @@ export async function loadGuestInbox(force = false) {
         if (!seen.has(m.id)) { seen.add(m.id); if (primed && m.from === 'guest') fresh.push({ ...m, conversation: c }); }
       }));
       primed = true;
-      set({ status: 'live', note: '', conversations: body.conversations, unanswered: body.unanswered, fetchedAt: new Date(body.fetchedAt) });
+      set({ status: 'live', note: '', conversations: body.conversations, unanswered: body.conversations.filter(needsReply).length, fetchedAt: new Date(body.fetchedAt) });
       if (fresh.length) newListeners.forEach((fn) => fn(fresh));
     } catch (err) {
       set({ status: state.conversations.length ? 'live' : 'error', note: err.name === 'TimeoutError' ? 'Hospitable took too long.' : err.message });
@@ -85,7 +86,7 @@ export async function sendGuestMessage(resId, text) {
   if (!r.ok) throw new Error(body.error ?? `Send failed (${r.status}).`);
   // Fold the fresh thread into the store so the list updates at once.
   state = { ...state, conversations: state.conversations.map((c) => (c.id === resId ? { ...c, messages: body.messages, count: body.messages.length, last: body.messages[body.messages.length - 1] ?? c.last, unanswered: false, waitingSince: null } : c)) };
-  state.unanswered = state.conversations.filter((c) => c.unanswered).length;
+  state.unanswered = state.conversations.filter(needsReply).length;
   body.messages.forEach((m) => seen.add(m.id));
   emit();
   return body;

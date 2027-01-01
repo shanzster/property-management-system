@@ -85,5 +85,22 @@ pieces from the last few months with concrete, usable points over generic vendor
 above, with its real `url` and `source`.
 result `{ "digests": [ <newsletter result>, ... ] }`
 
+### kind "reply"
+From the Guest inbox. input `{ stay: { guest, first, home, homeId, platform, phase, code, arrival, departure, checkIn,
+checkOut, nights, guests, adults, children, pets, otherStays, status }, messages[{from, name, at, text}] (last ten),
+topic, signedBy }`. Draft the host's reply to the guest's last message, in the first person, warm and plain, two to
+five sentences, signed off with the first name in `signedBy` when given. The facts come from the SOP: run
+`npm run sop:find -- "<the question>"` (the A22 Guest Inquiry Handling SOP covers door codes via Happy Guest, early
+check-in, pool and heating, dogs and the pet fee, quiet hours, smoking, firewood, Sonos, broken items, returning
+guests) and from `stay`. Never confirm an arrangement the SOP says needs Yash (pool exceptions, heating, occupancy or
+rule exceptions, early check-in the cleaners have not confirmed): then the draft is a holding line ("let me check and
+come back to you") and `escalate` says what to ask Yash. Never invent a door code, a price, a time or an amenity.
+The draft only fills the text box; the person sends it.
+result `{ "draft": "...", "topic": "<id>", "sop": { "docId", "title", "section": "<heading>", "sectionId" } | null, "escalate": "<what to ask Yash>" | null }`
+
+### kind "summary"
+input `{ stay, messages[] }` (the whole thread, oldest first). Three short lines for a shift handover.
+result `{ "asked": "what the guest wanted, one line", "promised": "what we told them, one line", "open": "what is still unresolved, or \"Nothing\"" }`
+
 ### kind "ask"
 Free text from the dashboard or the local box. Do it, then `npm run claude:reply -- <id> "<one short plain line>"`.

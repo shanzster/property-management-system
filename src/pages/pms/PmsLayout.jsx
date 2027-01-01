@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Icon from '../../components/pms/Icon/Icon';
 import DevSwitch from '../../components/pms/DevSwitch/DevSwitch';
@@ -15,6 +15,7 @@ import { usePublishStatus } from '../../services/publish';
 import { useInstall, promptInstall } from '../../services/install';
 import { useIncidents, openIncidents } from '../../data/incidentStore';
 import { useGuestInbox, useNewGuestMessages } from '../../services/guestInbox';
+import { isLate, LATE_HOURS } from '../../utils/guestTopics';
 import { show as showAlert } from '../../services/alerts';
 import AlertsMenu from '../../components/pms/Alerts/AlertsMenu';
 import AlertToasts from '../../components/pms/Alerts/AlertToasts';
@@ -58,11 +59,21 @@ function PmsLayout() {
   const onShift = useShifts().filter((s) => !s.outAt).length;
   const openInc = openIncidents(useIncidents()).length;
   // Kim's guest inbox polls Hospitable every minute while she is signed in; a new guest message rings the desktop.
-  const guestInbox = useGuestInbox(role === 'ops');
-  useNewGuestMessages(role === 'ops' ? (fresh) => {
+  const answersGuests = role === 'ops' || role === 'marketing';
+  const guestInbox = useGuestInbox(answersGuests);
+  useNewGuestMessages(answersGuests ? (fresh) => {
     const m = fresh[0];
     showAlert(fresh.length === 1 ? `${m.name} wrote (${m.conversation.code})` : `${fresh.length} new guest messages`, (m.body || 'Sent a photo').slice(0, 140), `/pms/guests?stay=${m.conversation.id}`, navigate, 'guest-msg');
   } : null);
+  // A guest still waiting after 12 hours rings once, for whoever answers guests.
+  const lateRung = useRef(new Set());
+  useEffect(() => {
+    if (!answersGuests) return;
+    guestInbox.conversations.filter((c) => isLate(c) && !lateRung.current.has(c.id)).forEach((c) => {
+      lateRung.current.add(c.id);
+      showAlert(`${c.guest} has waited ${LATE_HOURS} hours (${c.code})`, (c.last?.body || '').slice(0, 140), `/pms/guests?stay=${c.id}`, navigate, 'guest-late');
+    });
+  }, [answersGuests, guestInbox.conversations, navigate]);
 
   // Slack-style presence: a heartbeat while the PMS is open, so the team sees who is active.
   useEffect(() => startPresence(memberFor(user)), [user?.username]); // eslint-disable-line react-hooks/exhaustive-deps
