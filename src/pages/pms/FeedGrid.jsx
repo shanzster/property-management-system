@@ -51,14 +51,14 @@ function FeedGrid() {
   const [home, setHome] = useState('a22');
   const [platform, setPlatform] = useState('instagram');
   const [ratio, setRatio] = useState('3 / 4');
-  const [drafts, setDrafts] = useState(true);
+  const [preview, setPreview] = useState(false); // off: the phone shows only what is on the account
   const [page, setPage] = useState(0);
   const tz = zoneOf(home);
 
   const account = live && home === CONNECTED_HOME ? (platform === 'instagram' ? meta.data.instagram : meta.data.facebook) : null;
 
   const planned = useMemo(() => { const now = new Date(); return posts
-    .filter((p) => p.platform === platform && p.property?.id === home && PLANNED.includes(p.status) && (drafts || p.status === 'scheduled' || p.status === 'publishing'))
+    .filter((p) => p.platform === platform && p.property?.id === home && PLANNED.includes(p.status))
     .sort((a, b) => b.start - a.start)
     .map((p) => {
       const m = (p.media ?? []).find((x) => x.preview || x.url);
@@ -75,7 +75,7 @@ function FeedGrid() {
         pair: fmtTimePair(p.start, tz),
         post: p,
       };
-    }); }, [posts, platform, home, drafts, tz]);
+    }); }, [posts, platform, home, tz]);
 
   // Posts already on the account: from Meta when connected, else what the calendar marked as published.
   const published = useMemo(() => {
@@ -103,8 +103,9 @@ function FeedGrid() {
   }, [account, posts, platform, home]);
 
   // The phone shows posts only: a planned post without frames is not a post yet, so it waits in the rail.
-  const missing = planned.filter((t) => t.missing);
-  const tiles = [...planned.filter((t) => !t.missing), ...published];
+  // Only published posts take a tile unless the preview is on; planned ones stay in the Upcoming list.
+  const missing = preview ? planned.filter((t) => t.missing) : [];
+  const tiles = [...(preview ? planned.filter((t) => !t.missing) : []), ...published];
   const pages = Math.max(1, Math.ceil(tiles.length / 9));
   const at = Math.min(page, pages - 1);
   const shown = tiles.slice(at * 9, at * 9 + 9);
@@ -129,7 +130,7 @@ function FeedGrid() {
       <div className="page-head" style={{ gridColumn: '1 / -1' }}>
         <div>
           <h1 className="page-head__title">Feed grid</h1>
-          <p className="page-head__lede">The profile as a visitor sees it on a phone: nine tiles, newest first. Planned posts with frames sit at the top (yellow edge) above what is already on the account{account ? ' (live from Meta)' : ''}. Click a planned tile to open it in the calendar.</p>
+          <p className="page-head__lede">The profile as a visitor sees it on a phone: nine tiles, newest first, only what is on the account{account ? ' (live from Meta)' : ''}. Turn on the preview to slot the planned posts in at the top (yellow edge) and see how the grid will look.</p>
         </div>
         <div className="page-head__tools">
           <div className="seg">{HOMES.map((h) => <button type="button" key={h.id} className={`seg__btn ${home === h.id ? 'is-active' : ''}`} onClick={() => setHome(h.id)}>{h.name}</button>)}</div>
@@ -147,7 +148,7 @@ function FeedGrid() {
             <div className="fg-profile">
               <span className="fg-profile__avatar">{account?.avatar ? <img src={account.avatar} alt="" /> : <span className={`avatar avatar--lg avatar--${home === 'a22' ? 'yellow' : 'pink'}`}>{homeRec.short.slice(0, 2)}</span>}</span>
               <div className="fg-profile__stats">
-                <span><strong>{num((account?.mediaCount ?? account?.posts?.length ?? published.length) + planned.length - missing.length)}</strong><small>posts</small></span>
+                <span><strong>{num((account?.mediaCount ?? account?.posts?.length ?? published.length) + (preview ? planned.length - missing.length : 0))}</strong><small>posts</small></span>
                 <span><strong>{account?.followers != null ? num(account.followers) : '—'}</strong><small>followers</small></span>
                 <span><strong>{account?.following != null ? num(account.following) : account?.fans != null ? num(account.fans) : '—'}</strong><small>{platform === 'facebook' ? 'likes' : 'following'}</small></span>
               </div>
@@ -179,7 +180,7 @@ function FeedGrid() {
           <ul className="fg-notes">
             {streak >= 3 && <li>{streak} of the same type in a row. Mix a photo or carousel in between reels so the grid does not look like one thing.</li>}
             {missing.length > 0 && <li>{missing.length} planned post{missing.length === 1 ? ' has' : 's have'} no frames yet, so {missing.length === 1 ? 'it is' : 'they are'} not on the phone. Attach media and {missing.length === 1 ? 'it takes' : 'they take'} their tile.</li>}
-            {planned.filter((t) => t.when === 'overdue').length > 0 && <li>{planned.filter((t) => t.when === 'overdue').length} planned post{planned.filter((t) => t.when === 'overdue').length === 1 ? ' is' : 's are'} past their time and not published. Move or publish them.</li>}
+            {preview && planned.filter((t) => t.when === 'overdue').length > 0 && <li>{planned.filter((t) => t.when === 'overdue').length} planned post{planned.filter((t) => t.when === 'overdue').length === 1 ? ' is' : 's are'} past their time and not published. Move or publish them.</li>}
             {streak < 3 && missing.length === 0 && <li>Good mix. The next nine alternate types and every tile has media.</li>}
           </ul>
         </Panel>
@@ -204,7 +205,7 @@ function FeedGrid() {
         )}
 
         <Panel tone="white" title="Upcoming" sub={planned.length ? `${planned.length} planned on ${PLATFORM[platform].label}` : 'Nothing planned yet'} action={
-          <label className="check" style={{ fontSize: '0.72rem' }}><input type="checkbox" checked={drafts} onChange={(e) => setDrafts(e.target.checked)} /> <span className="check__label">Drafts too</span></label>
+          <label className="check" style={{ fontSize: '0.72rem' }}><input type="checkbox" checked={preview} onChange={(e) => setPreview(e.target.checked)} /> <span className="check__label">Preview on the phone</span></label>
         }>
           <ul className="rows">
             {planned.slice().sort((a, b) => a.start - b.start).slice(0, 10).map((t) => (
