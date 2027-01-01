@@ -1111,6 +1111,7 @@ function SocialCalendar() {
               <Icon name="file" size={13} /> Import sheet
               <input type="file" accept=".xlsx,.xlsm,.xls" hidden onChange={(e) => { importSheet(e.target.files?.[0]); e.target.value = ''; }} />
             </label>}
+            {!ceo && <a className="btn btn--light btn--sm" href="/templates/content-calendar-template.xlsx" download="content-calendar-template.xlsx" title="A blank month in the right shape: the columns the import reads, one example row per slot, and a How to sheet."><Icon name="download" size={13} /> Template</a>}
             <button type="button" className="btn btn--ghost btn--sm" onClick={() => setAnchor(now)} style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>Today</button>
             <button type="button" className="btn btn--icon btn--light btn--sm" aria-label="Previous" onClick={() => move(-1)}><Icon name="chevronLeft" size={14} strokeWidth={2.4} /></button>
             <button type="button" className="btn btn--icon btn--light btn--sm" aria-label="Next" onClick={() => move(1)}><Icon name="chevronRight" size={14} strokeWidth={2.4} /></button>
