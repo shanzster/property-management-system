@@ -20,6 +20,7 @@ import { useClaudeState } from '../../data/claudeStore';
 import { useQuickReplies, addQuickReply, removeQuickReply, seedQuickReplies, fill, DEFAULTS as QUICK_DEFAULTS, PHASES as QUICK_PHASES } from '../../data/quickReplyStore';
 import { TOPICS, conversationTopic, needsReply, isLate, LATE_HOURS } from '../../utils/guestTopics';
 import { useNow } from '../../hooks/useNow';
+import { usePhone } from '../../hooks/usePhone';
 import { fmtTimeIn, fmtDateIn, dateStrIn, zoneOf, PH_ZONE } from '../../utils/zones';
 import { ago } from '../../utils/format';
 import './GuestInbox.css';
@@ -202,11 +203,11 @@ function QuickReplies({ phase, ctx, onPick, me }) {
   );
 }
 
-function Thread({ c, me, now, onSent }) {
+function Thread({ c, me, now, onSent, phone = false, onBack = null }) {
   const [messages, setMessages] = useState(c.messages ?? []);
   const [scheduled, setScheduled] = useState([]);
   const [reservation, setReservation] = useState(null);
-  const [showStay, setShowStay] = useState(true);
+  const [showStay, setShowStay] = useState(!phone);
   const [drafting, setDrafting] = useState(false);
   const [draftNote, setDraftNote] = useState(null); // { sop, escalate } after a draft
   const [summary, setSummary] = useState(null); // { asked, promised, open } | { busy } | { error }
@@ -344,9 +345,10 @@ function Thread({ c, me, now, onSent }) {
   }, [messages, tz, now, waiting]);
 
   return (
-    <div className="gi-thread">
+    <div className={`gi-thread ${phone ? 'gi-thread--phone' : ''}`}>
       <div className="gi-thread__head">
-        <Face c={c} size={40} />
+        {onBack && <button type="button" className="btn btn--icon btn--light btn--sm gi-back" aria-label="Back to the list" onClick={onBack}><Icon name="chevronLeft" size={16} strokeWidth={2.6} /></button>}
+        <Face c={c} size={phone ? 34 : 40} />
         <div className="gi-thread__title">
           <div className="gi-thread__name">{c.guest} <span className="muted gi-thread__code">{c.code}</span></div>
           <div className="gi-thread__facts">
@@ -358,9 +360,9 @@ function Thread({ c, me, now, onSent }) {
           </div>
         </div>
         <div className="hstack gi-thread__tools">
-          <button type="button" className={`btn btn--sm ${showStay ? '' : 'btn--light'}`} onClick={() => setShowStay((v) => !v)}><Icon name="bed" size={13} /> Stay</button>
-          <button type="button" className="btn btn--light btn--sm" onClick={summarize} disabled={summary?.busy || claude.state === 'off' || messages.length === 0} title={claude.state === 'off' ? 'Claude is offline' : 'Three lines for a handover: asked, promised, open'}><Icon name="sparkle" size={13} /> {summary?.busy ? 'Summing up…' : 'Summary'}</button>
-          <Link to="/pms/incidents?new=1" className="btn btn--light btn--sm"><Icon name="alert" size={13} /> Log incident</Link>
+          <button type="button" className={`btn btn--sm ${showStay ? '' : 'btn--light'}`} onClick={() => setShowStay((v) => !v)} title="The stay: dates, clocks, guests, pets"><Icon name="bed" size={13} />{phone ? '' : ' Stay'}</button>
+          <button type="button" className="btn btn--light btn--sm" onClick={summarize} disabled={summary?.busy || claude.state === 'off' || messages.length === 0} title={claude.state === 'off' ? 'Claude is offline' : 'Three lines for a handover: asked, promised, open'}><Icon name="sparkle" size={13} />{phone ? '' : summary?.busy ? ' Summing up…' : ' Summary'}</button>
+          {!phone && <Link to="/pms/incidents?new=1" className="btn btn--light btn--sm"><Icon name="alert" size={13} /> Log incident</Link>}
         </div>
       </div>
       {showStay && <StayCard c={c} r={reservation} tz={tz} />}
@@ -440,10 +442,13 @@ function GuestInbox() {
   const me = memberFor(user);
   const inbox = useGuestInbox(true);
   const now = useNow(30000);
+  const phone = usePhone();
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState('all');
   const [q, setQ] = useState('');
   const [selectedId, setSelectedId] = useState(params.get('stay'));
+  const [open, setOpen] = useState(Boolean(params.get('stay'))); // phone: the thread is open over the list
+  const pick = (id) => { setSelectedId(id); setOpen(true); };
   useEffect(() => { if (params.get('stay')) setParams({}, { replace: true }); }, [params, setParams]);
 
   const list = useMemo(() => inbox.conversations.filter((c) => {
@@ -454,7 +459,8 @@ function GuestInbox() {
   }), [inbox.conversations, filter, q]);
   // Heads: who is waiting, then who is in the house, then who is arriving; checked-out guests stay in the list only.
   const heads = useMemo(() => inbox.conversations.filter((c) => needsReply(c) || c.phase !== 'past').slice(0, 14), [inbox.conversations]);
-  const selected = inbox.conversations.find((c) => c.id === selectedId) ?? list[0] ?? null;
+  const selected = inbox.conversations.find((c) => c.id === selectedId) ?? (phone ? null : list[0] ?? null);
+  const threadOpen = phone ? open && selected : Boolean(selected);
   const live = inbox.status === 'live';
   const counts = { all: inbox.conversations.length, waiting: inbox.unanswered, 'in-stay': inbox.conversations.filter((c) => c.phase === 'in-stay').length, upcoming: inbox.conversations.filter((c) => c.phase === 'upcoming').length, past: inbox.conversations.filter((c) => c.phase === 'past').length };
 
@@ -474,9 +480,9 @@ function GuestInbox() {
       {inbox.status === 'off' && <Panel tone="yellow"><strong>Hospitable is not connected.</strong> <span className="muted">{inbox.note}</span></Panel>}
       {inbox.status === 'error' && <Panel tone="coral"><strong>Could not load the inbox.</strong> <span className="muted">{inbox.note}</span></Panel>}
 
-      <ChatHeads list={heads} selectedId={selected?.id} onSelect={setSelectedId} now={now} />
+      <ChatHeads list={heads} selectedId={selected?.id} onSelect={pick} now={now} />
 
-      <div className="gi">
+      <div className={`gi ${phone && threadOpen ? 'gi--thread-open' : ''}`}>
         <aside className="gi-list">
           <div className="gi-list__tools">
             <div className="seg" style={{ flexWrap: 'wrap' }}>
@@ -489,12 +495,14 @@ function GuestInbox() {
           <div className="gi-list__scroll">
             {inbox.status === 'loading' && <div className="empty">Loading every thread from Hospitable…</div>}
             {live && list.length === 0 && <div className="empty">{inbox.conversations.length === 0 ? 'No stays with messages around today.' : 'Nothing matches.'}</div>}
-            {list.map((c) => <ConversationRow key={c.id} c={c} selected={selected?.id === c.id} onSelect={setSelectedId} now={now} />)}
+            {list.map((c) => <ConversationRow key={c.id} c={c} selected={selected?.id === c.id} onSelect={pick} now={now} />)}
           </div>
         </aside>
-        <section className="gi-main">
-          {selected ? <Thread c={selected} me={me} now={now} onSent={() => inbox.reload()} /> : <div className="empty gi-main__empty">{live ? 'Pick a guest to start chatting.' : 'Waiting for Hospitable.'}</div>}
-        </section>
+        {(!phone || threadOpen) && (
+          <section className="gi-main">
+            {selected ? <Thread c={selected} me={me} now={now} onSent={() => inbox.reload()} phone={phone} onBack={phone ? () => setOpen(false) : null} /> : <div className="empty gi-main__empty">{live ? 'Pick a guest to start chatting.' : 'Waiting for Hospitable.'}</div>}
+          </section>
+        )}
       </div>
     </div>
   );
