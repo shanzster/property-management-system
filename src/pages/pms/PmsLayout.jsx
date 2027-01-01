@@ -12,7 +12,7 @@ import { useEmailApprovals, awaitingEmailApproval } from '../../data/emailApprov
 import { useShifts } from '../../data/timeStore';
 import { useAlerts, useAlertWatcher } from '../../services/alerts';
 import { usePublishStatus } from '../../services/publish';
-import { useInstall, promptInstall } from '../../services/install';
+import { useInstall, promptInstall, reloadApp } from '../../services/install';
 import { useIncidents, openIncidents } from '../../data/incidentStore';
 import { useGuestInbox, useNewGuestMessages } from '../../services/guestInbox';
 import { isLate, LATE_HOURS } from '../../utils/guestTopics';
@@ -207,6 +207,11 @@ function PmsLayout() {
                 <span className="side__user-role">{user?.roleLabel}</span>
               </span>
             </Link>
+            {install.installed && (
+              <button type="button" className="side__logout" onClick={reloadApp} aria-label="Reload the app" title="Reload the app and pick up the latest version">
+                <Icon name="refresh" size={15} />
+              </button>
+            )}
             <button type="button" className="side__logout" onClick={() => setPwOpen(true)} aria-label="Change password" title="Change password">
               <Icon name="key" size={15} />
             </button>
@@ -228,6 +233,11 @@ function PmsLayout() {
             <StatusStrip />
 
             <div className="top__tools">
+              {install.installed && (
+                <button type="button" className="top__icon" aria-label="Reload the app" title="Reload the app and pick up the latest version" onClick={reloadApp}>
+                  <Icon name="refresh" size={17} />
+                </button>
+              )}
               <Link to={accountTo} className="top__icon" aria-label="Account" title={`${user?.name} · ${user?.roleLabel}`}>
                 <span className="top__initials">{initials(user?.name)}</span>
               </Link>

@@ -98,3 +98,15 @@ export function registerServiceWorker() {
     navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => undefined);
   });
 }
+
+/**
+ * Reload the installed app. A home-screen app has no address bar and no pull-to-refresh, so this is the
+ * only way to pick up a new build: ask the service worker to check for one, then reload the page.
+ */
+export async function reloadApp() {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration?.('/');
+    await reg?.update?.();
+  } catch { /* no worker here */ }
+  window.location.reload();
+}
