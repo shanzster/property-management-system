@@ -408,7 +408,10 @@ function Thread({ c, me, now, onSent, phone = false, onBack = null }) {
 
       <div className="gi-compose">
         <QuickReplies phase={c.phase} ctx={quickCtx} onPick={insert} me={me} />
-        {draftNote && (
+        {drafting && (
+          <div className="gi-draftnote"><Icon name="sparkle" size={12} /> <span>Claude is reading the thread and the SOP on the laptop. Usually under a minute; the draft lands here by itself.</span></div>
+        )}
+        {draftNote && !drafting && (
           <div className={`gi-draftnote ${draftNote.escalate ? 'gi-draftnote--warn' : ''}`}>
             {draftNote.escalate
               ? <><Icon name="alert" size={12} /> <span><strong>Ask Yash first.</strong> {draftNote.escalate}</span></>
@@ -418,7 +421,7 @@ function Thread({ c, me, now, onSent, phone = false, onBack = null }) {
           </div>
         )}
         <div className="gi-compose__row">
-          <button type="button" className="btn btn--light gi-draft" onClick={draft} disabled={drafting || busy || claude.state === 'off' || !c.unanswered} title={claude.state === 'off' ? 'Claude is offline' : !c.unanswered ? 'Nothing waiting for a reply' : 'Claude drafts a reply from the SOP. You read it, change it, and press Send.'}>
+          <button type="button" className="btn btn--light gi-draft" onClick={claude.state === 'off' ? () => setError('Claude is offline: the bridge on Sean\u2019s laptop is not running.') : !c.unanswered ? () => setError(`Nothing from ${firstName(c.guest)} is waiting for a reply, so there is nothing to draft.`) : draft} disabled={drafting || busy} title={claude.state === 'off' ? 'Claude is offline' : !c.unanswered ? 'Nothing waiting for a reply' : 'Claude drafts a reply from the SOP. You read it, change it, and press Send.'}>
             <Icon name="sparkle" size={13} /> {drafting ? 'Drafting…' : 'Draft'}
           </button>
           <textarea ref={boxRef} className="input gi-compose__box" rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder={`Message ${firstName(c.guest)}…`} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} disabled={busy} />
