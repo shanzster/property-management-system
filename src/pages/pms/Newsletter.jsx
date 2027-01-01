@@ -3,8 +3,12 @@ import { Link } from 'react-router-dom';
 import Icon from '../../components/pms/Icon/Icon';
 import Panel from '../../components/pms/Panel/Panel';
 import { fmtDate, isSameDay, isoWeek, startOfWeek } from '../../utils/dates';
-import { DIGESTS, TOPICS, sampleDigest } from '../../data/newsletter';
-import { summarizeArticle, apiHealth } from '../../services/summarize';
+import { TOPICS } from '../../data/newsletter';
+import { useDigests, useDigestSync, addDigest, toggleDigest, markRead, removeDigest } from '../../data/newsletterStore';
+import { summarizeArticle, findArticles } from '../../services/summarize';
+import { useClaudeState } from '../../data/claudeStore';
+import { useAuth } from '../../context/AuthContext';
+import { memberFor } from '../../data/team';
 import './Newsletter.css';
 
 function weekLabel(d) {
@@ -22,7 +26,7 @@ function TopicChip({ id }) {
 
 /* ---------- One digest ---------- */
 
-function Digest({ d, onToggle, onOpen, open }) {
+function Digest({ d, onToggle, onOpen, onRemove, open }) {
   return (
     <article className={`nl-card ${d.read ? 'is-read' : ''} ${open ? 'is-open' : ''}`}>
       <button type="button" className="nl-card__head" onClick={() => onOpen(d.id)} aria-expanded={open}>
@@ -30,8 +34,8 @@ function Digest({ d, onToggle, onOpen, open }) {
           <span className="nl-card__favicon">{d.source[0]}</span>
           <span>{d.source}</span>
           <span className="muted">· {fmtDate(d.receivedAt)}</span>
-          {d.via === 'label' && <span className="chip chip--white" title="Arrived via the 11_Learning_Newsletters Gmail label">Gmail</span>}
-          {d.model && <span className="chip chip--white" title={`Summarized by ${d.model}`}><Icon name="sparkle" size={10} /> Claude</span>}
+          {d.via === 'search' && <span className="chip chip--white" title="Claude found this one"><Icon name="search" size={10} /> Found by Claude</span>}
+          {d.model && d.via !== 'search' && <span className="chip chip--white" title={`Summarized by ${d.model}`}><Icon name="sparkle" size={10} /> Claude</span>}
         </span>
         <span className="nl-card__title">{d.title}</span>
         <span className="nl-card__gist">{d.gist}</span>
@@ -65,6 +69,7 @@ function Digest({ d, onToggle, onOpen, open }) {
             <div className="hstack">
               <button type="button" className={`btn btn--sm ${d.saved ? '' : 'btn--light'}`} onClick={() => onToggle(d.id, 'saved')}><Icon name="bookmark" size={12} /> {d.saved ? 'Saved' : 'Save'}</button>
               <button type="button" className="btn btn--light btn--sm" onClick={() => onToggle(d.id, 'read')}>{d.read ? 'Mark unread' : 'Mark read'}</button>
+              <button type="button" className="btn btn--icon btn--light btn--sm" aria-label="Remove" title="Remove this digest" onClick={() => onRemove(d.id)}><Icon name="x" size={12} /></button>
             </div>
           </div>
         </div>
@@ -75,7 +80,7 @@ function Digest({ d, onToggle, onOpen, open }) {
 
 /* ---------- Add article drawer ---------- */
 
-function AddDrawer({ onClose, onAdd, online }) {
+function AddDrawer({ onClose, onAdd, claude }) {
   const [mode, setMode] = useState('url');
   const [url, setUrl] = useState('');
   const [text, setText] = useState('');
@@ -92,12 +97,8 @@ function AddDrawer({ onClose, onAdd, online }) {
       const digest = await summarizeArticle(input);
       onAdd(digest);
     } catch (err) {
-      if (err.offline) {
-        onAdd(sampleDigest(input), true);
-      } else {
-        setError(err.message);
-        setBusy(false);
-      }
+      setError(err.message);
+      setBusy(false);
     }
   };
 
@@ -137,11 +138,11 @@ function AddDrawer({ onClose, onAdd, online }) {
             </>
           )}
 
-          <Panel tone={online ? 'green' : 'yellow'} style={{ padding: '0.7rem 0.9rem' }}>
+          <Panel tone={claude.state === 'off' ? 'yellow' : 'green'} style={{ padding: '0.7rem 0.9rem' }}>
             <div style={{ fontSize: '0.78rem' }}>
-              {online
-                ? <><strong>Summarizer online.</strong> Digests use claude-opus-5-5 through the Node API on port 8787.</>
-                : <><strong>Summarizer offline.</strong> Run <code>npm run api</code> with <code>ANTHROPIC_API_KEY</code> set. Until then you get a sample digest.</>}
+              {claude.state === 'off'
+                ? <><strong>Claude is offline.</strong> The bridge on Sean’s laptop is not running, so nothing can read the article right now.</>
+                : <><strong>Claude is listening.</strong> It reads the page on the laptop and writes the digest here, usually within a minute.</>}
             </div>
           </Panel>
 
@@ -162,17 +163,17 @@ function AddDrawer({ onClose, onAdd, online }) {
 /* ---------- Page ---------- */
 
 function Newsletter() {
-  const [items, setItems] = useState(DIGESTS);
+  const items = useDigests();
+  const sync = useDigestSync();
+  const claude = useClaudeState();
+  const { user } = useAuth();
+  const me = memberFor(user);
   const [filter, setFilter] = useState('unread');
   const [topic, setTopic] = useState(null);
-  const [openId, setOpenId] = useState(DIGESTS.find((d) => !d.read)?.id ?? null);
+  const [openId, setOpenId] = useState(null);
   const [adding, setAdding] = useState(false);
-  const [online, setOnline] = useState(false);
+  const [finding, setFinding] = useState(false);
   const [toast, setToast] = useState('');
-
-  useEffect(() => {
-    apiHealth().then((h) => setOnline(Boolean(h.ok)));
-  }, [adding]);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -202,18 +203,39 @@ function Newsletter() {
   const minutes = Math.round(unread.reduce((s, d) => s + d.readSeconds, 0) / 60 * 10) / 10;
   const topicCounts = Object.keys(TOPICS).map((t) => ({ id: t, n: items.filter((d) => d.topics.includes(t)).length })).filter((t) => t.n > 0);
 
-  const toggle = (id, key) => setItems((xs) => xs.map((d) => (d.id === id ? { ...d, [key]: !d[key] } : d)));
+  const toggle = (id, key) => toggleDigest(id, key);
   const open = (id) => {
     setOpenId((cur) => (cur === id ? null : id));
-    setItems((xs) => xs.map((d) => (d.id === id ? { ...d, read: true } : d)));
+    markRead(id);
   };
-  const add = (digest, sample = false) => {
-    const d = { ...digest, id: `n${Date.now()}`, receivedAt: new Date(), read: false, saved: false, via: 'link' };
-    setItems((xs) => [d, ...xs]);
+  const remove = (id) => { removeDigest(id); if (openId === id) setOpenId(null); };
+  const add = (digest) => {
+    const d = addDigest(digest, { via: 'link', by: me?.id ?? null });
+    setAdding(false);
+    if (!d) { setToast('That article is already in the list.'); return; }
     setOpenId(d.id);
     setFilter('all');
-    setAdding(false);
-    setToast(sample ? 'Added a sample digest (summarizer offline).' : `Digested by Claude in a ${d.readSeconds}-second read.`);
+    setToast(`Digested by Claude in a ${d.readSeconds}-second read.`);
+  };
+  // Claude searches the web for new STR marketing articles, reads them and writes the digests.
+  const find = async () => {
+    setFinding(true);
+    setToast('Claude is searching. This takes a few minutes; you can leave the page.');
+    try {
+      const r = await findArticles({
+        count: 5,
+        topics: Object.keys(TOPICS).filter((t) => t !== 'other'),
+        already: items.slice(0, 80).map((d) => d.url || d.title),
+      });
+      const added = (r?.digests ?? []).map((d) => addDigest(d, { via: 'search', by: me?.id ?? null })).filter(Boolean);
+      setFilter('unread');
+      if (added.length) setOpenId(added[0].id);
+      setToast(added.length ? `Claude found ${added.length} new article${added.length === 1 ? '' : 's'}.` : 'Claude found nothing new this time.');
+    } catch (err) {
+      setToast(err.message);
+    } finally {
+      setFinding(false);
+    }
   };
 
   return (
@@ -238,12 +260,13 @@ function Newsletter() {
 
         <Panel tone="beige" title="Where articles come from">
           <ul className="nl-sources">
-            <li><Icon name="inbox" size={13} /><span>Gmail label <code>11_Learning_Newsletters</code>, read nightly</span></li>
+            <li><Icon name="search" size={13} /><span>Find articles: Claude searches the web for new STR marketing reads and skips what is already here</span></li>
             <li><Icon name="link" size={13} /><span>A link or text you paste here</span></li>
-            <li><Icon name="sparkle" size={13} /><span>Claude writes the gist, three points and one action</span></li>
+            <li><Icon name="sparkle" size={13} /><span>Every digest is the gist, three points and one action for Nirvana</span></li>
           </ul>
-          <div className="hstack" style={{ marginTop: '0.6rem' }}>
-            <span className={`chip ${online ? 'chip--green' : 'chip--coral'}`}><span className="dot dot--ink" style={{ background: 'currentColor' }} /> API {online ? 'online' : 'offline'}</span>
+          <div className="hstack" style={{ marginTop: '0.6rem', gap: '0.4rem' }}>
+            <span className={`chip ${claude.state === 'off' ? 'chip--coral' : 'chip--green'}`}><span className="dot" style={{ background: 'currentColor' }} /> Claude {claude.state === 'off' ? 'offline' : claude.state === 'working' ? 'busy' : 'online'}</span>
+            {sync.status === 'error' && <span className="chip chip--coral">Not saving</span>}
           </div>
         </Panel>
       </aside>
@@ -260,6 +283,9 @@ function Newsletter() {
                 <button type="button" key={k} className={`seg__btn ${filter === k ? 'is-active' : ''}`} onClick={() => setFilter(k)}>{l}</button>
               ))}
             </div>
+            <button type="button" className="btn btn--light" onClick={find} disabled={finding || claude.state === 'off'} title={claude.state === 'off' ? 'Claude is offline: the bridge on Sean’s laptop is not running' : 'Claude searches the web and writes five new digests'}>
+              <Icon name="search" size={14} strokeWidth={2.4} /> {finding ? 'Claude is searching…' : 'Find articles'}
+            </button>
             <button type="button" className="btn" onClick={() => setAdding(true)}><Icon name="plus" size={14} strokeWidth={2.4} /> Add article</button>
           </div>
         </div>
@@ -267,20 +293,20 @@ function Newsletter() {
         {toast && <div className="chip chip--ink chip--lg" role="status">{toast}</div>}
 
         {groups.length === 0 && (
-          <Panel tone="white"><div className="empty">Nothing here. {filter === 'unread' ? 'You are caught up.' : 'Add an article to get started.'}</div></Panel>
+          <Panel tone="white"><div className="empty">{items.length === 0 ? 'Nothing read yet. Press Find articles and Claude brings five.' : filter === 'unread' ? 'You are caught up.' : 'Nothing under this filter.'}</div></Panel>
         )}
 
         {groups.map(([label, list]) => (
           <section key={label} className="nl-group">
             <div className="section-head"><h2>{label}</h2><span className="muted" style={{ fontSize: '0.76rem' }}>{list.length} article{list.length === 1 ? '' : 's'}</span></div>
             <div className="nl-list">
-              {list.map((d) => <Digest key={d.id} d={d} open={openId === d.id} onOpen={open} onToggle={toggle} />)}
+              {list.map((d) => <Digest key={d.id} d={d} open={openId === d.id} onOpen={open} onToggle={toggle} onRemove={remove} />)}
             </div>
           </section>
         ))}
       </div>
 
-      {adding && <AddDrawer onClose={() => setAdding(false)} onAdd={add} online={online} />}
+      {adding && <AddDrawer onClose={() => setAdding(false)} onAdd={add} claude={claude} />}
     </div>
   );
 }

@@ -43,7 +43,7 @@ const ITEMS = {
   website: { to: '/pms/website', label: 'Website', icon: 'globe', count: 3, tone: 'blue' },
   email: { to: '/pms/email-marketing', label: 'Email marketing', icon: 'send', count: 1, tone: 'yellow' },
   crm: { to: '/pms/crm', label: 'CRM & leads', icon: 'users' },
-  newsletter: { to: '/pms/newsletter', label: 'Newsletter', icon: 'book', count: 4, tone: 'yellow' },
+  newsletter: { to: '/pms/newsletter', label: 'Newsletter', icon: 'book', count: null, tone: 'yellow' },
   globe: { to: '/pms/globe', label: 'Globe', icon: 'planet' },
   homes: { to: '/pms/homes', label: 'Homes', icon: 'home' },
   tasks: { to: '/pms/tasks', label: 'Tasks', icon: 'check', count: 6 },

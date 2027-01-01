@@ -10,7 +10,8 @@ import { useEmailApprovals, approvalForCampaign, requestEmailApproval, withdrawE
 import { useDirectEmails, addDirectEmail, updateDirectEmail, removeDirectEmail, markDirectEmailSent, unmarkDirectEmailSent, asCampaign, isDirectCampaignId } from '../../data/directEmailStore';
 import { memberFor } from '../../data/team';
 import { isCeo } from '../../data/roles';
-import { DIGESTS, TOPICS } from '../../data/newsletter';
+import { TOPICS } from '../../data/newsletter';
+import { useDigests } from '../../data/newsletterStore';
 import { useIdeas, addIdea, toggleIdea, removeIdea, ideaToTask } from '../../data/ideaStore';
 import { PROPERTIES } from '../../data/pms';
 import { ago, num, pct, fmtShort } from '../../utils/format';
@@ -392,7 +393,8 @@ function EmailMarketing() {
   const flagged = flows.filter((f) => f.status === 'live' && f.recipients > 0 && f.openRate != null && f.openRate < OPEN_FLOOR);
   const flowSends = flows.reduce((s, f) => s + (f.recipients ?? 0), 0);
   const healthy = t.openRate == null || t.openRate >= OPEN_FLOOR;
-  const ideas = DIGESTS.filter((d) => d.topics.includes('email') || d.topics.includes('direct')).slice(0, 3);
+  const digests = useDigests();
+  const ideas = digests.filter((d) => d.topics.includes('email') || d.topics.includes('direct')).slice(0, 3);
   const todayIdx = (new Date().getDay() + 6) % 7;
 
   const monday = startOfWeek(new Date());

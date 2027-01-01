@@ -41,3 +41,11 @@ export async function summarizeArticle(input) {
   }
   return body;
 }
+
+/**
+ * Ask Claude (bridge only) to find new STR marketing articles worth reading and write their digests.
+ * input { count, topics[], already[] (urls and titles already in the list) } -> { digests: [...] }
+ */
+export function findArticles(input) {
+  return runOnBridge('find', { count: 5, ...input }, { timeoutMs: 8 * 60 * 1000 });
+}

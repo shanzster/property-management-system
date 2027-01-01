@@ -76,5 +76,14 @@ for the homes or channels above, or what to ignore and why. No numbers that are 
 result `{ "title", "source": "<site or newsletter name>", "topics": ["<from: instagram tiktok pinterest threads facebook seo direct email ads pricing brand ugc other>"],
 "gist": "one or two sentences", "points": ["...", "...", "..."], "forNirvana": "one action", "readSeconds": 30, "url": "<url or null>", "model": "claude-code" }`
 
+### kind "find"
+input `{ count, topics[], already[] }` (`already` is urls and titles already in the list). Search the web for
+`count` recent articles or newsletter issues worth Sean's time on short-term-rental marketing (the topics above:
+Instagram, TikTok, Pinterest, Threads, Facebook, SEO, direct bookings, email, ads, pricing, brand, UGC). Prefer
+pieces from the last few months with concrete, usable points over generic vendor listicles; skip anything in
+`already` and anything that will not load. Read each one before writing its digest, in the "newsletter" shape
+above, with its real `url` and `source`.
+result `{ "digests": [ <newsletter result>, ... ] }`
+
 ### kind "ask"
 Free text from the dashboard or the local box. Do it, then `npm run claude:reply -- <id> "<one short plain line>"`.
