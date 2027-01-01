@@ -10,6 +10,9 @@
     "threads:token": "node --env-file-if-exists=.env server/threads-auth.mjs",
     "posts:clear": "node --env-file-if-exists=.env scripts/clear-posts.mjs",
     "chat:prune-approvals": "node --env-file-if-exists=.env scripts/prune-chat-approvals.mjs",
+    "claude:wait": "node --env-file-if-exists=.env scripts/claude-wait.mjs",
+    "claude:todo": "node --env-file-if-exists=.env scripts/claude-wait.mjs todo",
+    "claude:reply": "node --env-file-if-exists=.env scripts/claude-reply.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint ."

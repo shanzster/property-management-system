@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import Icon from '../../components/pms/Icon/Icon';
 import Panel from '../../components/pms/Panel/Panel';
 import ShiftCard from '../../components/pms/ShiftCard/ShiftCard';
+import ClaudeWidget from '../../components/pms/ClaudeWidget/ClaudeWidget';
 import ReportHighlights from '../../components/pms/ReportHighlights/ReportHighlights';
 import { useAuth } from '../../context/AuthContext';
 import { memberFor } from '../../data/team';
@@ -229,6 +230,7 @@ function MarketingHome() {
       </div>
 
       <aside className="page__rail">
+        <ClaudeWidget />
         <ShiftCard member={memberFor(user)} compact />
         {(() => {
           const ig = meta.status === 'live' ? meta.data?.instagram : null;
