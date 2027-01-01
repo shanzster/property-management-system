@@ -11,7 +11,7 @@ import { PLACES, seasonFor } from '../../data/places';
 import { useHomeLive } from '../../services/hospitable';
 import { useWeather, describeWeather, localTime } from '../../hooks/useWeather';
 import { fmtShort, money } from '../../utils/format';
-import { useMedia, thumbUrl, isVideo, uploadMedia } from '../../services/media';
+import { uploadMedia } from '../../services/media';
 import PdfPages from '../../components/pms/PdfPages/PdfPages';
 import PdfLightbox from '../../components/pms/PdfPages/PdfLightbox';
 import { publicIdOf, uploadPdfOriginal, pdfFileUrl, deleteMedia } from '../../services/media';
@@ -322,76 +322,11 @@ function SharedLinks({ brand, me, canEdit }) {
   );
 }
 
-/** One home: brand kit, facts, photos, copy, and the house in 3D. */
-/** The home's Cloudinary folder when the API and keys are up; the sample frames otherwise. */
-function PhotoLibrary({ brand }) {
-  const media = useMedia(brand.id);
-  const inputRef = useRef(null);
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState('');
-  const live = media.status === 'live';
-  const photos = live
-    ? media.items.map((i) => ({ key: i.id, src: thumbUrl(i), full: i.url, video: isVideo(i), caption: i.caption || i.id.split('/').pop(), use: `${i.width}×${i.height} · ${i.format}` }))
-    : brand.photos.map((p) => ({ key: p.src, src: p.src, caption: p.caption, use: p.use }));
-
-  const onFiles = async (e) => {
-    const files = e.target.files;
-    if (!files?.length) return;
-    setBusy(true);
-    setNote('');
-    try {
-      const n = await media.upload(files);
-      setNote(`${n} file${n === 1 ? '' : 's'} uploaded to ${brand.id}.`);
-    } catch (err) {
-      setNote(err.message);
-    } finally {
-      setBusy(false);
-      e.target.value = '';
-    }
-  };
-
-  const sub = live
-    ? `Cloudinary · ${media.items.length} in the ${brand.id} folder`
-    : media.status === 'loading' ? 'Checking the media library…' : `Sample frames. ${media.note}`;
-
-  return (
-    <Panel
-      tone="white"
-      title="Photo library"
-      sub={sub}
-      action={live
-        ? (
-          <>
-            <input ref={inputRef} type="file" accept="image/*,video/*" multiple hidden onChange={onFiles} />
-            <button type="button" className="btn btn--light btn--sm" onClick={() => inputRef.current?.click()} disabled={busy}>
-              <Icon name="plus" size={12} strokeWidth={2.6} /> {busy ? 'Uploading…' : 'Upload'}
-            </button>
-          </>
-        )
-        : <span className="muted" style={{ fontSize: '0.72rem' }}>{photos.length} frames</span>}
-    >
-      {live && <CloudinaryMeter compact />}
-      {live && photos.length === 0 && <div className="empty">Nothing in this folder yet. Upload the first frames.</div>}
-      <div className="hd-photos">
-        {photos.map((p) => (
-          <figure key={p.key} className="hd-photo">
-            {p.full ? <a href={p.full} target="_blank" rel="noreferrer" className="hd-photo__link"><img src={p.src} alt={p.caption} loading="lazy" />{p.video && <span className="hd-photo__video"><Icon name="video" size={11} /> video</span>}</a> : <img src={p.src} alt={p.caption} loading="lazy" />}
-            <figcaption>
-              <span className="hd-photo__cap">{p.caption}</span>
-              <span className="spread"><span className="muted">{p.use}</span>{p.full && <CopyBtn text={p.full} />}</span>
-            </figcaption>
-          </figure>
-        ))}
-      </div>
-      {note && <div className="muted" style={{ fontSize: '0.72rem', marginTop: '0.5rem' }}>{note}</div>}
-    </Panel>
-  );
-}
-
+/** One home: brand kit, facts, copy, and the house in 3D. */
 function HomeDetail() {
   const { id } = useParams();
   const { user } = useAuth();
-  const ops = user?.role === 'ops'; // Kim: no photo library, the frames are Sean's to manage
+  const ops = user?.role === 'ops'; // Kim: no Cloudinary meter, the media account is Sean's
   const ceo = user?.role === 'ceo'; // Yash and Khush read the shared list; Sean curates it
   const me = memberFor(user);
   const weather = useWeather();
@@ -525,7 +460,7 @@ function HomeDetail() {
       {brand.assets && <Illustrations brand={brand} />}
 
       <div className={`hd-kit ${ops ? 'hd-kit--one' : 'hd-kit--two'}`}>
-        {!ops && <PhotoLibrary brand={brand} />}
+        {!ops && <CloudinaryMeter />}
 
         <Panel tone="white" title="Copy" sub="Listing title, description, caption starters, hashtags">
           <div className="hd-copy">

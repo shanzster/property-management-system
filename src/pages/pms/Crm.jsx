@@ -1,17 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Panel from '../../components/pms/Panel/Panel';
 import Icon from '../../components/pms/Icon/Icon';
 import { useAuth } from '../../context/AuthContext';
-import { CRM_STATS, CONTACTS, LEAD_STAGES, HYGIENE } from '../../data/marketing';
+import { LEAD_STAGES, HYGIENE } from '../../data/marketing';
+import { useContacts, useContactSync, importContacts, removeContact, contactSnapshot, restoreContacts } from '../../data/contactStore';
+import { contactsFromFile } from '../../data/contactImport';
+import { useKlaviyo } from '../../services/klaviyo';
 import { useLeads, useLeadSync, addLead, moveLead, noteLead, updateLead, removeLead, leadAge, leadSnapshot, restoreLeads, loadSampleLeads } from '../../data/leadStore';
 import { createStore } from '../../data/store';
 import { memberFor, MEMBER } from '../../data/team';
-import { ago, num, pct } from '../../utils/format';
+import { num, pct } from '../../utils/format';
 import { fmtDate, fmtTime12 } from '../../utils/dates';
 import './Crm.css';
 
-const SOURCE_TONE = { Hospitable: 'yellow', StayFi: 'blue', Direct: 'green' };
+const OPEN_FLOOR = 0.2;
+const fmtStay = (c) => (c.checkIn ? `${fmtDate(c.checkIn)}${c.checkOut ? ` – ${fmtDate(c.checkOut)}` : ''}` : '');
 const STAGE_TONE = { New: '', Contacted: 'blue', 'Call booked': 'yellow', Proposal: 'pink', Won: 'green', Lost: '' };
 
 /** The monthly hygiene checklist, one shared doc so the VA's ticks show for everyone. */
@@ -114,10 +118,15 @@ function AddLeadDrawer({ onClose, onAdd }) {
 function Crm() {
   const { user } = useAuth();
   const me = memberFor(user);
-  const [source, setSource] = useState('all');
   const [query, setQuery] = useState('');
   const leads = useLeads();
   const sync = useLeadSync();
+  const allContacts = useContacts();
+  const contactSync = useContactSync();
+  const k = useKlaviyo();
+  const totals = k.status === 'live' && k.data ? k.data.totals30 : null;
+  const fileRef = useRef(null);
+  const [importing, setImporting] = useState(false);
   const lists = checklists.use();
   const hygieneDoc = lists.find((d) => d.id === HYGIENE_ID);
   const hygiene = HYGIENE.map((h) => ({ ...h, done: hygieneDoc ? Boolean(hygieneDoc.done?.[h.id]) : h.done }));
@@ -132,7 +141,8 @@ function Crm() {
   }, [toast]);
   const notify = (text, undo) => setToast({ text, undo, key: Date.now() });
 
-  const contacts = CONTACTS.filter((c) => (source === 'all' || c.source === source) && (!query || c.name.toLowerCase().includes(query.toLowerCase())));
+  const q = query.trim().toLowerCase();
+  const contacts = allContacts.filter((c) => !q || [c.name, c.email, c.property, c.booking].some((v) => (v ?? '').toLowerCase().includes(q)));
   const hygieneDone = hygiene.filter((h) => h.done).length;
   const openLead = leads.find((l) => l.id === openId);
 
@@ -151,6 +161,32 @@ function Crm() {
     setOpenId(null);
     notify(`Deleted “${l.name}”.`, () => restoreLeads(before));
   };
+  // Happy Guest export: every row with an email that the CRM does not have yet becomes a contact.
+  const onImportFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImporting(true);
+    try {
+      const parsed = await contactsFromFile(await file.arrayBuffer());
+      if (parsed.reason) { notify(parsed.reason); return; }
+      const before = contactSnapshot();
+      const r = importContacts(parsed.contacts, { source: 'Happy Guest', by: me?.name ?? null, file: file.name });
+      const parts = [`${r.added} added`];
+      if (r.duplicates) parts.push(`${r.duplicates} already here (skipped)`);
+      if (r.noEmail) parts.push(`${r.noEmail} without an email (skipped)`);
+      notify(`${file.name}: ${parts.join(' · ')}.`, r.added ? () => restoreContacts(before) : undefined);
+    } catch (err) {
+      notify(`Could not read ${file.name}: ${err.message}`);
+    } finally {
+      setImporting(false);
+    }
+  };
+  const removeOne = (c) => {
+    const before = contactSnapshot();
+    removeContact(c.id);
+    notify(`Removed ${c.name}.`, () => restoreContacts(before));
+  };
   const drop = (stage) => {
     if (!dragId) return;
     const l = leads.find((x) => x.id === dragId);
@@ -166,17 +202,19 @@ function Crm() {
       <div className="page-head">
         <div>
           <h1 className="page-head__title">CRM &amp; leads</h1>
-          <p className="page-head__lede">Every profile Klaviyo knows about, where it came from and whether it still opens our emails, plus the owner lead pipeline. Flows and campaigns live under Email marketing.</p>
+          <p className="page-head__lede">Guest contacts imported from Happy Guest (the email is the identity, so a guest is never added twice), the Klaviyo open rate, and the owner lead pipeline. Flows and campaigns live under Email marketing.</p>
         </div>
         <div className="page-head__tools">
+          <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" hidden onChange={onImportFile} />
+          <button type="button" className="btn btn--light" onClick={() => fileRef.current?.click()} disabled={importing}><Icon name="upload" size={14} strokeWidth={2.2} /> {importing ? 'Importing…' : 'Import Happy Guest'}</button>
           <Link to="/pms/email-marketing" className="btn btn--light">Email marketing</Link>
           <button type="button" className="btn" onClick={() => setAdding(true)}><Icon name="plus" size={14} strokeWidth={2.4} /> Add lead</button>
         </div>
       </div>
 
       <div className="grid-4">
-        <Panel tone="yellow" shape="cross"><div className="stat"><span className="stat__value">{num(CRM_STATS.contacts)}</span><span className="stat__label">Contacts</span></div></Panel>
-        <Panel tone={CRM_STATS.openRate30 >= CRM_STATS.openFloor ? 'green' : 'coral'} shape="heart"><div className="stat"><span className="stat__value">{pct(CRM_STATS.openRate30)}</span><span className="stat__label">Open rate 30d · floor {pct(CRM_STATS.openFloor, 0)}</span></div></Panel>
+        <Panel tone="yellow" shape="cross"><div className="stat"><span className="stat__value">{num(allContacts.length)}</span><span className="stat__label">Contacts · from Happy Guest</span></div></Panel>
+        <Panel tone={totals?.openRate == null ? 'white' : totals.openRate >= OPEN_FLOOR ? 'green' : 'coral'} shape="heart"><div className="stat"><span className="stat__value">{totals?.openRate != null ? pct(totals.openRate) : '—'}</span><span className="stat__label">{totals ? `Klaviyo open rate 30d · floor ${pct(OPEN_FLOOR, 0)}` : 'Open rate · Klaviyo not connected'}</span></div></Panel>
         <Panel tone="pink" shape="star"><div className="stat"><span className="stat__value">{leads.filter((l) => !['Won', 'Lost'].includes(l.stage)).length}</span><span className="stat__label">Open owner leads</span></div></Panel>
         <Panel tone="blue" shape="triangle"><div className="stat"><span className="stat__value">{leads.filter((l) => l.stage === 'Won').length}</span><span className="stat__label">Won · {leads.filter((l) => l.stage === 'Lost').length} lost</span></div></Panel>
       </div>
@@ -227,45 +265,41 @@ function Crm() {
       <Panel
         tone="white"
         title="Contacts"
-        sub="Sample until Klaviyo is connected in Settings. Hospitable guests are pushed as profiles; StayFi captures are reconciled nightly"
+        sub={`${allContacts.length ? `${num(allContacts.length)} from Happy Guest` : 'Nothing imported yet'} · duplicates by email are skipped · ${contactSync.mode === 'firebase' && contactSync.status === 'live' ? 'shared via Firebase' : 'saved on this device'}`}
         action={
           <div className="filters">
-            <input className="input" placeholder="Search name" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search contacts" />
-            <div className="seg">
-              {['all', 'Hospitable', 'StayFi', 'Direct'].map((s) => (
-                <button type="button" key={s} className={`seg__btn ${source === s ? 'is-active' : ''}`} onClick={() => setSource(s)}>{s === 'all' ? 'All' : s}</button>
-              ))}
-            </div>
+            <input className="input" placeholder="Search name, email, property" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search contacts" />
           </div>
         }
       >
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Name</th><th>Email</th><th>Source</th><th>Last stay</th><th>Last open</th><th>Last click</th><th>Tags</th></tr></thead>
+            <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Property</th><th>Stay</th><th>Booking</th><th>Imported</th><th aria-label="Remove" /></tr></thead>
             <tbody>
               {contacts.map((c) => (
                 <tr key={c.id}>
                   <td>{c.name}</td>
                   <td className="muted">{c.email}</td>
-                  <td><span className={`chip chip--${SOURCE_TONE[c.source]}`}>{c.source}</span></td>
-                  <td><span className="chip chip--ghost">{c.property}</span></td>
-                  <td>{c.lastOpen ? <span className="chip chip--green">{ago(c.lastOpen)} ago</span> : <span className="chip chip--white">never</span>}</td>
-                  <td>{c.lastClick ? <span className="chip chip--green">{ago(c.lastClick)} ago</span> : <span className="chip chip--white">never</span>}</td>
-                  <td><span className="hstack">{c.tags.map((t) => <span key={t} className="chip">{t}</span>)}</span></td>
+                  <td className="muted">{c.phone || '—'}</td>
+                  <td>{c.property ? <span className="chip chip--ghost">{c.property}</span> : <span className="muted">—</span>}</td>
+                  <td className="muted">{fmtStay(c) || '—'}</td>
+                  <td className="muted">{c.booking || '—'}</td>
+                  <td className="muted">{c.importedAt ? fmtDate(c.importedAt) : '—'}{c.importedBy ? ` · ${c.importedBy}` : ''}</td>
+                  <td><button type="button" className="btn btn--icon btn--ghost btn--sm" aria-label={`Remove ${c.name}`} onClick={() => removeOne(c)}><Icon name="x" size={12} /></button></td>
                 </tr>
               ))}
-              {contacts.length === 0 && <tr><td colSpan={7} className="empty">No contacts match.</td></tr>}
+              {contacts.length === 0 && <tr><td colSpan={8} className="empty">{allContacts.length ? 'No contacts match.' : 'Export guests from Happy Guest (.csv or .xlsx) and press Import Happy Guest. Rows need an email column.'}</td></tr>}
             </tbody>
           </table>
         </div>
       </Panel>
 
       <div className="grid-split grid-split--wide">
-        <Panel tone="white" title="Engagement" sub="Of the profiles above, 30 days">
+        <Panel tone="white" title="Engagement" sub={totals ? 'Klaviyo, last 30 days' : 'Klaviyo not connected: nothing to show'}>
           <div className="stat-row">
-            <div className="stat"><span className="stat__value">{pct(CRM_STATS.openRate30)}</span><span className="stat__label">Opened something</span></div>
-            <div className="stat"><span className="stat__value">{pct(CRM_STATS.clickRate30)}</span><span className="stat__label">Clicked something</span></div>
-            <div className="stat"><span className="stat__value">{CRM_STATS.stayfiNew}</span><span className="stat__label">New from StayFi</span></div>
+            <div className="stat"><span className="stat__value">{totals?.openRate != null ? pct(totals.openRate) : '—'}</span><span className="stat__label">Opened something</span></div>
+            <div className="stat"><span className="stat__value">{totals?.clickRate != null ? pct(totals.clickRate) : '—'}</span><span className="stat__label">Clicked something</span></div>
+            <div className="stat"><span className="stat__value">{totals?.newSubscribers != null ? num(totals.newSubscribers) : '—'}</span><span className="stat__label">New subscribers</span></div>
           </div>
           <p className="muted" style={{ fontSize: '0.76rem', marginTop: '0.6rem' }}>Profiles that have not opened in 90 days get suppressed in the monthly hygiene pass so the open rate stays honest.</p>
         </Panel>

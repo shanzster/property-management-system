@@ -65,6 +65,7 @@ const STROKE = {
   globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" /></>,
   copy: <><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></>,
   download: <><path d="M12 3v12M7 10l5 5 5-5" /><path d="M4 21h16" /></>,
+  upload: <><path d="M12 21V9M7 14l5-5 5 5" /><path d="M4 3h16" /></>,
   planet: <><circle cx="12" cy="12" r="6" /><path d="M4.5 9.5c-2 1-2.5 2.5-1.5 3.5 1.8 1.8 8 .5 13-2.5s7-6.5 5.5-8c-1-1-2.6-.6-4.5.3" /></>,
   cloud: <path d="M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.3 1.5A3.5 3.5 0 0 0 7 18z" />,
   cloudSun: <><circle cx="8" cy="8" r="3" /><path d="M8 2v1.5M2 8h1.5M3.8 3.8l1 1M12.2 3.8l-1 1" /><path d="M10 19h7a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.2A3 3 0 0 0 10 19z" /></>,

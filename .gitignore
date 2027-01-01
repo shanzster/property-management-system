@@ -38,3 +38,6 @@ pnpm-debug.log*
 
 # account passwords (kept local)
 docs/accounts.md
+
+# Claude bridge inbox (local only)
+.claude-bridge/
